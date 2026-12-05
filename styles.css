@@ -51,9 +51,23 @@ html, body {
   font-family: var(--font-ui);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
-  /* iPad・iPhone でのダブルタップ拡大を防止 */
+  /* iPad・iPhone でのダブルタップ拡大と全画面での範囲選択・長押し選択を防止 */
   touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+img,
+svg {
+  -webkit-user-drag: none;
 }
 
 button,
@@ -4053,6 +4067,236 @@ body.is-play-screen .judge-area {
   padding: 36px 12px;
   font-size: 14px;
   color: var(--ink-muted);
+}
+
+/* ---------- 間違えた手書き筆跡の振り返りUI（リザルト・にがて・まちがい記録タブ） ---------- */
+.mistake-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mistake-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mistake-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mistake-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.mistake-date-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.mistake-mode-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--danger-soft);
+  color: #a93222;
+}
+
+.mistake-sentence {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.mistake-compare-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mistake-char-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid var(--border);
+}
+
+.mistake-char-pair.is-miss,
+.mistake-char-pair.is-empty {
+  border-color: #f0b6ad;
+  background: #fff9f8;
+}
+
+.mistake-char-pair.is-close,
+.mistake-char-pair.is-stroke-mismatch {
+  border-color: #f4d375;
+  background: #fffdf5;
+}
+
+.mistake-char-pair.is-exact {
+  border-color: #bce4d7;
+}
+
+.mistake-box-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.mistake-box-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  line-height: 1.1;
+}
+
+.mistake-ref-box,
+.mistake-ink-box {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  border-radius: 10px;
+  background: #ffffff;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.mistake-ref-box {
+  border: 2px solid var(--primary);
+}
+
+.mistake-ink-box {
+  border: 2px solid #e0a9a0;
+}
+
+.mistake-char-pair.is-exact .mistake-ink-box {
+  border-color: var(--primary);
+}
+
+.mistake-char-pair.is-close .mistake-ink-box,
+.mistake-char-pair.is-stroke-mismatch .mistake-ink-box {
+  border-color: var(--accent);
+}
+
+.mistake-ref-char {
+  font-family: var(--font-kanji);
+  font-weight: var(--font-kanji-weight);
+  font-size: 42px;
+  line-height: 1;
+  color: #111827;
+  transform: translateY(var(--font-kanji-offset-y, 0em));
+}
+
+.mistake-ink-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.mistake-ink-empty {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+
+.mistake-arrow {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--ink-muted);
+}
+
+.mistake-rec-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.mistake-rec-tag.is-miss,
+.mistake-rec-tag.is-empty {
+  background: var(--danger-soft);
+  color: #a93222;
+}
+
+.mistake-rec-tag.is-close,
+.mistake-rec-tag.is-stroke-mismatch {
+  background: var(--accent-soft);
+  color: #92400e;
+}
+
+.mistake-rec-tag.is-exact {
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
+
+/* リザルト一覧＆にがてタブ内のインライン振り返りストリップ */
+.result-item.has-mistake-preview {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.result-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.mistake-inline-strip {
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mistake-inline-caption {
+  font-size: 11px;
+  font-weight: 800;
+  color: #a93222;
+}
+
+.mistake-inline-strip .mistake-ref-box,
+.mistake-inline-strip .mistake-ink-box {
+  width: 52px;
+  height: 52px;
+}
+
+.mistake-inline-strip .mistake-ref-char {
+  font-size: 34px;
 }
 
 /* ---------- 学習分析グラフタブ ---------- */

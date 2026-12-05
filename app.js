@@ -4,7 +4,7 @@
 
   const DATA = window.KANJI_QUEST_DATA;
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v1.3.0";
+  const APP_VERSION = "v1.4.0";
   const APP_UPDATED_AT = "2026.12.06";
   const STORAGE_KEY = "kanji_quest_g4_progress_v1";
   const SHEETS_STORAGE_KEY = "kanji_quest_g4_sheets_v1";
@@ -13,6 +13,8 @@
   const SOUND_STORAGE_KEY = "kanji_quest_g4_sound_v1";
   const STUDY_TIME_STORAGE_KEY = "kanji_quest_g4_study_time_v1";
   const SHEET_SYNC_STORAGE_KEY = "kanji_quest_g4_sheet_sync_v1";
+  const MISTAKE_STORAGE_KEY = "kanji_quest_g4_mistakes_v1";
+  const MAX_MISTAKE_HISTORY = 100;
 
   // 保護者向け：Googleスプレッドシート受信用 Google Apps Script テンプレートコード
   const GAS_TEMPLATE_CODE = [
@@ -200,13 +202,18 @@
     new Set([...DATA.grade4Kanji, ...DATA.questions.flatMap((q) => Array.from(q.kanji))])
   );
 
-  // 永続化する学習記録（一度解いた問題・にがて・まだ習っていない・漢字ごとのにがて度）
+  // 永続化する学習記録（一度解いた問題・にがて・過去のにがて履歴・まだ習っていない・漢字ごとのにがて度）
   const progress = {
     solvedIds: new Set(),
     reviewIds: new Set(),
+    pastReviewIds: new Set(), // 1度でも「にがて」になった問題ID（クリア済み問題も出すON時の過去のにがて復習用）
     unlearnedIds: new Set(),
     kanjiWeakness: {} // { "漢字": 回数 }
   };
+
+  // 永続化する間違い履歴（手書き筆跡の軽量ベクター付き・最新順最大100件）
+  let mistakeHistory = [];
+  let mistakeSeq = 0;
 
   // 永続化するA4プリント問題集の履歴（問題集Noで管理）
   const sheetStore = {
@@ -475,10 +482,12 @@
     tabButtons: document.querySelectorAll(".tab-btn"),
     tabCountUnlearned: document.getElementById("tab-count-unlearned"),
     tabCountReview: document.getElementById("tab-count-review"),
+    tabCountMistakes: document.getElementById("tab-count-mistakes"),
     tabCountSolved: document.getElementById("tab-count-solved"),
     modalBody: document.getElementById("modal-body"),
     restoreUnlearnedAllBtn: document.getElementById("restore-unlearned-all-btn"),
     resetStudyTimeBtn: document.getElementById("reset-study-time-btn"),
+    resetMistakesBtn: document.getElementById("reset-mistakes-btn"),
     resetAllBtn: document.getElementById("reset-all-btn"),
 
     // バージョン表記＆最新更新ボタン
@@ -508,6 +517,19 @@
           });
           progress.kanjiWeakness = cleanWeak;
         }
+        // 過去のにがて履歴を復元（旧データからの移行時は現在のにがて＋にがて度>0の漢字を含むクリア済み問題を補完）
+        if (Array.isArray(parsed.pastReviewIds)) {
+          progress.pastReviewIds = new Set(valid(parsed.pastReviewIds));
+        } else {
+          progress.pastReviewIds = new Set();
+          progress.solvedIds.forEach((id) => {
+            const q = QUESTION_MAP.get(id);
+            if (q && Array.from(q.kanji).some((ch) => (progress.kanjiWeakness[ch] || 0) > 0)) {
+              progress.pastReviewIds.add(id);
+            }
+          });
+        }
+        progress.reviewIds.forEach((id) => progress.pastReviewIds.add(id));
       }
     } catch (_) {
       // localStorage利用不可環境ではメモリ上で動作
@@ -547,6 +569,196 @@
 
     loadStudyLog();
     loadSheetSync();
+    loadMistakeHistory();
+  }
+
+  // ---------- 間違えた手書き筆跡の軽量保存・SVG振り返り描画 ----------
+  // ストローク列を 0..100 整数座標（1画最大20点）に圧縮して localStorage 容量を極小化
+  function compressStrokesForLog(strokes, logicalSize) {
+    if (!Array.isArray(strokes) || strokes.length === 0) return [];
+    const scale = logicalSize > 0 ? 100 / logicalSize : 1;
+    const out = [];
+    for (let i = 0; i < strokes.length; i++) {
+      const s = strokes[i];
+      if (!Array.isArray(s) || s.length === 0) continue;
+      const pts = [];
+      for (let j = 0; j < s.length; j++) {
+        const x = Math.max(0, Math.min(100, Math.round(s[j].x * scale)));
+        const y = Math.max(0, Math.min(100, Math.round(s[j].y * scale)));
+        if (pts.length > 0 && pts[pts.length - 1][0] === x && pts[pts.length - 1][1] === y) continue;
+        pts.push([x, y]);
+      }
+      let sampled = pts;
+      if (pts.length > 20) {
+        sampled = [pts[0]];
+        const step = (pts.length - 1) / 19;
+        for (let k = 1; k < 19; k++) sampled.push(pts[Math.round(k * step)]);
+        sampled.push(pts[pts.length - 1]);
+      }
+      if (sampled.length > 0) {
+        out.push([sampled.map((p) => p[0]), sampled.map((p) => p[1])]);
+      }
+    }
+    return out;
+  }
+
+  function sanitizeMistakeEntry(raw) {
+    if (!raw || typeof raw !== "object" || !QUESTION_MAP.has(raw.questionId)) return null;
+    const q = QUESTION_MAP.get(raw.questionId);
+    const chars = Array.isArray(raw.chars)
+      ? raw.chars.slice(0, 6).map((c) => ({
+          expected: String(c.expected || ""),
+          recognized: String(c.recognized || ""),
+          status: String(c.status || "miss"),
+          drawnStrokes: Math.max(0, Math.floor(Number(c.drawnStrokes) || 0)),
+          expectedStrokes: typeof c.expectedStrokes === "number" ? c.expectedStrokes : null,
+          ink: Array.isArray(c.ink) ? c.ink.slice(0, 40) : []
+        }))
+      : [];
+    return {
+      id: typeof raw.id === "string" && raw.id ? raw.id : `m_${Date.now()}_${++mistakeSeq}`,
+      questionId: q.id,
+      kanji: q.kanji,
+      reading: q.reading,
+      createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
+      mode: raw.mode === "handwriting" ? "handwriting" : "paper",
+      chars
+    };
+  }
+
+  function loadMistakeHistory() {
+    mistakeHistory = [];
+    try {
+      const raw = window.localStorage.getItem(MISTAKE_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        mistakeHistory = parsed.map(sanitizeMistakeEntry).filter(Boolean).slice(0, MAX_MISTAKE_HISTORY);
+      }
+    } catch (_) {}
+  }
+
+  function saveMistakeHistory() {
+    try {
+      window.localStorage.setItem(MISTAKE_STORAGE_KEY, JSON.stringify(mistakeHistory.slice(0, MAX_MISTAKE_HISTORY)));
+    } catch (_) {
+      // 容量不足時は古い履歴を削って再保存
+      try {
+        mistakeHistory = mistakeHistory.slice(0, 40);
+        window.localStorage.setItem(MISTAKE_STORAGE_KEY, JSON.stringify(mistakeHistory));
+      } catch (__) {}
+    }
+  }
+
+  function recordMistakeEntry(question, mode, hwItems) {
+    if (!question) return null;
+    const chars = Array.isArray(hwItems)
+      ? hwItems.map((it) => ({
+          expected: it.expected,
+          recognized: it.recognized || "",
+          status: it.status || "miss",
+          drawnStrokes: it.drawnStrokes || 0,
+          expectedStrokes: typeof it.expectedStrokes === "number" ? it.expectedStrokes : null,
+          ink: Array.isArray(it.compactInk)
+            ? it.compactInk
+            : compressStrokesForLog(it.strokes || [], it.logicalSize || 200)
+        }))
+      : [];
+    const entry = {
+      id: `m_${Date.now()}_${++mistakeSeq}`,
+      questionId: question.id,
+      kanji: question.kanji,
+      reading: question.reading,
+      createdAt: formatDateTime(new Date()),
+      mode: mode === "handwriting" ? "handwriting" : "paper",
+      chars
+    };
+    mistakeHistory.unshift(entry);
+    if (mistakeHistory.length > MAX_MISTAKE_HISTORY) mistakeHistory.length = MAX_MISTAKE_HISTORY;
+    saveMistakeHistory();
+    return entry;
+  }
+
+  function removeMistakeEntry(entryId) {
+    if (!entryId) return;
+    const before = mistakeHistory.length;
+    mistakeHistory = mistakeHistory.filter((m) => m.id !== entryId);
+    if (mistakeHistory.length !== before) saveMistakeHistory();
+  }
+
+  function getLatestMistakeForQuestion(questionId) {
+    return mistakeHistory.find((m) => m.questionId === questionId) || null;
+  }
+
+  function renderCompactInkSvg(ink) {
+    if (!Array.isArray(ink) || ink.length === 0) {
+      return `<span class="mistake-ink-empty">${escapeHtml(formatForGrade("{未記入|みきにゅう}"))}</span>`;
+    }
+    const parts = [];
+    for (let i = 0; i < ink.length; i++) {
+      const s = ink[i];
+      if (!Array.isArray(s) || !Array.isArray(s[0]) || !Array.isArray(s[1]) || s[0].length === 0) continue;
+      const xs = s[0], ys = s[1];
+      if (xs.length === 1) {
+        parts.push(`<circle cx="${xs[0]}" cy="${ys[0]}" r="2.7" fill="#182032"/>`);
+      } else {
+        let d = `M${xs[0]} ${ys[0]}`;
+        for (let j = 1; j < xs.length; j++) d += ` L${xs[j]} ${ys[j]}`;
+        parts.push(`<path d="${d}" fill="none" stroke="#182032" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+      }
+    }
+    return `
+      <svg class="mistake-ink-svg" viewBox="0 0 100 100" aria-hidden="true">
+        <line x1="50" y1="6" x2="50" y2="94" stroke="rgba(31,138,112,0.22)" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="6" y1="50" x2="94" y2="50" stroke="rgba(31,138,112,0.22)" stroke-width="1" stroke-dasharray="3 3"/>
+        ${parts.join("")}
+      </svg>
+    `;
+  }
+
+  // お手本と自分の手書き文字を1文字ずつ並べて振り返るHTMLを生成
+  function buildMistakeCompareHtml(entry, showRef) {
+    if (!entry || entry.mode !== "handwriting" || !Array.isArray(entry.chars) || entry.chars.length === 0) {
+      return "";
+    }
+    const refLabel = formatForGrade("お{手本|てほん}");
+    const mineLabel = formatForGrade("{自分|じぶん}の{字|じ}");
+    return `
+      <div class="mistake-compare-row">
+        ${entry.chars.map((c) => {
+          const stCls = c.status === "stroke_mismatch" ? "is-stroke-mismatch" : `is-${c.status || "miss"}`;
+          const recText =
+            c.status === "empty"
+              ? "✏️ みきにゅう"
+              : c.status === "exact"
+                ? `⭕ ${c.recognized}`
+                : c.status === "stroke_mismatch"
+                  ? `△ ${c.recognized} (${c.drawnStrokes}→${c.expectedStrokes}画)`
+                  : c.status === "close"
+                    ? `△ ${c.recognized || "？"}`
+                    : `❌ ${c.recognized || "？"}`;
+          const refHtml = showRef
+            ? `
+              <div class="mistake-box-col">
+                <span class="mistake-box-label">${escapeHtml(refLabel)}</span>
+                <div class="mistake-ref-box"><span class="mistake-ref-char">${escapeHtml(c.expected)}</span></div>
+              </div>
+              <span class="mistake-arrow" aria-hidden="true">⇄</span>
+            `
+            : "";
+          return `
+            <div class="mistake-char-pair ${stCls}">
+              ${refHtml}
+              <div class="mistake-box-col">
+                <span class="mistake-box-label">${escapeHtml(mineLabel)}</span>
+                <div class="mistake-ink-box">${renderCompactInkSvg(c.ink)}</div>
+                <span class="mistake-rec-tag ${stCls}">${escapeHtml(recText)}</span>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
   }
 
   // ---------- PWA登録・データ書き出し/復元・Googleスプレッドシート連携 ----------
@@ -661,9 +873,11 @@
       progress: {
         solvedIds: Array.from(progress.solvedIds),
         reviewIds: Array.from(progress.reviewIds),
+        pastReviewIds: Array.from(progress.pastReviewIds),
         unlearnedIds: Array.from(progress.unlearnedIds),
         kanjiWeakness: { ...progress.kanjiWeakness }
       },
+      mistakeHistory: mistakeHistory.slice(0, 60),
       studyLog: {
         version: 2,
         totalSec: studyLog.totalSec,
@@ -699,6 +913,8 @@
     progress.solvedIds = new Set(validIds(data.progress.solvedIds));
     progress.reviewIds = new Set(validIds(data.progress.reviewIds));
     progress.unlearnedIds = new Set(validIds(data.progress.unlearnedIds));
+    progress.pastReviewIds = new Set(validIds(data.progress.pastReviewIds));
+    progress.reviewIds.forEach((id) => progress.pastReviewIds.add(id));
     const cleanWeak = {};
     if (data.progress.kanjiWeakness && typeof data.progress.kanjiWeakness === "object") {
       Object.entries(data.progress.kanjiWeakness).forEach(([ch, val]) => {
@@ -707,6 +923,12 @@
     }
     progress.kanjiWeakness = cleanWeak;
     saveProgress();
+
+    // 間違え手書き履歴復元
+    mistakeHistory = Array.isArray(data.mistakeHistory)
+      ? data.mistakeHistory.map(sanitizeMistakeEntry).filter(Boolean).slice(0, MAX_MISTAKE_HISTORY)
+      : [];
+    saveMistakeHistory();
 
     // 学習時間＆問題数ログ復元
     resetStudyLogData();
@@ -1657,6 +1879,7 @@
         JSON.stringify({
           solvedIds: Array.from(progress.solvedIds),
           reviewIds: Array.from(progress.reviewIds),
+          pastReviewIds: Array.from(progress.pastReviewIds),
           unlearnedIds: Array.from(progress.unlearnedIds),
           kanjiWeakness: progress.kanjiWeakness
         })
@@ -1710,9 +1933,17 @@
     progress.unlearnedIds.delete(id);
 
     if (status === "solved") progress.solvedIds.add(id);
-    else if (status === "review") progress.reviewIds.add(id);
-    else if (status === "unlearned") progress.unlearnedIds.add(id);
+    else if (status === "review") {
+      progress.reviewIds.add(id);
+      progress.pastReviewIds.add(id);
+    } else if (status === "unlearned") progress.unlearnedIds.add(id);
 
+    saveProgress();
+  }
+
+  function restorePastReviewFlag(id, wasInPastReview) {
+    if (wasInPastReview) progress.pastReviewIds.add(id);
+    else progress.pastReviewIds.delete(id);
     saveProgress();
   }
 
@@ -1791,10 +2022,29 @@
     });
   }
 
+  // 過去ににがてだったクリア済み問題（現在にがて中・未習を除く）を取得
+  function getPastSolvedReviewQuestions() {
+    return DATA.questions.filter(
+      (q) =>
+        progress.pastReviewIds.has(q.id) &&
+        progress.solvedIds.has(q.id) &&
+        !progress.reviewIds.has(q.id) &&
+        !progress.unlearnedIds.has(q.id)
+    );
+  }
+
   // 出題コース・トグルスイッチ設定に応じた出題可能問題を取得
   function getAvailableQuestions(course) {
     if (course === "review") {
-      return DATA.questions.filter((q) => progress.reviewIds.has(q.id));
+      if (!state.includeSolved) {
+        return DATA.questions.filter((q) => progress.reviewIds.has(q.id));
+      }
+      // 「クリアずみの問題もだす」ON時：現在のにがて＋過去ににがてだったクリア済み問題も復習対象にする
+      return DATA.questions.filter(
+        (q) =>
+          !progress.unlearnedIds.has(q.id) &&
+          (progress.reviewIds.has(q.id) || (progress.pastReviewIds.has(q.id) && progress.solvedIds.has(q.id)))
+      );
     }
     if (!state.includeSolved) {
       return getUnseenQuestions(course);
@@ -2056,6 +2306,8 @@
     const availAll = getAvailableQuestions("all").length;
     const availGeneral = getAvailableQuestions("general").length;
     const availPref = getAvailableQuestions("prefecture").length;
+    const availReview = getAvailableQuestions("review").length;
+    const pastSolvedReviewCount = getPastSolvedReviewQuestions().length;
     const reviewCount = progress.reviewIds.size;
 
     el.dashKanjiCount.textContent = String(mastered.size);
@@ -2081,7 +2333,11 @@
     el.courseMetaAll.textContent = `${prefix}${availAll}${qUnit}`;
     el.courseMetaGeneral.textContent = `${prefix}${availGeneral}${qUnit}`;
     el.courseMetaPrefecture.textContent = `${prefix}${availPref}${qUnit}`;
-    el.courseMetaReview.textContent = `${reviewCount}${qUnit}`;
+    el.courseMetaReview.textContent = state.includeSolved
+      ? (pastSolvedReviewCount > 0
+          ? `${prefix}${availReview}${qUnit}（かこ${pastSolvedReviewCount}${qUnit}ふくむ）`
+          : `${prefix}${availReview}${qUnit}`)
+      : `${reviewCount}${qUnit}`;
 
     if (el.includeSolvedSwitch) {
       el.includeSolvedSwitch.classList.toggle("is-on", state.includeSolved);
@@ -2093,7 +2349,9 @@
       el.startBtn.disabled = true;
       el.startEmptyNotice.classList.remove("hidden");
       if (state.course === "review") {
-        el.startEmptyNotice.textContent = formatForGrade("いま「にがて」に{登録|とうろく}されている{問題|もんだい}はありません！ほかのコースを{選|えら}んでね。");
+        el.startEmptyNotice.textContent = (!state.includeSolved && pastSolvedReviewCount > 0)
+          ? formatForGrade(`いま「にがて」に{登録|とうろく}されている{問題|もんだい}はありません！{右上|みぎうえ}の「クリア{済|ず}みの{問題|もんだい}もだす」をONにすると、かこににがてだった${pastSolvedReviewCount}{問|もん}もふくしゅうできるよ。`)
+          : formatForGrade("いま「にがて」に{登録|とうろく}されている{問題|もんだい}はありません！ほかのコースを{選|えら}んでね。");
       } else {
         el.startEmptyNotice.textContent = formatForGrade("このコースの{未出題|みしゅつだい}{問題|もんだい}はすべて{解|と}きおわりました！{右上|みぎうえ}の「クリア{済|ず}みの{問題|もんだい}もだす」スイッチをONにするか、{図鑑|ずかん}から{復習|ふくしゅう}してね。");
       }
@@ -2541,7 +2799,8 @@
 
       // 読み取り結果に応じて自動的に「かけた！」「まちがえた」を判定・記録する（画数違いありの場合は△注意つき正解）
       applyHandwritingAutoJudge(hwCheck.allCharMatched ? "correct" : "retry", {
-        strokeMismatch: Boolean(hwCheck.allCharMatched && hwCheck.hasStrokeMismatch)
+        strokeMismatch: Boolean(hwCheck.allCharMatched && hwCheck.hasStrokeMismatch),
+        hwItems: hwCheck.items
       });
     } else {
       // 紙とえんぴつモード、または回答前「まだ習っていない」表示
@@ -2615,22 +2874,28 @@
     if (!q) return;
 
     const prevStatus = getQuestionStatus(q.id);
+    const prevInPastReview = progress.pastReviewIds.has(q.id);
     const keepSolved = state.isPracticeMode && prevStatus === "solved";
     const strokeMismatch = Boolean(opts && opts.strokeMismatch);
+    const hwItems = Array.isArray(opts && opts.hwItems) ? opts.hwItems : [];
     const solvedLogRecord = recordStudySolved(1, studyTracker.courseKey, new Date(), true);
+    const mistakeEntry = outcome === "retry" ? recordMistakeEntry(q, "handwriting", hwItems) : null;
 
     state.history.push({
       question: q,
       prevStatus,
+      prevInPastReview,
       prevWeakness: snapshotKanjiWeakness(q),
       outcome,
       solvedLogRecord,
+      hwItems,
+      mistakeId: mistakeEntry ? mistakeEntry.id : null,
       prevCompletedCount: state.completedCount,
       prevStars: state.stars,
       prevCombo: state.combo,
       prevMaxCombo: state.maxCombo
     });
-    state.results.push({ question: q, outcome });
+    state.results.push({ question: q, outcome, mistakeEntry });
 
     if (outcome === "correct") {
       setQuestionStatus(q.id, "solved");
@@ -2645,6 +2910,9 @@
       if (!keepSolved) {
         setQuestionStatus(q.id, "review");
         bumpKanjiWeakness(q, 1);
+      } else {
+        progress.pastReviewIds.add(q.id);
+        saveProgress();
       }
       state.combo = 0;
       updateComboBadge();
@@ -2666,13 +2934,19 @@
     const keepSolved = state.isPracticeMode && entry.prevStatus === "solved";
 
     // まず判定前の状態へ完全に巻き戻す
+    if (entry.mistakeId) {
+      removeMistakeEntry(entry.mistakeId);
+      entry.mistakeId = null;
+    }
     setQuestionStatus(q.id, entry.prevStatus);
+    restorePastReviewFlag(q.id, entry.prevInPastReview);
     restoreKanjiWeakness(entry.prevWeakness);
     state.stars = entry.prevStars;
     state.combo = entry.prevCombo;
     state.maxCombo = entry.prevMaxCombo;
 
     // 訂正後の結果を再適用する
+    let nextMistakeEntry = null;
     if (newOutcome === "correct") {
       setQuestionStatus(q.id, "solved");
       state.combo += 1;
@@ -2684,7 +2958,12 @@
       if (!keepSolved) {
         setQuestionStatus(q.id, "review");
         bumpKanjiWeakness(q, 1);
+      } else {
+        progress.pastReviewIds.add(q.id);
+        saveProgress();
       }
+      nextMistakeEntry = recordMistakeEntry(q, "handwriting", entry.hwItems || []);
+      entry.mistakeId = nextMistakeEntry ? nextMistakeEntry.id : null;
       state.combo = 0;
       sfx.retry();
     }
@@ -2692,6 +2971,7 @@
     entry.outcome = newOutcome;
     if (state.results.length > 0) {
       state.results[state.results.length - 1].outcome = newOutcome;
+      state.results[state.results.length - 1].mistakeEntry = nextMistakeEntry;
     }
 
     el.hudStars.textContent = `⭐ ${state.stars}`;
@@ -2723,8 +3003,13 @@
 
     const entry = state.history[state.history.length - 1];
     const q = entry.question;
+    if (entry.mistakeId) {
+      removeMistakeEntry(entry.mistakeId);
+      entry.mistakeId = null;
+    }
     rollbackStudySolved(entry.solvedLogRecord);
     setQuestionStatus(q.id, entry.prevStatus);
+    restorePastReviewFlag(q.id, entry.prevInPastReview);
     restoreKanjiWeakness(entry.prevWeakness);
     state.stars = entry.prevStars;
     state.combo = entry.prevCombo;
@@ -2802,8 +3087,9 @@
             };
           }
           const strokes = pad.getStrokes();
+          const logicalSize = pad.getLogicalSize();
           const dataUrl = pad.toDataURL();
-          const res = await HW.recognizeChar(strokes, pad.getLogicalSize(), ALL_ANSWER_CHARS);
+          const res = await HW.recognizeChar(strokes, logicalSize, ALL_ANSWER_CHARS);
           const evalInfo = HW.evaluateCharResult
             ? HW.evaluateCharResult(expected, res.char, res.candidates, strokes.length)
             : {
@@ -2817,6 +3103,9 @@
             candidates: res.candidates,
             status: evalInfo.status,
             dataUrl,
+            strokes,
+            logicalSize,
+            compactInk: compressStrokesForLog(strokes, logicalSize),
             engine: res.engine,
             drawnStrokes: evalInfo.drawnStrokes,
             expectedStrokes: evalInfo.expectedStrokes
@@ -2860,8 +3149,10 @@
     if (state.hwAutoJudged && state.history.length > 0) {
       const entry = state.history.pop();
       state.results.pop();
+      if (entry.mistakeId) removeMistakeEntry(entry.mistakeId);
       rollbackStudySolved(entry.solvedLogRecord);
       setQuestionStatus(entry.question.id, entry.prevStatus);
+      restorePastReviewFlag(entry.question.id, entry.prevInPastReview);
       restoreKanjiWeakness(entry.prevWeakness);
       state.completedCount = entry.prevCompletedCount;
       state.stars = entry.prevStars;
@@ -2935,23 +3226,27 @@
 
     const q = state.currentQuestion;
     const prevStatus = getQuestionStatus(q.id);
+    const prevInPastReview = progress.pastReviewIds.has(q.id);
     const keepSolved = state.isPracticeMode && prevStatus === "solved";
     const solvedLogRecord = outcome !== "unlearned"
       ? recordStudySolved(1, studyTracker.courseKey, new Date(), true)
       : null;
+    const mistakeEntry = outcome === "retry" ? recordMistakeEntry(q, "paper", null) : null;
 
     state.history.push({
       question: q,
       prevStatus,
+      prevInPastReview,
       prevWeakness: snapshotKanjiWeakness(q),
       outcome,
       solvedLogRecord,
+      mistakeId: mistakeEntry ? mistakeEntry.id : null,
       prevCompletedCount: state.completedCount,
       prevStars: state.stars,
       prevCombo: state.combo,
       prevMaxCombo: state.maxCombo
     });
-    state.results.push({ question: q, outcome });
+    state.results.push({ question: q, outcome, mistakeEntry });
 
     if (outcome === "correct") {
       setQuestionStatus(q.id, "solved");
@@ -2969,6 +3264,9 @@
       if (!keepSolved) {
         setQuestionStatus(q.id, "review");
         bumpKanjiWeakness(q, 1);
+      } else {
+        progress.pastReviewIds.add(q.id);
+        saveProgress();
       }
       state.combo = 0;
       updateComboBadge();
@@ -2998,9 +3296,13 @@
       state.reserveQueue.unshift(state.currentQuestion);
     }
 
-    // 直前の問題の進捗・にがて度・解いた問題数・スコアを元に戻す
+    // 直前の問題の進捗・にがて度・解いた問題数・間違え記録・スコアを元に戻す
+    if (prev.mistakeId) removeMistakeEntry(prev.mistakeId);
     rollbackStudySolved(prev.solvedLogRecord);
     setQuestionStatus(prev.question.id, prev.prevStatus);
+    if (typeof prev.prevInPastReview === "boolean") {
+      restorePastReviewFlag(prev.question.id, prev.prevInPastReview);
+    }
     restoreKanjiWeakness(prev.prevWeakness);
     state.completedCount = prev.prevCompletedCount;
     state.stars = prev.prevStars;
@@ -3080,23 +3382,41 @@
     el.metricCombo.textContent = `${state.maxCombo}れんぞく`;
     el.metricStars.textContent = `${state.stars}`;
 
-    // ふりかえり一覧
+    // ふりかえり一覧（間違えた手書き問題はその場で自分が書いた字も振り返り表示）
     el.resultList.innerHTML = "";
-    state.results.forEach(({ question, outcome }) => {
+    state.results.forEach(({ question, outcome, mistakeEntry }) => {
       const li = document.createElement("li");
-      li.className = "result-item";
+      const hasInkPreview = Boolean(
+        outcome === "retry" &&
+        mistakeEntry &&
+        mistakeEntry.mode === "handwriting" &&
+        Array.isArray(mistakeEntry.chars) &&
+        mistakeEntry.chars.length > 0
+      );
+      li.className = hasInkPreview ? "result-item has-mistake-preview" : "result-item";
       const fullText = `${question.before}${question.kanji}${question.after}`;
       const badgeClass = outcome === "correct" ? "is-ok" : outcome === "retry" ? "is-miss" : "is-unlearned";
       const badgeText = outcome === "correct" ? "⭕ かけた" : outcome === "retry" ? "🔁 まちがえた" : "🌱 まだ習っていないかも";
-      li.innerHTML = `
-        <div class="result-item-left">
-          <span class="result-kanji-pill">${escapeHtml(question.kanji)}</span>
-          <div class="result-item-text">
-            <div class="result-item-reading">${escapeHtml(question.reading)}</div>
-            <div class="result-item-sentence">${escapeHtml(fullText)}</div>
+      const previewHtml = hasInkPreview
+        ? `
+          <div class="mistake-inline-strip">
+            <span class="mistake-inline-caption">${escapeHtml(formatForGrade("✍️ まちがえたときの{自分|じぶん}の{字|じ}をふりかえろう"))}</span>
+            ${buildMistakeCompareHtml(mistakeEntry, true)}
           </div>
+        `
+        : "";
+      li.innerHTML = `
+        <div class="result-item-top">
+          <div class="result-item-left">
+            <span class="result-kanji-pill">${escapeHtml(question.kanji)}</span>
+            <div class="result-item-text">
+              <div class="result-item-reading">${escapeHtml(question.reading)}</div>
+              <div class="result-item-sentence">${escapeHtml(fullText)}</div>
+            </div>
+          </div>
+          <span class="result-status ${badgeClass}">${badgeText}</span>
         </div>
-        <span class="result-status ${badgeClass}">${badgeText}</span>
+        ${previewHtml}
       `;
       el.resultList.appendChild(li);
     });
@@ -3801,6 +4121,7 @@
   function renderModal() {
     el.tabCountUnlearned.textContent = String(progress.unlearnedIds.size);
     el.tabCountReview.textContent = String(progress.reviewIds.size);
+    if (el.tabCountMistakes) el.tabCountMistakes.textContent = String(mistakeHistory.length);
     el.tabCountSolved.textContent = String(progress.solvedIds.size);
 
     el.tabButtons.forEach((btn) => {
@@ -3810,6 +4131,7 @@
     });
 
     const isAnalytics = state.activeModalTab === "analytics";
+    const isMistakes = state.activeModalTab === "mistakes";
     el.restoreUnlearnedAllBtn.classList.toggle(
       "hidden",
       !(state.activeModalTab === "unlearned" && progress.unlearnedIds.size > 0)
@@ -3817,10 +4139,63 @@
     if (el.resetStudyTimeBtn) {
       el.resetStudyTimeBtn.classList.toggle("hidden", !isAnalytics);
     }
-    el.resetAllBtn.classList.toggle("hidden", isAnalytics);
+    if (el.resetMistakesBtn) {
+      el.resetMistakesBtn.classList.toggle("hidden", !(isMistakes && mistakeHistory.length > 0));
+    }
+    el.resetAllBtn.classList.toggle("hidden", isAnalytics || isMistakes);
 
     if (isAnalytics) {
       renderAnalyticsView();
+      return;
+    }
+
+    if (isMistakes) {
+      if (mistakeHistory.length === 0) {
+        el.modalBody.innerHTML = `<p class="modal-empty">${escapeHtml(formatForGrade("まだまちがえた{記録|きろく}はありません。まちがえたときの{手書|てが}きの{字|じ}がここにのこるよ！"))}</p>`;
+        return;
+      }
+      const ul = document.createElement("ul");
+      ul.className = "mistake-list";
+      mistakeHistory.forEach((entry) => {
+        const q = QUESTION_MAP.get(entry.questionId);
+        if (!q) return;
+        const li = document.createElement("li");
+        li.className = "mistake-card";
+        const modeLabel = entry.mode === "handwriting" ? formatForGrade("✍️ {手書|てが}き") : formatForGrade("✏️ {紙|かみ}");
+        const sentenceHtml = `${escapeHtml(q.before)}<span class="masked-target-inline">${escapeHtml(q.target)}</span>${escapeHtml(q.after)}`;
+        const compareHtml = entry.mode === "handwriting" && entry.chars.length > 0
+          ? buildMistakeCompareHtml(entry, true)
+          : `
+            <div class="mistake-compare-row">
+              ${Array.from(q.kanji).map((ch) => `
+                <div class="mistake-char-pair is-miss">
+                  <div class="mistake-box-col">
+                    <span class="mistake-box-label">${escapeHtml(formatForGrade("お{手本|てほん}"))}</span>
+                    <div class="mistake-ref-box"><span class="mistake-ref-char">${escapeHtml(ch)}</span></div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        li.innerHTML = `
+          <div class="mistake-card-head">
+            <div class="mistake-card-meta">
+              <span class="mistake-date-pill">${escapeHtml(entry.createdAt || "")}</span>
+              <span class="mistake-mode-pill">${escapeHtml(modeLabel)}</span>
+              <strong>${escapeHtml(q.reading)}</strong>
+            </div>
+            <button type="button" class="practice-btn" data-practice-id="${q.id}">${escapeHtml(formatForGrade("✍️ {漢字|かんじ}を{練習|れんしゅう}する"))}</button>
+          </div>
+          <p class="mistake-sentence">${sentenceHtml}</p>
+          ${compareHtml}
+        `;
+        ul.appendChild(li);
+      });
+      el.modalBody.innerHTML = "";
+      el.modalBody.appendChild(ul);
+      el.modalBody.querySelectorAll("[data-practice-id]").forEach((btn) => {
+        btn.addEventListener("click", () => practiceSingleQuestion(btn.dataset.practiceId));
+      });
       return;
     }
 
@@ -4001,6 +4376,21 @@
       const sentenceHtml = solved
         ? escapeHtml(q.before + q.kanji + q.after)
         : `${escapeHtml(q.before)}<span class="masked-target-inline">${escapeHtml(q.target)}</span>${escapeHtml(q.after)}`;
+      const latestMistake = state.activeModalTab === "review" ? getLatestMistakeForQuestion(q.id) : null;
+      const hasInlineMistake = Boolean(
+        latestMistake &&
+        latestMistake.mode === "handwriting" &&
+        Array.isArray(latestMistake.chars) &&
+        latestMistake.chars.length > 0
+      );
+      const inlineMistakeHtml = hasInlineMistake
+        ? `
+          <div class="mistake-inline-strip">
+            <span class="mistake-inline-caption">${escapeHtml(formatForGrade(`✍️ まえにまちがえた{字|じ}（${latestMistake.createdAt || ""}）`))}</span>
+            ${buildMistakeCompareHtml(latestMistake, false)}
+          </div>
+        `
+        : "";
       li.innerHTML = `
         <div class="result-item-left">
           ${pillHtml}
@@ -4013,6 +4403,7 @@
           <button type="button" class="practice-btn" data-practice-id="${q.id}">✍️ 漢字を練習する</button>
           <button type="button" class="restore-btn" data-restore-id="${q.id}">出題に戻す</button>
         </div>
+        ${inlineMistakeHtml}
       `;
       ul.appendChild(li);
     });
@@ -4114,6 +4505,14 @@
       });
     }
 
+    // 全画面でドラッグ操作による範囲選択・青反転・画像ドラッグを完全にブロック
+    document.addEventListener("selectstart", (e) => {
+      e.preventDefault();
+    });
+    document.addEventListener("dragstart", (e) => {
+      e.preventDefault();
+    });
+
     // iPad でのダブルタップ拡大・ピンチ拡大を抑止
     document.addEventListener("dblclick", (e) => {
       e.preventDefault();
@@ -4176,7 +4575,7 @@
       });
     }
     el.topPrintBtn.addEventListener("click", () => {
-      sfx.click();
+      sfx.home();
       closeHeaderMenu();
       openPrintScreen("create");
     });
@@ -4186,7 +4585,7 @@
       switchScreen("start");
     });
     el.openPrintModeBtn.addEventListener("click", () => {
-      sfx.click();
+      sfx.home();
       openPrintScreen("create");
     });
     el.printBackHomeBtn.addEventListener("click", () => {
@@ -4521,15 +4920,29 @@
         updateStartDashboard();
       });
     }
+    if (el.resetMistakesBtn) {
+      el.resetMistakesBtn.addEventListener("click", () => {
+        if (!window.confirm("これまでのまちがい記録（手書きの字を含む）をすべてリセットしますか？")) {
+          return;
+        }
+        mistakeHistory = [];
+        saveMistakeHistory();
+        sfx.click();
+        renderModal();
+      });
+    }
     el.resetAllBtn.addEventListener("click", () => {
-      if (!window.confirm("クリア済み・にがて（にがて度含む）・まだ習っていないかもの記録をすべてリセットして、全400問を最初からやり直しますか？")) {
+      if (!window.confirm("クリア済み・にがて（にがて度・過去履歴含む）・まちがい記録・まだ習っていないかもの記録をすべてリセットして、全400問を最初からやり直しますか？")) {
         return;
       }
       progress.solvedIds.clear();
       progress.reviewIds.clear();
+      progress.pastReviewIds.clear();
       progress.unlearnedIds.clear();
       progress.kanjiWeakness = {};
       saveProgress();
+      mistakeHistory = [];
+      saveMistakeHistory();
       sfx.click();
       renderModal();
       updateStartDashboard();
@@ -4592,6 +5005,15 @@
     unlock: () => setParentUnlocked(true),
     lock: () => setParentUnlocked(false),
     getChallengeAnswer: () => parentGateState.answer
+  };
+
+  // 間違い手書き筆跡＆過去のにがて復習 公開API
+  window.KANJI_QUEST_MISTAKE_API = {
+    getMistakeHistory: () => mistakeHistory.slice(),
+    getPastReviewIds: () => Array.from(progress.pastReviewIds),
+    getAvailableQuestions,
+    compressStrokesForLog,
+    renderCompactInkSvg
   };
 
   // バージョン情報公開API

@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.3.0" />
+  <link rel="stylesheet" href="styles.css?v=1.4.0" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -134,7 +134,7 @@
 
         <!-- 公開バージョン表記（学習時間カードの下に表示） -->
         <div class="app-version-bar" aria-label="アプリバージョン">
-          <span id="app-version-top" class="app-version-pill">v1.3.0（2026.12.06）</span>
+          <span id="app-version-top" class="app-version-pill">v1.4.0（2026.12.06）</span>
         </div>
       </section>
 
@@ -646,7 +646,7 @@
         </section>
       </div>
       <div class="settings-version-foot">
-        <span id="app-version-settings" class="settings-version-text">バージョン：v1.3.0（2026.12.06）</span>
+        <span id="app-version-settings" class="settings-version-text">バージョン：v1.4.0（2026.12.06）</span>
         <button id="app-reload-btn" class="version-reload-btn" type="button" data-grade-tpl="🔄 さいしんばんにこうしん">🔄 さいしんばんにこうしん</button>
       </div>
     </div>
@@ -703,6 +703,9 @@
         <button type="button" class="tab-btn" data-tab="review" role="tab" aria-selected="false">
           🔁 にがて (<span id="tab-count-review">0</span>)
         </button>
+        <button type="button" class="tab-btn" data-tab="mistakes" role="tab" aria-selected="false">
+          <span data-grade-tpl="📝 まちがい{記録|きろく}">📝 まちがいきろく</span> (<span id="tab-count-mistakes">0</span>)
+        </button>
         <button type="button" class="tab-btn" data-tab="solved" role="tab" aria-selected="false">
           <span data-grade-tpl="⭕ クリア{済|ず}み">⭕ クリアずみ</span> (<span id="tab-count-solved">0</span>)
         </button>
@@ -720,6 +723,9 @@
         <button id="reset-study-time-btn" class="danger-link-btn hidden" type="button" data-grade-tpl="🗑️ {学習|がくしゅう}{時間|じかん}をリセット">
           🗑️ 学習時間をリセット
         </button>
+        <button id="reset-mistakes-btn" class="danger-link-btn hidden" type="button" data-grade-tpl="🗑️ まちがい{記録|きろく}をリセット">
+          🗑️ まちがいきろくをリセット
+        </button>
         <button id="reset-all-btn" class="danger-link-btn" type="button">
           🗑️ すべての記録をリセット
         </button>
@@ -727,8 +733,8 @@
     </div>
   </div>
 
-  <script src="questions.js?v=1.3.0"></script>
-  <script src="handwriting.js?v=1.3.0"></script>
-  <script src="app.js?v=1.3.0"></script>
+  <script src="questions.js?v=1.4.0"></script>
+  <script src="handwriting.js?v=1.4.0"></script>
+  <script src="app.js?v=1.4.0"></script>
 </body>
 </html>
