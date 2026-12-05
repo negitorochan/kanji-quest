@@ -5,8 +5,21 @@
   "use strict";
 
   const ONLINE_ENDPOINT = "https://inputtools.google.com/request?itc=ja-t-i0-handwrit&app=demopage";
-  const ONLINE_TIMEOUT_MS = 2800;
+  const ONLINE_TIMEOUT_MS = 4500;
   const KANJI_CHAR_RE = /^[\u3400-\u4DBF\u4E00-\u9FFF\u3005]$/;
+  // 全マス共通のApple Pencil最終検出時刻（1文字目→2文字目へ手を移動した直後の手のひら誤タッチも防ぐ）
+  let lastGlobalPenActiveAt = 0;
+  let lastOnlineError = "";
+
+  // 文部科学省 小学校教育漢字 全1,026字（オンライン候補に簡体字・異体字が混ざった際、日本の教育漢字を優先するため）
+  const ELEMENTARY_KANJI_SET = new Set(
+    "一右雨円王音下火花貝学気九休玉金空月犬見五口校左三山子四糸字耳七車手十出女小上森人水正生青夕石赤千川先早草足村大男竹中虫町天田土二日入年白八百文木本名目立力林六" +
+    "引羽雲園遠何科夏家歌画回会海絵外角楽活間丸岩顔汽記帰弓牛魚京強教近兄形計元言原戸古午後語工公広交光考行高黄合谷国黒今才細作算止市矢姉思紙寺自時室社弱首秋週春書少場色食心新親図数西声星晴切雪船線前組走多太体台地池知茶昼長鳥朝直通弟店点電刀冬当東答頭同道読内南肉馬売買麦半番父風分聞米歩母方北毎妹万明鳴毛門夜野友用曜来里理話" +
+    "悪安暗医委意育員院飲運泳駅央横屋温化荷界開階寒感漢館岸起期客究急級宮球去橋業曲局銀区苦具君係軽血決研県庫湖向幸港号根祭皿仕死使始指歯詩次事持式実写者主守取酒受州拾終習集住重宿所暑助昭消商章勝乗植申身神真深進世整昔全相送想息速族他打対待代第題炭短談着注柱丁帳調追定庭笛鉄転都度投豆島湯登等動童農波配倍箱畑発反坂板皮悲美鼻筆氷表秒病品負部服福物平返勉放味命面問役薬由油有遊予羊洋葉陽様落流旅両緑礼列練路和" +
+    "愛案以衣位茨印英栄媛塩岡億加果貨課芽賀改械害街各覚潟完官管関観願岐希季旗器機議求泣給挙漁共協鏡競極熊訓軍郡群径景芸欠結建健験固功好香候康佐差菜最埼材崎昨札刷察参産散残氏司試児治滋辞鹿失借種周祝順初松笑唱焼照城縄臣信井成省清静席積折節説浅戦選然争倉巣束側続卒孫帯隊達単置仲沖兆低底的典伝徒努灯働特徳栃奈梨熱念敗梅博阪飯飛必票標不夫付府阜富副兵別辺変便包法望牧末満未民無約勇要養浴利陸良料量輪類令冷例連老労録" +
+    "圧囲移因永営衛易益液演応往桜可仮価河過快解格確額刊幹慣眼紀基寄規喜技義逆久旧救居許境均禁句型経潔件険検限現減故個護効厚耕航鉱構興講告混査再災妻採際在財罪殺雑酸賛士支史志枝師資飼示似識質舎謝授修述術準序招証象賞条状常情織職制性政勢精製税責績接設絶祖素総造像増則測属率損貸態団断築貯張停提程適統堂銅導得毒独任燃能破犯判版比肥非費備評貧布婦武復複仏粉編弁保墓報豊防貿暴脈務夢迷綿輸余容略留領歴" +
+    "胃異遺域宇映延沿恩我灰拡革閣割株干巻看簡危机揮貴疑吸供胸郷勤筋系敬警劇激穴券絹権憲源厳己呼誤后孝皇紅降鋼刻穀骨困砂座済裁策冊蚕至私姿視詞誌磁射捨尺若樹収宗就衆従縦縮熟純処署諸除承将傷障蒸針仁垂推寸盛聖誠舌宣専泉洗染銭善奏窓創装層操蔵臓存尊退宅担探誕段暖値宙忠著庁頂腸潮賃痛敵展討党糖届難乳認納脳派拝背肺俳班晩否批秘俵腹奮並陛閉片補暮宝訪亡忘棒枚幕密盟模訳郵優預幼欲翌乱卵覧裏律臨朗論"
+  );
 
   // オフライン認識用の追加基本漢字（誤字を書いても別漢字として識別できるように補完）
   const EXTRA_COMMON_KANJI =
@@ -25,7 +38,10 @@
     const strokes = []; // 各画: [{ x, y, t }, ...]（論理座標系 0..logicalSize）
     let currentStroke = null;
     let activePointerId = null;
+    let activePointerType = "";
     let strokeStartOrigin = 0;
+    let strokeDownPerfMs = 0;
+    let lastPointTime = -1;
     let logicalSize = 200;
     let dpr = 1;
     let disabled = false;
@@ -60,12 +76,51 @@
       const scaleY = rect.height > 0 ? logicalSize / rect.height : 1;
       const x = Math.max(0, Math.min(logicalSize, (e.clientX - rect.left) * scaleX));
       const y = Math.max(0, Math.min(logicalSize, (e.clientY - rect.top) * scaleY));
-      const now = performance.now();
+      // Apple Pencil の getCoalescedEvents() でも各点の正確な時刻差を保つため event.timeStamp を優先利用
+      // （時計基準が異なるブラウザ環境での異常値を防ぐため performance.now() と近い基準のときのみ採用）
+      const perfNow = performance.now();
+      const rawNow =
+        typeof e.timeStamp === "number" && e.timeStamp > 0 && Math.abs(e.timeStamp - perfNow) < 60000
+          ? e.timeStamp
+          : perfNow;
       if (strokes.length === 0 && !currentStroke) {
-        strokeStartOrigin = now;
+        strokeStartOrigin = rawNow;
+        lastPointTime = -1;
       }
-      const t = Math.max(0, Math.round(now - strokeStartOrigin));
+      let t = Math.max(0, Math.round(rawNow - strokeStartOrigin));
+      // 同一タイムスタンプ連発による速度計算破綻を防ぐため厳密単調増加を保証
+      if (t <= lastPointTime) {
+        t = lastPointTime + 1;
+      }
+      lastPointTime = t;
       return { x, y, t };
+    }
+
+    function isLikelyPalmTouch(e) {
+      if (e.pointerType !== "touch") return false;
+      // 明らかに手のひら・小指側面とわかる広い接触面積を除外
+      if ((typeof e.width === "number" && e.width > 30) || (typeof e.height === "number" && e.height > 30)) {
+        return true;
+      }
+      // Apple Pencil で筆記中・別マスへ移動した直後（1.5秒以内）の手のひらタッチを全マス共通で除外
+      if (lastGlobalPenActiveAt > 0 && performance.now() - lastGlobalPenActiveAt < 1500) {
+        return true;
+      }
+      return false;
+    }
+
+    function strokeSpanSq(pts) {
+      if (!pts || pts.length < 2) return 0;
+      let minX = pts[0].x, maxX = pts[0].x, minY = pts[0].y, maxY = pts[0].y;
+      for (let i = 1; i < pts.length; i++) {
+        if (pts[i].x < minX) minX = pts[i].x;
+        if (pts[i].x > maxX) maxX = pts[i].x;
+        if (pts[i].y < minY) minY = pts[i].y;
+        if (pts[i].y > maxY) maxY = pts[i].y;
+      }
+      const dx = maxX - minX;
+      const dy = maxY - minY;
+      return dx * dx + dy * dy;
     }
 
     function drawSingleStroke(pts) {
@@ -117,12 +172,20 @@
     function handlePointerDown(e) {
       if (disabled) return;
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (e.pointerType === "pen") {
+        lastGlobalPenActiveAt = performance.now();
+      } else if (isLikelyPalmTouch(e)) {
+        e.preventDefault();
+        return;
+      }
       // 既に別のペン/指で描画中なら無視（iPadのパームリジェクション補助）
       if (activePointerId !== null) return;
 
       e.preventDefault();
       resize();
       activePointerId = e.pointerId;
+      activePointerType = e.pointerType || "";
+      strokeDownPerfMs = performance.now();
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch (_) {}
@@ -136,8 +199,11 @@
     function handlePointerMove(e) {
       if (disabled || activePointerId !== e.pointerId || !currentStroke) return;
       e.preventDefault();
+      if (e.pointerType === "pen") lastGlobalPenActiveAt = performance.now();
 
-      // 高リフレッシュレートペン（Apple Pencil等）の補間座標も拾って滑らかに描画
+      // マスサイズに比例した最小距離閾値で過剰な微細ノイズ点を抑えつつ滑らかに記録
+      const minStep = Math.max(2.0, logicalSize * 0.011);
+      const minStepSq = minStep * minStep;
       const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [e];
       const list = events && events.length > 0 ? events : [e];
       let added = false;
@@ -146,7 +212,7 @@
         const prev = currentStroke[currentStroke.length - 1];
         const dx = pt.x - prev.x;
         const dy = pt.y - prev.y;
-        if (dx * dx + dy * dy >= 2.2) {
+        if (dx * dx + dy * dy >= minStepSq) {
           currentStroke.push(pt);
           added = true;
         }
@@ -157,20 +223,38 @@
     function finishStroke(e) {
       if (activePointerId !== e.pointerId || !currentStroke) return;
       e.preventDefault();
+      const nowPerf = performance.now();
+      if (activePointerType === "pen") lastGlobalPenActiveAt = nowPerf;
       try {
         if (canvas.hasPointerCapture(e.pointerId)) {
           canvas.releasePointerCapture(e.pointerId);
         }
       } catch (_) {}
 
-      strokes.push(currentStroke);
+      const isCanceled = e.type === "pointercancel";
+      const spanSq = strokeSpanSq(currentStroke);
+      const holdMs = Math.max(0, nowPerf - strokeDownPerfMs);
+      // iPadOS の誤ジェスチャーキャンセル時の極小ノイズ画（移動4px未満）は破棄
+      const isTinyCancelNoise = isCanceled && spanSq < 16;
+      // ペン使用直後（5秒以内）に指が一瞬かすった極短タップ（1点・18ms未満）のみ破棄（指入力時の意図した点画は保持）
+      const isAccidentalTouchTap =
+        activePointerType === "touch" &&
+        currentStroke.length === 1 &&
+        holdMs < 18 &&
+        lastGlobalPenActiveAt > 0 &&
+        nowPerf - lastGlobalPenActiveAt < 5000;
+
+      if (!isTinyCancelNoise && !isAccidentalTouchTap) {
+        strokes.push(currentStroke);
+      }
       currentStroke = null;
       activePointerId = null;
+      activePointerType = "";
       redraw();
       onChange(strokes.length);
     }
 
-    // iPad Safari での画面スクロール・拡大・長押し選択を確実に防ぐ
+    // iPad Safari での画面スクロール・ピンチ拡大・長押し選択を確実に防ぐ
     function blockTouch(e) {
       if (!disabled) e.preventDefault();
     }
@@ -181,6 +265,8 @@
     canvas.addEventListener("pointercancel", finishStroke);
     canvas.addEventListener("touchstart", blockTouch, { passive: false });
     canvas.addEventListener("touchmove", blockTouch, { passive: false });
+    canvas.addEventListener("gesturestart", blockTouch, { passive: false });
+    canvas.addEventListener("gesturechange", blockTouch, { passive: false });
 
     resize();
 
@@ -237,6 +323,8 @@
         canvas.removeEventListener("pointercancel", finishStroke);
         canvas.removeEventListener("touchstart", blockTouch);
         canvas.removeEventListener("touchmove", blockTouch);
+        canvas.removeEventListener("gesturestart", blockTouch);
+        canvas.removeEventListener("gesturechange", blockTouch);
       }
     };
   }
@@ -244,27 +332,152 @@
   // ==========================================================================
   // 2. オンライン手書き認識（Google Input Tools 日本語手書きエンドポイント）
   // ==========================================================================
-  async function recognizeOnline(strokes, logicalSize) {
-    const normSize = 240;
-    const scale = logicalSize > 0 ? normSize / logicalSize : 1;
+  // iPad高密度ストロークを認識最適な点列（重複除去・折れ角保持・単調増加時刻・極小文字の中央補正）へ整形
+  function normalizeInkForOnline(strokes, logicalSize, normSize) {
+    const baseScale = logicalSize > 0 ? normSize / logicalSize : 1;
 
-    // ストロークを [xs, ys, ts] 形式へ変換（座標は 0..240 に正規化）
-    const ink = strokes.map((stroke) => {
+    // 全体の外接矩形を計算（極端に小さく端に寄って書かれた場合のみ縦横比を保って中央へ適度拡大）
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < strokes.length; i++) {
+      for (let j = 0; j < strokes[i].length; j++) {
+        const px = strokes[i][j].x * baseScale;
+        const py = strokes[i][j].y * baseScale;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      }
+    }
+    const bw = isFinite(minX) ? Math.max(1, maxX - minX) : normSize;
+    const bh = isFinite(minY) ? Math.max(1, maxY - minY) : normSize;
+    const maxSpan = Math.max(bw, bh);
+    let fitScale = 1;
+    let offX = 0;
+    let offY = 0;
+    if (isFinite(minX) && maxSpan < normSize * 0.45 && maxSpan >= 6) {
+      fitScale = Math.min(2.2, (normSize * 0.68) / maxSpan);
+      offX = (normSize - bw * fitScale) * 0.5 - minX * fitScale;
+      offY = (normSize - bh * fitScale) * 0.5 - minY * fitScale;
+    }
+
+    let lastGlobalT = -1;
+    const ink = [];
+
+    for (let i = 0; i < strokes.length; i++) {
+      const s = strokes[i];
+      if (!s || s.length === 0) continue;
+
+      // まず正規化座標列へ変換し、重複座標を除外
+      const rawNorm = [];
+      for (let j = 0; j < s.length; j++) {
+        const x = Math.max(0, Math.min(normSize, Math.round(s[j].x * baseScale * fitScale + offX)));
+        const y = Math.max(0, Math.min(normSize, Math.round(s[j].y * baseScale * fitScale + offY)));
+        const rawT = typeof s[j].t === "number" && s[j].t >= 0 ? Math.round(s[j].t) : (j * 16);
+        if (rawNorm.length > 0 && rawNorm[rawNorm.length - 1].x === x && rawNorm[rawNorm.length - 1].y === y) {
+          continue;
+        }
+        rawNorm.push({ x, y, t: rawT });
+      }
+
+      // 端点・折れ角頂点（前後進行方向が大きく変わる点）を確実に残しつつ、微細ノイズ（約3.2px未満）を間引く
+      const clean = [];
+      for (let j = 0; j < rawNorm.length; j++) {
+        const cur = rawNorm[j];
+        const isFirst = j === 0;
+        const isLast = j === rawNorm.length - 1;
+        if (isFirst || isLast) {
+          clean.push(cur);
+          continue;
+        }
+        const prev = clean[clean.length - 1];
+        const dx = cur.x - prev.x;
+        const dy = cur.y - prev.y;
+        const distSq = dx * dx + dy * dy;
+
+        // 先読み折れ角判定（prev -> cur と cur -> next のなす角が大きい「角の頂点」は距離が短くても残す）
+        let isCorner = false;
+        const next = rawNorm[j + 1];
+        const v1x = dx, v1y = dy;
+        const v2x = next.x - cur.x, v2y = next.y - cur.y;
+        const m1 = Math.hypot(v1x, v1y);
+        const m2 = Math.hypot(v2x, v2y);
+        if (m1 >= 1.5 && m2 >= 1.5) {
+          const cos = (v1x * v2x + v1y * v2y) / (m1 * m2);
+          if (cos < 0.72) isCorner = true; // 約44度以上の折れ角・ハネの頂点
+        }
+        if (isCorner || distSq >= 10) {
+          clean.push(cur);
+        }
+      }
+
+      // 1画あたりの点数が多すぎる場合は均等間引き（上限48点・始点と終点は厳守）
+      let sampled = clean;
+      if (clean.length > 48) {
+        sampled = [clean[0]];
+        const step = (clean.length - 1) / 47;
+        for (let k = 1; k < 47; k++) {
+          sampled.push(clean[Math.round(k * step)]);
+        }
+        sampled.push(clean[clean.length - 1]);
+      }
+
+      // 厳密に単調増加するタイムスタンプを生成
       const xs = [];
       const ys = [];
       const ts = [];
-      for (let i = 0; i < stroke.length; i++) {
-        xs.push(Math.round(stroke[i].x * scale));
-        ys.push(Math.round(stroke[i].y * scale));
-        ts.push(stroke[i].t);
+      for (let j = 0; j < sampled.length; j++) {
+        let t = sampled[j].t;
+        if (j === 0 && lastGlobalT >= 0 && t <= lastGlobalT) {
+          t = lastGlobalT + 40;
+        } else if (t <= lastGlobalT) {
+          t = lastGlobalT + 8;
+        }
+        lastGlobalT = t;
+        xs.push(sampled[j].x);
+        ys.push(sampled[j].y);
+        ts.push(t);
       }
-      return [xs, ys, ts];
-    });
+      if (xs.length > 0) ink.push([xs, ys, ts]);
+    }
+    return ink;
+  }
+
+  async function requestOnlineOnce(payload) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), ONLINE_TIMEOUT_MS) : null;
+    try {
+      const res = await fetch(ONLINE_ENDPOINT, {
+        method: "POST",
+        mode: "cors",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json; charset=UTF-8" },
+        body: JSON.stringify(payload),
+        signal: controller ? controller.signal : undefined
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      if (!Array.isArray(data) || data[0] !== "SUCCESS") {
+        throw new Error("API status not SUCCESS");
+      }
+      const rawCandidates = data[1] && data[1][0] && Array.isArray(data[1][0][1]) ? data[1][0][1] : [];
+      if (rawCandidates.length === 0) throw new Error("Empty candidates");
+      return rawCandidates;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function recognizeOnline(strokes, logicalSize, candidateChars) {
+    const normSize = 240;
+    const ink = normalizeInkForOnline(strokes, logicalSize, normSize);
+    if (ink.length === 0) {
+      throw new Error("Empty ink");
+    }
 
     const payload = {
       app_version: 0.4,
       api_level: "537.36",
-      device: navigator.userAgent || "Mozilla/5.0",
+      device: (typeof navigator !== "undefined" && navigator.userAgent) || "Mozilla/5.0",
       input_type: 0,
       options: "enable_pre_space",
       requests: [
@@ -282,48 +495,66 @@
       ]
     };
 
-    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), ONLINE_TIMEOUT_MS) : null;
-
+    let rawCandidates;
     try {
-      const res = await fetch(ONLINE_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json; charset=UTF-8" },
-        body: JSON.stringify(payload),
-        signal: controller ? controller.signal : undefined
-      });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      if (!Array.isArray(data) || data[0] !== "SUCCESS") {
-        throw new Error("API status not SUCCESS");
-      }
-      const rawCandidates = data[1] && data[1][0] && Array.isArray(data[1][0][1]) ? data[1][0][1] : [];
-      if (rawCandidates.length === 0) throw new Error("Empty candidates");
+      rawCandidates = await requestOnlineOnce(payload);
+    } catch (_) {
+      // iPad Wi-Fi の一時的な揺らぎ対策で1回だけリトライ
+      rawCandidates = await requestOnlineOnce(payload);
+    }
 
-      // 漢字1文字候補を優先（例：「口」とカタカナ「ロ」、「一」と「ー」の誤判定を防ぐ）
-      const kanjiSingle = [];
-      const otherSingle = [];
-      const seen = new Set();
-      for (let i = 0; i < rawCandidates.length; i++) {
-        const cand = String(rawCandidates[i]).trim();
-        if (!cand || seen.has(cand)) continue;
-        seen.add(cand);
-        if (Array.from(cand).length === 1) {
-          if (KANJI_CHAR_RE.test(cand)) kanjiSingle.push(cand);
-          else otherSingle.push(cand);
+    const knownSet = new Set(ELEMENTARY_KANJI_SET);
+    if (Array.isArray(candidateChars)) {
+      for (let i = 0; i < candidateChars.length; i++) knownSet.add(candidateChars[i]);
+    }
+
+    // 漢字1文字候補を優先（例：「口」とカタカナ「ロ」の誤判定防止）
+    // さらに先頭に日本の教育漢字でない簡体字・JIS外異体字が来た場合、直下にある日本の教育漢字を優先する
+    // （※教育漢字同士の順位は絶対に動かさず、別漢字の誤字を甘くしない）
+    const elemKanji = [];
+    const otherKanji = [];
+    const otherSingle = [];
+    const seen = new Set();
+    for (let i = 0; i < rawCandidates.length; i++) {
+      const cand = String(rawCandidates[i]).trim();
+      if (!cand || seen.has(cand)) continue;
+      seen.add(cand);
+      if (Array.from(cand).length === 1) {
+        if (KANJI_CHAR_RE.test(cand)) {
+          if (knownSet.has(cand)) elemKanji.push(cand);
+          else otherKanji.push(cand);
+        } else {
+          otherSingle.push(cand);
         }
       }
-
-      const ordered = kanjiSingle.length > 0 ? kanjiSingle.concat(otherSingle) : otherSingle.concat(rawCandidates);
-      return {
-        char: ordered[0] || "？",
-        candidates: ordered.slice(0, 6),
-        engine: "online",
-        strokeCount: strokes.length
-      };
-    } finally {
-      if (timer) clearTimeout(timer);
     }
+
+    let ordered;
+    if (elemKanji.length > 0) {
+      // 1位が教育漢字でなく、かつ上位3候補以内に教育漢字がある場合は日本の教育漢字を優先
+      const firstKanji = rawCandidates.find((c) => Array.from(String(c).trim()).length === 1 && KANJI_CHAR_RE.test(String(c).trim()));
+      const firstIsElem = firstKanji && knownSet.has(String(firstKanji).trim());
+      if (firstIsElem) {
+        ordered = elemKanji.concat(otherKanji, otherSingle);
+      } else {
+        const topSlice = rawCandidates.slice(0, 4).map((c) => String(c).trim());
+        const hasNearElem = topSlice.some((c) => Array.from(c).length === 1 && knownSet.has(c));
+        ordered = hasNearElem
+          ? elemKanji.concat(otherKanji, otherSingle)
+          : otherKanji.concat(elemKanji, otherSingle);
+      }
+    } else if (otherKanji.length > 0) {
+      ordered = otherKanji.concat(otherSingle);
+    } else {
+      ordered = otherSingle.concat(rawCandidates);
+    }
+
+    return {
+      char: ordered[0] || "？",
+      candidates: ordered.slice(0, 6),
+      engine: "online",
+      strokeCount: strokes.length
+    };
   }
 
   // ==========================================================================
@@ -509,12 +740,19 @@
     return extractFeaturesFromCanvas(workCanvas);
   }
 
-  function preloadLocalTemplates(chars) {
+  let templatesLoadedWithWebFont = false;
+  let lastPreloadChars = [];
+
+  function preloadLocalTemplates(chars, forceRebuild) {
     const fonts = [
-      '400 38px "UD Digi Kyokasho N", "UD Digi Kyokasho NK", "Klee One", "Yu Gothic UI", sans-serif',
-      '400 38px "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", "Hiragino Sans", sans-serif'
+      '600 38px "Klee One", "UD Digi Kyokasho N", "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif',
+      '400 38px "UD Digi Kyokasho N", "UD Digi Kyokasho NK", "Klee One", "Hiragino Sans", "Yu Gothic UI", sans-serif',
+      '600 38px "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif'
     ];
-    const allChars = new Set(chars || []);
+    if (Array.isArray(chars) && chars.length > 0) lastPreloadChars = chars.slice();
+    if (forceRebuild) localTemplates.clear();
+
+    const allChars = new Set(chars || lastPreloadChars || []);
     for (const ch of EXTRA_COMMON_KANJI) allChars.add(ch);
 
     allChars.forEach((ch) => {
@@ -526,6 +764,16 @@
       }
       if (vecs.length > 0) localTemplates.set(ch, vecs);
     });
+
+    // iPad等で Webフォント（Klee One）読み込み完了後にテンプレートを自動再構築して精度を安定させる
+    if (!templatesLoadedWithWebFont && typeof document !== "undefined" && document.fonts && document.fonts.ready) {
+      templatesLoadedWithWebFont = true;
+      document.fonts.ready.then(() => {
+        if (localTemplates.size > 0) {
+          preloadLocalTemplates(lastPreloadChars, true);
+        }
+      }).catch(() => {});
+    }
   }
 
   function dotProduct(a, b) {
@@ -546,6 +794,7 @@
       return { char: "？", candidates: [], engine: "offline", strokeCount: strokes.length };
     }
 
+    const drawnCount = strokes.length;
     const scored = [];
     localTemplates.forEach((vecs, ch) => {
       let best = -1;
@@ -553,15 +802,24 @@
         const sim = dotProduct(inputFeat, vecs[i]);
         if (sim > best) best = sim;
       }
-      scored.push({ ch, score: best });
+      // 標準画数辞書がある漢字は画数近接スコアを緩やかに加味（1〜2画ズレは許容しつつ別画数誤認を大幅軽減）
+      const stdStrokes = getStandardStrokeCount(ch);
+      let adjusted = best;
+      if (stdStrokes !== null) {
+        const diff = Math.abs(drawnCount - stdStrokes);
+        if (diff === 0) adjusted += 0.065;
+        else if (diff === 1) adjusted += 0.025;
+        else if (diff >= 3) adjusted -= Math.min(0.14, (diff - 2) * 0.032);
+      }
+      scored.push({ ch, score: adjusted, rawScore: best });
     });
 
     scored.sort((a, b) => b.score - a.score);
     const top = scored.slice(0, 6);
-    const bestScore = top[0] ? top[0].score : 0;
+    const bestRawScore = top[0] ? top[0].rawScore : 0;
 
     // 類似度が極端に低い（文字になっていない落書き等）場合は不明扱い
-    if (bestScore < 0.36) {
+    if (bestRawScore < 0.34) {
       return { char: "？", candidates: [], engine: "offline", strokeCount: strokes.length };
     }
 
@@ -574,25 +832,26 @@
   }
 
   // ==========================================================================
-  // 4. 標準画数辞書（日本の常用漢字・小学校学習指導要領準拠・全解答漢字388字網羅）
+  // 4. 標準画数辞書（日本の常用漢字・小学校学習指導要領準拠・解答漢字＋基本漢字の全529字網羅）
   // ==========================================================================
   const STROKE_GROUPS = {
     1: "一",
-    2: "人入力",
-    3: "上下夕大小山川工子",
-    4: "不中予井元公内円分化区友反天夫心戸手文方日月木欠止水犬氏",
-    5: "付令以出功加包北半古右号司四外失左市必未末本札正民玉生用白目礼辺",
-    6: "争仲休会伝兆光全共列印各合同名地好安年当成気灯老考自色虫血行衣",
-    7: "位低佐体作児兵冷初別利努労図完対岐希形投折改材束来求決沖町臣良花芸言赤走足車近阪",
-    8: "事京例具典刷卒協参受周和固国夜奈季学官定実岡底店府径念明松林果歩治法泣牧物画的直知芽苦英表金長門阜雨",
-    9: "便係信前勇南単品城変客度建後思急昨栃栄浅海点発省祝神約美茨草要計軍追重面音風飛食香",
-    10: "倉候借個値原夏家害宮孫島差席帯庫徒挙料書案梅残流浴時特笑訓記通連郡配馬高",
-    11: "健側副唱商埼崎巣康敗教望梨械清理産票菜船貨週部都野陸雪鹿",
-    12: "勝博場富媛散景暑最極温港満滋無然焼番登着童結給街覚賀量順道達開間隊飯",
-    13: "働園塩愛感戦新業楽照福節続置群試辞遠鉄電",
-    14: "察徳旗漁種算管練語説読関静熊",
+    2: "人入力二七九十",
+    3: "上下夕大小山川工子三千万口女土",
+    4: "不中予井元公内円分化区友反天夫心戸手文方日月木欠止水犬氏五六八父今火牛毛王太",
+    5: "付令以出功加包北半古右号司四外失左市必未末本札正民玉生用白目礼辺母兄広冬田石立切布皮主他",
+    6: "争仲休会伝兆光全共列印各合同名地好安年当成気灯老考自色虫血行衣百耳先西早多竹字見羊米肉池机糸羽",
+    7: "位低佐体作児兵冷初別利努労図完対岐希形投折改材束来求決沖町臣良花芸言赤走足車近阪声男弟売返医麦豆谷社角貝",
+    8: "事京例具典刷卒協参受周和固国夜奈季学官定実岡底店府径念明松林果歩治法泣牧物画的直知芽苦英表金長門阜雨姉妹昔東青空使始泳",
+    9: "便係信前勇南単品城変客度建後思急昨栃栄浅海点発省祝神約美茨草要計軍追重面音風飛食香首昼春秋狭茶星持待送洗怒室負",
+    10: "倉候借個値原夏家害宮孫島差席帯庫徒挙料書案梅残流浴時特笑訓記通連郡配馬高校弱起病紙真",
+    11: "健側副唱商埼崎巣康敗教望梨械清理産票菜船貨週部都野陸雪鹿強黒黄動閉終転脱猫鳥魚窓偽悪得",
+    12: "勝博場富媛散景暑最極温港満滋無然焼番登着童結給街覚賀量順道達開間隊飯朝短遅軽森雲絵飲買集運落喜痛湖椅筆善",
+    13: "働園塩愛感戦新業楽照福節続置群試辞遠鉄電暗話寝",
+    14: "察徳旗漁種算管練語説読関静熊寡緑歌聞駅誤",
     15: "億器標熱箱線縄課調輪選養潟",
-    16: "機積録館",
+    16: "機積録館頭薬橋",
+    17: "醜優",
     18: "観題顔類験",
     19: "鏡願",
     20: "競議"
@@ -647,13 +906,27 @@
 
     if (typeof navigator === "undefined" || navigator.onLine !== false) {
       try {
-        return await recognizeOnline(strokes, logicalSize);
-      } catch (_) {
+        const res = await recognizeOnline(strokes, logicalSize, candidateChars);
+        lastOnlineError = "";
+        return res;
+      } catch (err) {
         // オフライン・CORS制限・タイムアウト時は内蔵エンジンへシームレスに切り替え
+        lastOnlineError = err && err.message ? String(err.message) : String(err || "unknown");
+        if (typeof console !== "undefined" && console.warn) {
+          console.warn("[KANJI_HANDWRITING] オンライン認識からオフラインへ切替:", lastOnlineError);
+        }
       }
     }
 
     return recognizeOffline(strokes, candidateChars);
+  }
+
+  function getLastOnlineError() {
+    return lastOnlineError;
+  }
+
+  function resetPenStateForTest() {
+    lastGlobalPenActiveAt = 0;
   }
 
   window.KANJI_HANDWRITING = {
@@ -661,6 +934,9 @@
     recognizeChar,
     preloadLocalTemplates,
     getStandardStrokeCount,
-    evaluateCharResult
+    evaluateCharResult,
+    normalizeInkForOnline,
+    getLastOnlineError,
+    resetPenStateForTest
   };
 })();
