@@ -9,16 +9,18 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="漢字クエスト" />
-  <title>小4漢字 マスターの道</title>
+  <title>漢字クエスト｜小4漢字 マスターの道</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.2.0" />
+  <link rel="stylesheet" href="styles.css?v=1.3.0" />
 </head>
 <body>
+  <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
+  <div class="ios-edge-blur-fix" aria-hidden="true"></div>
   <!-- 紙吹雪エフェクト用キャンバス -->
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
@@ -129,6 +131,11 @@
             </div>
           </div>
         </button>
+
+        <!-- 公開バージョン表記（学習時間カードの下に表示） -->
+        <div class="app-version-bar" aria-label="アプリバージョン">
+          <span id="app-version-top" class="app-version-pill">v1.3.0（2026.12.06）</span>
+        </div>
       </section>
 
       <!-- 出題設定カード -->
@@ -206,11 +213,6 @@
           </button>
         </div>
       </section>
-
-      <!-- 公開バージョン表記（最新版反映の確認用） -->
-      <div class="app-version-bar" aria-label="アプリバージョン">
-        <span id="app-version-top" class="app-version-pill">v1.2.0（2026.12.06）</span>
-      </div>
     </main>
 
     <!-- 2. プレイ（問題・答え合わせ）画面 -->
@@ -536,57 +538,6 @@
           ※えらんだフォントは、せいかいの見本・手書きのお手本・かくだいひょうじ・ずかん・A4こたえいんさつに自動ではんえいされ、このたんまつにほぞんされます。
         </p>
 
-        <!-- データ保存・引き継ぎ＆PWA状態（iPad/iPhone の7日データ保護＆機種変更対策） -->
-        <div class="config-group settings-section-box">
-          <div class="settings-section-head">
-            <h3 class="config-label" data-grade-tpl="💾 {学習|がくしゅう}データの{保存|ほぞん}・ひきつぎ">💾 学習データのほぞん・ひきつぎ</h3>
-            <span id="pwa-status-pill" class="settings-status-pill">🌐 ブラウザ</span>
-          </div>
-          <p id="pwa-guide-text" class="settings-sound-desc" data-grade-tpl="iPad・iPhoneの「ホーム{画面|がめん}に{追加|ついか}」からひらくと、{全画面|ぜんがめん}でつかえてデータが{消|き}えにくくなります。">
-            iPad・iPhoneの「ホーム画面についか」からひらくと、全画面でつかえてデータが消えにくくなります。
-          </p>
-          <div class="settings-btn-grid">
-            <button id="backup-export-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📤 ファイルに{保存|ほぞん}（{書|か}き{出|だ}し）">📤 ファイルにほぞん（書き出し）</button>
-            <button id="backup-import-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📥 ファイルからもどす（{復元|ふくげん}）">📥 ファイルからもどす（ふくげん）</button>
-            <button id="backup-copy-code-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📋 ひきつぎコードをコピー">📋 ひきつぎコードをコピー</button>
-            <button id="backup-paste-code-btn" class="ghost-btn-inline" type="button" data-grade-tpl="🔑 ひきつぎコードからもどす">🔑 ひきつぎコードからもどす</button>
-          </div>
-          <p id="backup-status-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
-        </div>
-
-        <!-- 保護者向け：Googleスプレッドシートへの学習ログ自動連携 -->
-        <div class="config-group settings-section-box">
-          <div class="settings-section-head">
-            <h3 class="config-label" data-grade-tpl="📊 {保護者|ほごしゃ}むけ：Googleスプレッドシートれんけい">📊 ほごしゃむけ：Googleスプレッドシートれんけい</h3>
-            <span id="sheet-sync-status-pill" class="settings-status-pill">みせってい</span>
-          </div>
-          <p class="settings-sound-desc" data-grade-tpl="{勉強|べんきょう}がおわったときに、{学習|がくしゅう}{時間|じかん}やといた{問題数|もんだいすう}をGoogleスプレッドシートへ{自動|じどう}で{送|おく}れます。">
-            勉強がおわったときに、学習時間やといた問題数をGoogleスプレッドシートへ自動で送れます。
-          </p>
-          <div class="settings-sound-row settings-sync-toggle-row">
-            <span class="settings-sync-label" data-grade-tpl="おわったときに{自動|じどう}で{送|おく}る">おわったときに自動で送る</span>
-            <button id="sheet-auto-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true">
-              <span class="toggle-switch-label" id="sheet-auto-label">ON</span>
-              <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
-            </button>
-          </div>
-          <div class="settings-btn-grid">
-            <button id="sheet-set-url-btn" class="ghost-btn-inline" type="button" data-grade-tpl="🔗 れんけいURLをせってい">🔗 れんけいURLをせってい</button>
-            <button id="sheet-send-now-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📤 いま{記録|きろく}を{送|おく}る（テスト）">📤 いまきろくを送る（テスト）</button>
-            <button id="sheet-copy-gas-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📋 スプレッドシート{用|よう}コードをコピー">📋 スプレッドシート用コードをコピー</button>
-            <button id="sheet-help-toggle-btn" class="ghost-btn-inline" type="button" data-grade-tpl="❓ つなぎかたを{見|み}る">❓ つなぎかたを見る</button>
-          </div>
-          <div id="sheet-help-box" class="sheet-help-box hidden">
-            <ol class="sheet-help-steps">
-              <li data-grade-tpl="Googleスプレッドシートを{新|あたら}しくひらき、メニューの「かくちょうきのう」→「Apps Script」をひらきます。">Googleスプレッドシートを新しくひらき、メニューの「かくちょうきのう」→「Apps Script」をひらきます。</li>
-              <li data-grade-tpl="うえの「スプレッドシート{用|よう}コードをコピー」をおして、コードをはって{保存|ほぞん}します。">うえの「スプレッドシート用コードをコピー」をおして、コードをはってほぞんします。</li>
-              <li data-grade-tpl="みぎうえの「デプロイ」→「あたらしいデプロイ」→「ウェブアプリ」をえらび、アクセスできるユーザーを「{全員|ぜんいん}」にしてデプロイします。">みぎうえの「デプロイ」→「あたらしいデプロイ」→「ウェブアプリ」をえらび、アクセスできるユーザーを「全員」にしてデプロイします。</li>
-              <li data-grade-tpl="でたURL（https://script.google.com/.../exec）を「れんけいURLをせってい」にはりつけてかんりょうです！">でたURL（https://script.google.com/.../exec）を「れんけいURLをせってい」にはりつけてかんりょうです！</li>
-            </ol>
-          </div>
-          <p id="sheet-sync-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
-        </div>
-
         <div class="config-group settings-sound-group">
           <h3 class="config-label" data-grade-tpl="{効果音|こうかおん}（おと）">こうかおん（おと）</h3>
           <div class="settings-sound-row">
@@ -603,9 +554,99 @@
             </button>
           </div>
         </div>
+
+        <!-- 保護者向け機能グループ（お子様の誤操作を防ぐロック付き・常用漢字表記・手順常時表示） -->
+        <section class="parent-zone-card" aria-label="保護者向け機能">
+          <div class="parent-zone-head">
+            <h3 class="parent-zone-title">🔒 保護者向け機能</h3>
+            <span id="parent-lock-pill" class="settings-status-pill">🔒 ロック中</span>
+          </div>
+
+          <!-- ロック中の保護者ゲート（大人向けの4択計算問題で解除） -->
+          <div id="parent-gate-box" class="parent-gate-box">
+            <p class="parent-zone-desc">
+              学習データの保存・引き継ぎや、Googleスプレッドシート連携を管理する機能です。お子様の誤操作を防ぐためロックされています。
+            </p>
+            <button id="parent-gate-open-btn" class="ghost-btn-inline parent-gate-open-btn" type="button">
+              🔓 保護者向け機能を開く
+            </button>
+            <div id="parent-gate-challenge" class="parent-gate-challenge hidden">
+              <p id="parent-gate-question" class="parent-gate-question">保護者確認：次の計算の答えを選んでください</p>
+              <div id="parent-gate-options" class="parent-gate-options"></div>
+              <p id="parent-gate-err" class="settings-feedback is-error hidden" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+
+          <!-- ロック解除後に表示される保護者向け機能一覧（常用漢字・説明常時表示） -->
+          <div id="parent-zone-content" class="parent-zone-content hidden">
+            <div class="parent-unlock-bar">
+              <span class="parent-unlock-note">保護者向け機能のロックを解除しています（設定を閉じると自動で再ロックされます）</span>
+              <button id="parent-gate-lock-btn" class="version-reload-btn" type="button">🔒 ロックする</button>
+            </div>
+
+            <!-- 1. 学習データの保存・引き継ぎ -->
+            <div class="config-group settings-section-box">
+              <div class="settings-section-head">
+                <h4 class="config-label">💾 学習データの保存・引き継ぎ</h4>
+                <span id="pwa-status-pill" class="settings-status-pill">🌐 ブラウザで表示中</span>
+              </div>
+              <p id="pwa-guide-text" class="settings-sound-desc">
+                iPad・iPhone では Safari の共有メニューから「ホーム画面に追加」して起動すると、全画面で使えてデータが消えにくくなります。
+              </p>
+              <div class="parent-guide-box">
+                <p class="parent-guide-title">📖 データの保存・引き継ぎ方法</p>
+                <ol class="sheet-help-steps">
+                  <li><strong>ファイルに保存・復元</strong>：「ファイルに保存（書き出し）」で学習記録を JSON ファイルとして端末や iCloud Drive 等にバックアップできます。機種変更や別端末へ移す際は「ファイルから復元」で読み込んでください。</li>
+                  <li><strong>引き継ぎコードで移行</strong>：「引き継ぎコードをコピー」で発行した文字列（<code>KQ1:...</code>）をメモや LINE 等に控え、別端末の「引き継ぎコードから復元」に貼り付けるだけで簡単に移行できます。</li>
+                  <li><strong>復元の注意点</strong>：復元を実行すると、現在その端末に入っている学習記録は上書きされます。</li>
+                </ol>
+              </div>
+              <div class="settings-btn-grid">
+                <button id="backup-export-btn" class="ghost-btn-inline" type="button">📤 ファイルに保存（書き出し）</button>
+                <button id="backup-import-btn" class="ghost-btn-inline" type="button">📥 ファイルから復元</button>
+                <button id="backup-copy-code-btn" class="ghost-btn-inline" type="button">📋 引き継ぎコードをコピー</button>
+                <button id="backup-paste-code-btn" class="ghost-btn-inline" type="button">🔑 引き継ぎコードから復元</button>
+              </div>
+              <p id="backup-status-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
+            </div>
+
+            <!-- 2. Googleスプレッドシート連携 -->
+            <div class="config-group settings-section-box">
+              <div class="settings-section-head">
+                <h4 class="config-label">📊 Googleスプレッドシート連携</h4>
+                <span id="sheet-sync-status-pill" class="settings-status-pill">未設定</span>
+              </div>
+              <p class="settings-sound-desc">
+                学習が終わったときに、学習時間・解いた問題数・正解数などを Googleスプレッドシートへ自動で記録できます。
+              </p>
+              <div class="settings-sound-row settings-sync-toggle-row">
+                <span class="settings-sync-label">学習終了時に自動で送信する</span>
+                <button id="sheet-auto-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true">
+                  <span class="toggle-switch-label" id="sheet-auto-label">ON</span>
+                  <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+                </button>
+              </div>
+              <div class="settings-btn-grid">
+                <button id="sheet-set-url-btn" class="ghost-btn-inline" type="button">🔗 連携URLを設定</button>
+                <button id="sheet-send-now-btn" class="ghost-btn-inline" type="button">📤 今すぐ記録を送信（テスト）</button>
+                <button id="sheet-copy-gas-btn" class="ghost-btn-inline" type="button">📋 スプレッドシート用コードをコピー</button>
+              </div>
+              <div id="sheet-help-box" class="sheet-help-box">
+                <p class="parent-guide-title">📖 スプレッドシートのつなぎ方</p>
+                <ol class="sheet-help-steps">
+                  <li>Googleスプレッドシートを新規作成し、メニューの「拡張機能」→「Apps Script」を開きます。</li>
+                  <li>上の「スプレッドシート用コードをコピー」を押し、エディタに貼り付けて保存します。</li>
+                  <li>右上の「デプロイ」→「新しいデプロイ」→「ウェブアプリ」を選択し、アクセスできるユーザーを「全員」にしてデプロイします。</li>
+                  <li>発行された URL（<code>https://script.google.com/.../exec</code>）を「連携URLを設定」に貼り付けて完了です。</li>
+                </ol>
+              </div>
+              <p id="sheet-sync-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </section>
       </div>
       <div class="settings-version-foot">
-        <span id="app-version-settings" class="settings-version-text">バージョン：v1.2.0（2026.12.06）</span>
+        <span id="app-version-settings" class="settings-version-text">バージョン：v1.3.0（2026.12.06）</span>
         <button id="app-reload-btn" class="version-reload-btn" type="button" data-grade-tpl="🔄 さいしんばんにこうしん">🔄 さいしんばんにこうしん</button>
       </div>
     </div>
@@ -686,8 +727,8 @@
     </div>
   </div>
 
-  <script src="questions.js?v=1.2.0"></script>
-  <script src="handwriting.js?v=1.2.0"></script>
-  <script src="app.js?v=1.2.0"></script>
+  <script src="questions.js?v=1.3.0"></script>
+  <script src="handwriting.js?v=1.3.0"></script>
+  <script src="app.js?v=1.3.0"></script>
 </body>
 </html>

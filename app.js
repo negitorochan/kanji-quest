@@ -4,7 +4,7 @@
 
   const DATA = window.KANJI_QUEST_DATA;
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v1.2.0";
+  const APP_VERSION = "v1.3.0";
   const APP_UPDATED_AT = "2026.12.06";
   const STORAGE_KEY = "kanji_quest_g4_progress_v1";
   const SHEETS_STORAGE_KEY = "kanji_quest_g4_sheets_v1";
@@ -287,8 +287,12 @@
     draftSheet: null, // 印刷前の仮問題集 { sourceLabel, questionIds, registeredNo }
     expandedAnswerNos: new Set(), // こたえタブで画面表示を開いている問題集No
     zoomQuestionId: null,
+    parentUnlocked: false, // 設定画面の保護者向け機能ロック解除状態（モーダルを閉じると自動で再ロック）
     resultShownAt: 0 // リザルト画面表示時刻（直後の誤連打防止用）
   };
+
+  // 保護者ゲート（大人向け計算問題）の現在の正解
+  const parentGateState = { answer: 0 };
 
   // DOM参照
   const el = {
@@ -420,10 +424,19 @@
     printBackHomeBtn: document.getElementById("print-back-home-btn"),
     printSheetArea: document.getElementById("print-sheet-area"),
 
-    // 設定モーダル（見本漢字フォント選択・データ保存・スプレッドシート連携・効果音）
+    // 設定モーダル（見本漢字フォント選択・効果音・保護者向け機能グループ）
     settingsModal: document.getElementById("settings-modal"),
     settingsCloseBtn: document.getElementById("settings-close-btn"),
     fontOptionList: document.getElementById("font-option-list"),
+    parentLockPill: document.getElementById("parent-lock-pill"),
+    parentGateBox: document.getElementById("parent-gate-box"),
+    parentGateOpenBtn: document.getElementById("parent-gate-open-btn"),
+    parentGateChallenge: document.getElementById("parent-gate-challenge"),
+    parentGateQuestion: document.getElementById("parent-gate-question"),
+    parentGateOptions: document.getElementById("parent-gate-options"),
+    parentGateErr: document.getElementById("parent-gate-err"),
+    parentZoneContent: document.getElementById("parent-zone-content"),
+    parentGateLockBtn: document.getElementById("parent-gate-lock-btn"),
     pwaStatusPill: document.getElementById("pwa-status-pill"),
     pwaGuideText: document.getElementById("pwa-guide-text"),
     backupExportBtn: document.getElementById("backup-export-btn"),
@@ -437,7 +450,6 @@
     sheetSetUrlBtn: document.getElementById("sheet-set-url-btn"),
     sheetSendNowBtn: document.getElementById("sheet-send-now-btn"),
     sheetCopyGasBtn: document.getElementById("sheet-copy-gas-btn"),
-    sheetHelpToggleBtn: document.getElementById("sheet-help-toggle-btn"),
     sheetHelpBox: document.getElementById("sheet-help-box"),
     sheetSyncMsg: document.getElementById("sheet-sync-msg"),
 
@@ -566,16 +578,20 @@
 
   function syncPwaStatusUI() {
     const standalone = isStandalonePwa();
+    // iPadOS 26+ standalone PWA の上端ぼかし抑止CSSにも連動
+    if (document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.toggle("is-standalone-pwa", standalone);
+    }
     if (el.pwaStatusPill) {
       el.pwaStatusPill.classList.toggle("is-ok", standalone);
       el.pwaStatusPill.textContent = standalone
-        ? formatForGrade("✅ アプリでうごいています")
-        : formatForGrade("🌐 ブラウザで{表示中|ひょうじちゅう}");
+        ? "✅ ホーム画面アプリで動作中"
+        : "🌐 ブラウザで表示中";
     }
     if (el.pwaGuideText) {
       el.pwaGuideText.textContent = standalone
-        ? formatForGrade("ホーム{画面|がめん}アプリとしてうごいているため、データが{消|き}えにくく{全画面|ぜんがめん}でつかえます。")
-        : formatForGrade("iPad・iPhoneの「ホーム{画面|がめん}に{追加|ついか}」からひらくと、{全画面|ぜんがめん}でつかえてデータが{消|き}えにくくなります。");
+        ? "ホーム画面アプリとして動作しているため、全画面で使えてデータが消えにくい状態です。"
+        : "iPad・iPhone では Safari の共有メニューから「ホーム画面に追加」して起動すると、全画面で使えてデータが消えにくくなります。";
     }
   }
 
@@ -797,11 +813,11 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       showSettingsFeedback(
         el.backupStatusMsg,
-        formatForGrade(`✅ バックアップファイルをほぞんしました（クリア{漢字|かんじ} ${getMasteredKanjiSet().size}{字|じ}・{合計|ごうけい} ${studyLog.totalSolved}{問|もん}）`),
+        `✅ バックアップファイルを保存しました（クリア漢字 ${getMasteredKanjiSet().size}字・合計 ${studyLog.totalSolved}問）`,
         false
       );
     } catch (_) {
-      showSettingsFeedback(el.backupStatusMsg, "ファイルのほぞんにしっぱいしました。ひきつぎコードをおためしください。", true);
+      showSettingsFeedback(el.backupStatusMsg, "ファイルの保存に失敗しました。引き継ぎコードをお試しください。", true);
     }
   }
 
@@ -810,14 +826,14 @@
     const previewCount = Array.isArray(parsed.progress && parsed.progress.solvedIds) ? parsed.progress.solvedIds.length : 0;
     const previewTotalSolved = parsed.studyLog && typeof parsed.studyLog.totalSolved === "number" ? parsed.studyLog.totalSolved : 0;
     const ok = window.confirm(
-      `バックアップデータ（クリア済み ${previewCount}問・累計といた問題数 ${previewTotalSolved}問）をこの端末へ復元しますか？\n※現在のこの端末の記録は上書きされます。`
+      `バックアップデータ（クリア済み ${previewCount}問・累計解いた問題数 ${previewTotalSolved}問）をこの端末へ復元しますか？\n※現在のこの端末の記録は上書きされます。`
     );
     if (!ok) return;
     const res = applyBackupPayload(parsed);
     sfx.click();
     showSettingsFeedback(
       el.backupStatusMsg,
-      formatForGrade(`✅ データをふくげんしました！（クリア{漢字|かんじ} ${res.masteredCount}{字|じ}・{学習|がくしゅう} ${formatStudyDuration(res.totalSec, false)}・${res.totalSolved}{問|もん}）`),
+      `✅ データを復元しました！（クリア漢字 ${res.masteredCount}字・学習 ${formatStudyDuration(res.totalSec, false)}・${res.totalSolved}問）`,
       false
     );
   }
@@ -833,7 +849,7 @@
         .then((text) => restoreFromJsonText(text))
         .catch((err) => {
           if (err && err.name === "AbortError") return;
-          showSettingsFeedback(el.backupStatusMsg, "ファイルのよみこみにしっぱいしました。ただしいバックアップファイルをえらんでください。", true);
+          showSettingsFeedback(el.backupStatusMsg, "ファイルの読み込みに失敗しました。正しいバックアップファイルを選択してください。", true);
         });
       return;
     }
@@ -848,7 +864,7 @@
         try {
           restoreFromJsonText(String(reader.result || ""));
         } catch (_) {
-          showSettingsFeedback(el.backupStatusMsg, "ファイルのよみこみにしっぱいしました。ただしいバックアップファイルをえらんでください。", true);
+          showSettingsFeedback(el.backupStatusMsg, "ファイルの読み込みに失敗しました。正しいバックアップファイルを選択してください。", true);
         }
       };
       reader.readAsText(file, "utf-8");
@@ -863,36 +879,36 @@
         await navigator.clipboard.writeText(code);
         showSettingsFeedback(
           el.backupStatusMsg,
-          formatForGrade("📋 ひきつぎコードをコピーしました！メモやLINEにほぞんしておくとべんりです。"),
+          "📋 引き継ぎコードをコピーしました！メモや LINE 等に保存しておくと便利です。",
           false
         );
       } else {
-        window.prompt("下のひきつぎコードをすべてコピーしてほぞんしてください：", code);
+        window.prompt("下の引き継ぎコードをすべてコピーして保存してください：", code);
       }
     } catch (_) {
       const code = encodeTransferCode(buildBackupPayload());
-      window.prompt("下のひきつぎコードをすべてコピーしてほぞんしてください：", code);
+      window.prompt("下の引き継ぎコードをすべてコピーして保存してください：", code);
     }
   }
 
   function pasteBackupCode() {
-    const input = window.prompt("コピーしておいた「ひきつぎコード（KQ1:...）」をはりつけてください：");
+    const input = window.prompt("コピーしておいた「引き継ぎコード（KQ1:...）」を貼り付けてください：");
     if (!input) return;
     try {
       restoreFromJsonText(input);
     } catch (_) {
-      showSettingsFeedback(el.backupStatusMsg, "コードがよみこめませんでした。さいしょからさいごまでコピーできているかかくにんしてください。", true);
+      showSettingsFeedback(el.backupStatusMsg, "コードを読み込めませんでした。先頭から末尾まで正しくコピーできているかご確認ください。", true);
     }
   }
 
-  // Googleスプレッドシート連携UI更新＆送信処理
+  // Googleスプレッドシート連携UI更新＆送信処理（保護者向け機能のため常用漢字表記）
   function syncSheetSyncUI() {
     const hasUrl = /^https:\/\//i.test(sheetSync.url);
     if (el.sheetSyncStatusPill) {
       el.sheetSyncStatusPill.classList.toggle("is-ok", hasUrl);
       el.sheetSyncStatusPill.textContent = hasUrl
-        ? (sheetSync.lastSentAt ? formatForGrade(`✅ れんけい{中|ちゅう}（${sheetSync.lastSentAt}）`) : formatForGrade("✅ れんけい{中|ちゅう}"))
-        : "みせってい";
+        ? (sheetSync.lastSentAt ? `✅ 連携中（${sheetSync.lastSentAt}）` : "✅ 連携中")
+        : "未設定";
     }
     if (el.sheetAutoToggle) {
       el.sheetAutoToggle.classList.toggle("is-on", Boolean(sheetSync.autoSend));
@@ -965,7 +981,7 @@
   async function sendStudyLogToSheet(eventType, meta, showNotice) {
     if (!/^https:\/\//i.test(sheetSync.url)) {
       if (showNotice) {
-        showSettingsFeedback(el.sheetSyncMsg, "さきに「れんけいURLをせってい」からGoogleスプレッドシートのURLをとうろくしてください。", true);
+        showSettingsFeedback(el.sheetSyncMsg, "先に「連携URLを設定」から GoogleスプレッドシートのURLを登録してください。", true);
       }
       return false;
     }
@@ -984,14 +1000,14 @@
       if (showNotice) {
         showSettingsFeedback(
           el.sheetSyncMsg,
-          `✅ スプレッドシートへそうしんしました！（${sheetSync.lastSentAt}）シートに1ぎょうふえているかかくにんしてください。`,
+          `✅ スプレッドシートへ送信しました！（${sheetSync.lastSentAt}）シートに1行追加されているかご確認ください。`,
           false
         );
       }
       return true;
     } catch (_) {
       if (showNotice) {
-        showSettingsFeedback(el.sheetSyncMsg, "そうしんにしっぱいしました。ネットせつぞくとURLをかくにんしてください。", true);
+        showSettingsFeedback(el.sheetSyncMsg, "送信に失敗しました。インターネット接続と連携URLをご確認ください。", true);
       }
       return false;
     }
@@ -1406,7 +1422,7 @@
     document.querySelectorAll("[data-grade-title-tpl]").forEach((node) => {
       node.setAttribute("title", formatForGrade(node.dataset.gradeTitleTpl));
     });
-    document.title = formatForGrade(`{小|しょう}${state.studyGrade}{漢字|かんじ} マスターの{道|みち}`);
+    document.title = formatForGrade(`{漢字|かんじ}クエスト｜{小|しょう}${state.studyGrade}{漢字|かんじ} マスターの{道|みち}`);
   }
 
   // 将来の学年変更機能からも呼び出せる学習学年切替関数
@@ -1482,6 +1498,67 @@
     });
   }
 
+  // 保護者向け機能ロック（お子様の誤操作防止・大人向けの4択計算問題で解除）
+  const PARENT_GATE_POOL = [
+    [14, 4], [16, 3], [17, 4], [18, 3], [19, 4],
+    [13, 6], [15, 6], [17, 3], [14, 6], [18, 4], [16, 4], [19, 3]
+  ];
+
+  function renderParentChallenge() {
+    const pair = PARENT_GATE_POOL[Math.floor(Math.random() * PARENT_GATE_POOL.length)];
+    const ans = pair[0] * pair[1];
+    parentGateState.answer = ans;
+
+    // 紛らわしい近傍の誤答3つを生成してシャッフル
+    const deltas = shuffle([-10, -6, -4, -2, 2, 4, 6, 10]);
+    const choices = [ans];
+    for (let i = 0; i < deltas.length && choices.length < 4; i++) {
+      const cand = ans + deltas[i];
+      if (cand > 10 && !choices.includes(cand)) choices.push(cand);
+    }
+    const shuffledChoices = shuffle(choices);
+
+    if (el.parentGateQuestion) {
+      el.parentGateQuestion.textContent = `保護者確認：次の計算の答えを選んでください　${pair[0]} × ${pair[1]} ＝ ？`;
+    }
+    if (el.parentGateOptions) {
+      el.parentGateOptions.innerHTML = shuffledChoices
+        .map((num) => `<button type="button" class="parent-gate-opt-btn" data-parent-ans="${num}">${num}</button>`)
+        .join("");
+      el.parentGateOptions.querySelectorAll("[data-parent-ans]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const picked = Number(btn.dataset.parentAns);
+          if (picked === parentGateState.answer) {
+            setParentUnlocked(true);
+            sfx.modalOpen();
+          } else {
+            sfx.retry();
+            if (el.parentGateErr) {
+              el.parentGateErr.textContent = "答えが違います。別の計算でお試しください。";
+              el.parentGateErr.classList.remove("hidden");
+            }
+            renderParentChallenge();
+          }
+        });
+      });
+    }
+  }
+
+  function setParentUnlocked(unlocked) {
+    state.parentUnlocked = Boolean(unlocked);
+    if (el.parentLockPill) {
+      el.parentLockPill.classList.toggle("is-ok", state.parentUnlocked);
+      el.parentLockPill.textContent = state.parentUnlocked ? "🔓 ロック解除中" : "🔒 ロック中";
+    }
+    if (el.parentGateBox) el.parentGateBox.classList.toggle("hidden", state.parentUnlocked);
+    if (el.parentZoneContent) el.parentZoneContent.classList.toggle("hidden", !state.parentUnlocked);
+    if (!state.parentUnlocked) {
+      if (el.parentGateChallenge) el.parentGateChallenge.classList.add("hidden");
+      if (el.parentGateErr) el.parentGateErr.classList.add("hidden");
+      if (el.parentGateOpenBtn) el.parentGateOpenBtn.classList.remove("hidden");
+    }
+  }
+
   function openSettingsModal(opts) {
     const wasOpen = el.settingsModal && !el.settingsModal.classList.contains("hidden");
     flushStudyTime();
@@ -1490,6 +1567,7 @@
     syncPwaStatusUI();
     syncSheetSyncUI();
     renderFontOptions();
+    setParentUnlocked(false);
     if (el.backupStatusMsg) el.backupStatusMsg.classList.add("hidden");
     if (el.sheetSyncMsg) el.sheetSyncMsg.classList.add("hidden");
     el.settingsModal.classList.remove("hidden");
@@ -1499,6 +1577,7 @@
   function closeSettingsModal(opts) {
     const wasOpen = el.settingsModal && !el.settingsModal.classList.contains("hidden");
     el.settingsModal.classList.add("hidden");
+    setParentUnlocked(false);
     if (wasOpen && !(opts && opts.silent)) sfx.modalClose();
     resumeStudyClockAnchor();
   }
@@ -4321,6 +4400,21 @@
         reloadLatestApp();
       });
     }
+    if (el.parentGateOpenBtn) {
+      el.parentGateOpenBtn.addEventListener("click", () => {
+        sfx.click();
+        if (el.parentGateErr) el.parentGateErr.classList.add("hidden");
+        renderParentChallenge();
+        if (el.parentGateChallenge) el.parentGateChallenge.classList.remove("hidden");
+        el.parentGateOpenBtn.classList.add("hidden");
+      });
+    }
+    if (el.parentGateLockBtn) {
+      el.parentGateLockBtn.addEventListener("click", () => {
+        sfx.modalClose();
+        setParentUnlocked(false);
+      });
+    }
     if (el.backupExportBtn) el.backupExportBtn.addEventListener("click", () => { sfx.click(); exportBackupFile(); });
     if (el.backupImportBtn) el.backupImportBtn.addEventListener("click", () => { sfx.click(); importBackupFile(); });
     if (el.backupCopyCodeBtn) el.backupCopyCodeBtn.addEventListener("click", () => { sfx.click(); copyBackupCode(); });
@@ -4344,12 +4438,12 @@
           showSettingsFeedback(
             el.sheetSyncMsg,
             sheetSync.url
-              ? "✅ れんけいURLをほぞんしました！「いまきろくを送る（テスト）」でかくにんできます。"
-              : "スプレッドシートれんけいをかいじょしました。",
+              ? "✅ 連携URLを保存しました！「今すぐ記録を送信（テスト）」で動作確認できます。"
+              : "スプレッドシート連携を解除しました。",
             false
           );
         } catch (err) {
-          showSettingsFeedback(el.sheetSyncMsg, err.message || "URLのけいしきがただしくありません。", true);
+          showSettingsFeedback(el.sheetSyncMsg, err.message || "URLの形式が正しくありません。", true);
         }
       });
     }
@@ -4365,19 +4459,13 @@
         try {
           if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
             await navigator.clipboard.writeText(GAS_TEMPLATE_CODE);
-            showSettingsFeedback(el.sheetSyncMsg, "📋 スプレッドシート用コードをコピーしました！Apps Script にそのままはりつけてください。", false);
+            showSettingsFeedback(el.sheetSyncMsg, "📋 スプレッドシート用コードをコピーしました！Apps Script にそのまま貼り付けてください。", false);
           } else {
-            window.prompt("下のコードをコピーして Apps Script にはりつけてください：", GAS_TEMPLATE_CODE);
+            window.prompt("下のコードをコピーして Apps Script に貼り付けてください：", GAS_TEMPLATE_CODE);
           }
         } catch (_) {
-          window.prompt("下のコードをコピーして Apps Script にはりつけてください：", GAS_TEMPLATE_CODE);
+          window.prompt("下のコードをコピーして Apps Script に貼り付けてください：", GAS_TEMPLATE_CODE);
         }
-      });
-    }
-    if (el.sheetHelpToggleBtn && el.sheetHelpBox) {
-      el.sheetHelpToggleBtn.addEventListener("click", () => {
-        sfx.click();
-        el.sheetHelpBox.classList.toggle("hidden");
       });
     }
 
@@ -4496,6 +4584,14 @@
     buildSheetPayload,
     sendStudyLogToSheet,
     GAS_TEMPLATE_CODE
+  };
+
+  // 保護者ゲート公開API
+  window.KANJI_QUEST_PARENT_API = {
+    isUnlocked: () => state.parentUnlocked,
+    unlock: () => setParentUnlocked(true),
+    lock: () => setParentUnlocked(false),
+    getChallengeAnswer: () => parentGateState.answer
   };
 
   // バージョン情報公開API

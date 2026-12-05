@@ -1,0 +1,15 @@
+# Cloudflare Workers Static Assets の配信対象から除外するファイル
+backup_*
+node_modules
+.git
+.github
+.cf
+.wrangler
+.gitignore
+.assetsignore
+cloudflare.config.ts
+package.json
+package-lock.json
+README.md
+.DS_Store
+Thumbs.db

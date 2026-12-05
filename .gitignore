@@ -1,0 +1,10 @@
+# バックアップ・ローカル一時ファイル・依存パッケージをGit管理対象外にする
+backup_*/
+node_modules/
+dist/
+.cloudflare/
+.cf/
+.wrangler/
+.DS_Store
+Thumbs.db
+*.log
