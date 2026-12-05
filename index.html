@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.8.0" />
+  <link rel="stylesheet" href="styles.css?v=1.9.0" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -133,7 +133,7 @@
 
         <!-- 公開バージョン表記（学習時間カードの下に表示・クリックで更新履歴を表示） -->
         <div class="app-version-bar" aria-label="アプリバージョン">
-          <button id="app-version-top" class="app-version-pill is-clickable" type="button" data-grade-title-tpl="バージョンアップの{履歴|りれき}を{見|み}る" title="バージョンアップのりれきを見る">v1.8.0（2026.12.06）</button>
+          <button id="app-version-top" class="app-version-pill is-clickable" type="button" title="アップデート履歴を見る">v1.9.0（2026.12.06）</button>
         </div>
       </section>
 
@@ -855,7 +855,7 @@
         </section>
       </div>
       <div class="settings-version-foot">
-        <button id="app-version-settings" class="settings-version-btn" type="button" data-grade-title-tpl="バージョンアップの{履歴|りれき}を{見|み}る" title="バージョンアップのりれきを見る">バージョン：v1.8.0（2026.12.06）</button>
+        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v1.9.0（2026.12.06）</button>
         <button id="app-reload-btn" class="version-reload-btn" type="button" data-grade-tpl="🔄 さいしんばんにこうしん">🔄 さいしんばんにこうしん</button>
       </div>
     </div>
@@ -959,19 +959,19 @@
     </div>
   </div>
 
-  <!-- アップデート履歴モーダル（バージョン表記クリックで過去の変更内容を表示） -->
+  <!-- アップデート履歴モーダル（バージョン表記クリックで過去の変更内容を表示・保護者向け一般漢字） -->
   <div id="changelog-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="changelog-modal-title">
     <div class="changelog-dialog">
       <div class="modal-head">
-        <h2 id="changelog-modal-title" class="modal-title" data-grade-tpl="📋 アップデート{履歴|りれき}">📋 アップデートりれき</h2>
+        <h2 id="changelog-modal-title" class="modal-title">📋 アップデート履歴</h2>
         <button id="changelog-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
       </div>
       <div id="changelog-list" class="changelog-body"></div>
     </div>
   </div>
 
-  <script src="questions.js?v=1.8.0"></script>
-  <script src="handwriting.js?v=1.8.0"></script>
-  <script src="app.js?v=1.8.0"></script>
+  <script src="questions.js?v=1.9.0"></script>
+  <script src="handwriting.js?v=1.9.0"></script>
+  <script src="app.js?v=1.9.0"></script>
 </body>
 </html>

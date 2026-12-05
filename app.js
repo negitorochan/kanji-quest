@@ -4,100 +4,112 @@
 
   const DATA = window.KANJI_QUEST_DATA;
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v1.8.0";
+  const APP_VERSION = "v1.9.0";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
-  // 過去のバージョンアップ履歴（新しい順・全学年で読めるよう formatForGrade テンプレートで定義）
+  // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v1.9.0",
+      date: "2026.12.06",
+      title: "画面幅はみ出し修正・スマホ手入力追従・ブラウザバック中断確認・履歴表記改善",
+      items: [
+        "中間画面幅（641px〜760px前後）で手書き入力枠が横にはみ出す問題を修正し、全画面幅に収まるようにしました。",
+        "スマホ画面で手書き入力中にスクロールしても、ヘッダー・進捗・問題文が画面上部に追従表示されるようにしました。",
+        "スマホ画面の手書き入力枠サイズを微調整し、左右にスクロール用の余白を確保しました。",
+        "問題解答中にブラウザの戻る操作を行った際、中断確認ダイアログを表示し、OK時は前のページへ離脱せずホーム画面へ戻るようにしました。",
+        "アップデート履歴を保護者向けの一般漢字表記にし、見出し以外の詳細テキストを標準の太さへ変更しました。"
+      ]
+    },
     {
       version: "v1.8.0",
       date: "2026.12.06",
-      titleTpl: "スマホ{手書|てが}き{枠|わく}{拡大|かくだい}・{保存|ほぞん}200{件|けん}/{保存|ほぞん}しない＆{保護者|ほごしゃ}メニュー{開閉|かいへい}",
-      itemsTpl: [
-        "スマホで{学習中|がくしゅうちゅう}の{手書|てが}き{入力|にゅうりょく}わくを{横幅|よこはば}いっぱいにひろげ、{文字|もじ}のいれかえボタンをわくの{下|した}に{移動|いどう}しました。",
-        "トップ{画面|がめん}の「ぶんせきグラフを{見|み}る」ラベルをなくしてすっきりさせました。",
-        "{手書|てが}き{文字|もじ}データの{保存|ほぞん}{設定|せってい}に200{件|けん}（{標準|ひょうじゅん}）と「{保存|ほぞん}しない」を{追加|ついか}しました。",
-        "{保護者|ほごしゃ}むけ{機能|きのう}の{全|ぜん}メニューを{見出|みだ}しだけにし、クリックでひらけるようにしました。"
+      title: "スマホ手書きレイアウト改善・保存200件/保存しない設定・保護者メニュー折りたたみ",
+      items: [
+        "スマホ学習時の手書き入力枠を縦1列レイアウトへ変更し、文字位置の入れ替えボタンを入力枠の下に配置しました。",
+        "トップ画面の学習時間カードから「ぶんせきグラフを見る」ラベルを削除しました。",
+        "手書き文字データの保存設定に「200件（標準）」と「保存しない（0件）」を追加しました。",
+        "保護者向け機能の全メニューを見出しのみの初期折りたたみ表示にし、クリックで展開できるようにしました。"
       ]
     },
     {
       version: "v1.7.0",
       date: "2026.12.06",
-      titleTpl: "{手書|てが}き{記録|きろく}の{拡大|かくだい}・1{件|けん}{削除|さくじょ}・{直近|ちょっきん}4{件|けん}{表示|ひょうじ}＆{更新履歴|こうしんりれき}",
-      itemsTpl: [
-        "バージョンを{押|お}すと、これまでのバージョンアップ{履歴|りれき}を{見|み}られるようになりました。",
-        "{手書|てが}き{記録|きろく}を1{件|けん}ずつ{手動|しゅどう}でけせるようになりました。",
-        "{手書|てが}き{記録|きろく}の{画像|がぞう}をクリックすると、お{手本|てほん}と{自分|じぶん}の{字|じ}を{大|おお}きく{拡大|かくだい}{表示|ひょうじ}できるようになりました。",
-        "クリア{済|ず}み・にがてタブで、クリックしたときだけ{直近|ちょっきん}4{件|けん}までの{手書|てが}き{履歴|りれき}をひらいて{確認|かくにん}・{拡大|かくだい}できるようになりました。",
-        "{図鑑|ずかん}のメニューの{並|なら}び{順|じゅん}で、クリア{済|ず}みと{手書|てが}き{記録|きろく}の{場所|ばしょ}を{入|い}れ{替|か}えました。"
+      title: "手書き記録の拡大表示・1件削除・直近4件展開・アップデート履歴",
+      items: [
+        "バージョン表記をクリックすると、過去のアップデート履歴を確認できるようになりました。",
+        "手書き記録を1件ずつ手動で削除できるボタンを追加しました。",
+        "手書き記録・クリア済み・にがて・リザルトの手書き画像をクリックすると、お手本と自分の字を大きく拡大比較できるようになりました。",
+        "クリア済み・にがてタブで、クリックした時だけ直近4件までの手書き履歴を展開表示できるようにしました。",
+        "図鑑メニューの並び順で、「クリアずみ」と「手書ききろく」の位置を入れ替えました。"
       ]
     },
     {
       version: "v1.6.0",
       date: "2026.12.06",
-      titleTpl: "{保護者|ほごしゃ}{確認|かくにん}を4けた{暗証番号|あんしょうばんごう}に{変更|へんこう}＆リセット{機能|きのう}を{集約|しゅうやく}",
-      itemsTpl: [
-        "{保護者|ほごしゃ}{確認|かくにん}を4けたの{暗証番号|あんしょうばんごう}（テンキー{入力|にゅうりょく}）に{変更|へんこう}し、{初回|しょかい}{設定|せってい}・{変更|へんこう}{機能|きのう}を{追加|ついか}しました。",
-        "{暗証番号|あんしょうばんごう}をわすれたときの{再設定用|さいせっていよう}メールアドレス{登録|とうろく}・{再設定|さいせってい}{機能|きのう}を{追加|ついか}しました。",
-        "{学習|がくしゅう}{時間|じかん}・{手書|てが}き{記録|きろく}・{図鑑|ずかん}{記録|きろく}のリセット{機能|きのう}をすべて{保護者|ほごしゃ}むけ{機能|きのう}へ{移動|いどう}しました。"
+      title: "保護者確認を4桁暗証番号へ刷新・リセット機能の集約",
+      items: [
+        "保護者確認を4桁の暗証番号（テンキー入力）に変更し、初回設定と変更機能を追加しました。",
+        "暗証番号を忘れた時のための再設定用メールアドレス登録および再設定機能を追加しました。",
+        "学習時間リセット・手書き記録リセット・図鑑記録リセットをすべて保護者向け機能へ移設しました。"
       ]
     },
     {
       version: "v1.5.0",
       date: "2026.12.06",
-      titleTpl: "{全|ぜん}{手書|てが}きSVG{記録|きろく}・2ペイン{比較|ひかく}・{保存|ほぞん}{設定|せってい}",
-      itemsTpl: [
-        "{正解|せいかい}もまちがいも、すべての{手書|てが}き{回答|かいとう}をかるいSVGデータで{自動|じどう}{記録|きろく}するようにしました。",
-        "{手書|てが}き{記録|きろく}を「お{手本|てほん}」と「あなたが{書|か}いた{字|じ}」の2ペイン{表示|ひょうじ}にし、{段|だん}ズレをなくしました。",
-        "{保護者|ほごしゃ}{機能|きのう}に、{手書|てが}きデータの{保存|ほぞん}{件数|けんすう}・{自動|じどう}{削除|さくじょ}{期間|きかん}・{容量|ようりょう}の{目安|めやす}{表示|ひょうじ}を{追加|ついか}しました。"
+      title: "全手書きSVG記録・2ペイン比較表示・保存設定追加",
+      items: [
+        "正解・画数違い・間違いを問わず、すべての手書き解答を軽量なSVGデータで自動記録するようにしました。",
+        "手書き記録を「お手本（せいかい）」と「あなたが書いた字」の2ペイン対比レイアウトにし、左右の段ズレを解消しました。",
+        "保護者向け機能に、手書きデータの最大保存件数・自動削除期間・ストレージ使用容量の目安表示を追加しました。"
       ]
     },
     {
       version: "v1.4.0",
       date: "2026.12.06",
-      titleTpl: "まちがい{手書|てが}きふりかえり・{過去|かこ}のにがて{復習|ふくしゅう}・{選択|せんたく}ブロック",
-      itemsTpl: [
-        "まちがえたときに{自分|じぶん}がどんな{字|じ}を{書|か}いたかふりかえれるようにしました。",
-        "「クリア{済|ず}みの{問題|もんだい}もだす」ONのとき、{過去|かこ}ににがてだった{問題|もんだい}も{復習|ふくしゅう}できるようにしました。",
-        "{全|ぜん}{画面|がめん}でドラッグによる{文字|もじ}の{範囲|はんい}{選択|せんたく}が{起|お}きないようにしました。",
-        "{印刷|いんさつ}モードへきりかえるときの{音|おと}をホームと{同|おな}じ{音|おと}に{統一|とういつ}しました。"
+      title: "間違い手書き振り返り・過去のにがて復習・範囲選択ブロック",
+      items: [
+        "間違えた時に自分が書いた手書きの字を残して振り返れるようにしました。",
+        "「クリアずみの問題もだす」ON時に、過去に苦手だった問題も復習できるようにしました。",
+        "全画面でドラッグ操作によるテキストの範囲選択が起きないようブロックしました。",
+        "印刷モードへ切り替える効果音をホーム復帰時と同じ3音サウンドに統一しました。"
       ]
     },
     {
       version: "v1.3.0",
       date: "2026.12.06",
-      titleTpl: "{保護者|ほごしゃ}むけ{機能|きのう}グループ{化|か}＆{画面|がめん}{表示|ひょうじ}の{改善|かいぜん}",
-      itemsTpl: [
-        "データの{保存|ほぞん}・{引|ひ}き{継|つ}ぎやスプレッドシート{連携|れんけい}を{保護者|ほごしゃ}むけ{機能|きのう}にまとめ、{説明|せつめい}をさいしょから{表示|ひょうじ}するようにしました。",
-        "バージョン{表記|ひょうき}を{学習|がくしゅう}{時間|じかん}カードの{下|した}に{配置|はいち}し、ページタイトルをわかりやすくしました。",
-        "iPadホーム{画面|がめん}アプリ{起動|きどう}{時|じ}の{画面|がめん}{上部|じょうぶ}のぼやけ{対策|たいさく}をいれました。"
+      title: "保護者向け機能の整理・バージョン配置改善・iPad表示対策",
+      items: [
+        "データの保存・引き継ぎやGoogleスプレッドシート連携を保護者向け機能グループにまとめ、常用漢字化および説明の常時表示に対応しました。",
+        "バージョン表記を学習時間カードの下へ移動し、ページタイトルを「漢字クエスト｜小4漢字 マスターの道」に変更しました。",
+        "iPadホーム画面アプリ起動時の画面上端ぼやけ対策を実装しました。"
       ]
     },
     {
       version: "v1.2.0",
       date: "2026.12.06",
-      titleTpl: "iPad{手書|てが}き{精度|せいど}{改善|かいぜん}・アイコン{刷新|さっしん}・{効果音|こうかおん}{強化|きょうか}",
-      itemsTpl: [
-        "iPadでの{手書|てが}き{入力|にゅうりょく}の{読|よ}み{取|と}り{精度|せいど}を{改善|かいぜん}し、ダブルタップ{拡大|かくだい}をふせぎました。",
-        "アプリアイコンをタイトル{左上|ひだりうえ}のアイコンに{統一|とういつ}し、バージョン{表記|ひょうき}と{最新版|さいしんばん}{更新|こうしん}ボタンを{追加|ついか}しました。",
-        "ウィンドウを{開|ひら}く{音|おと}・{閉|と}じる{音|おと}・ホームへもどる{音|おと}を{追加|ついか}しました。"
+      title: "iPad手書き精度改善・アイコン刷新・効果音強化",
+      items: [
+        "iPadでの手書き読み取り精度を改善し、ダブルタップによる画面拡大を防止しました。",
+        "アプリアイコンをタイトル左上の漢字アイコンに統一し、バージョン表記と最新版更新ボタンを追加しました。",
+        "ウィンドウを開く音・閉じる音・ホームへ戻る3音サウンドを追加しました。"
       ]
     },
     {
       version: "v1.1.0",
       date: "2026.12.06",
-      titleTpl: "{学習|がくしゅう}{時間|じかん}ぶんせき・データ{引|ひ}き{継|つ}ぎ・PWA{対応|たいおう}",
-      itemsTpl: [
-        "{学習|がくしゅう}{時間|じかん}とといた{問題数|もんだいすう}の{計測|けいそく}・{分析|ぶんせき}グラフを{追加|ついか}しました。",
-        "ファイル・{引|ひ}き{継|つ}ぎコードによるデータ{保存|ほぞん}＆Googleスプレッドシート{連携|れんけい}・PWAホーム{画面|がめん}アプリに{対応|たいおう}しました。"
+      title: "学習時間分析・データ引き継ぎ・PWA対応",
+      items: [
+        "学習時間と解いた問題数の計測機能、および日別・時間帯別・コース別の分析グラフを追加しました。",
+        "ファイルや引き継ぎコードによるバックアップ・復元、Googleスプレッドシート連携、PWAホーム画面アプリに対応しました。"
       ]
     },
     {
       version: "v1.0.0",
       date: "2026.12.05",
-      titleTpl: "{漢字|かんじ}クエスト {小|しょう}4（{全|ぜん}202{字|じ}・400{問|もん}）{公開|こうかい}",
-      itemsTpl: [
-        "{手書|てが}き{入力|にゅうりょく}＆{紙|かみ}とえんぴつモード、A4プリント{問題集|もんだいしゅう}、{漢字|かんじ}{図鑑|ずかん}・{見本|みほん}フォント{切替|きりかえ}を{公開|こうかい}しました。"
+      title: "漢字クエスト 小4（全202字・400問）初回公開",
+      items: [
+        "手書き入力・紙とえんぴつモード、A4プリント問題集、漢字図鑑、見本漢字フォント切替機能を搭載して公開しました。"
       ]
     }
   ];
@@ -414,6 +426,7 @@
     zoomQuestionId: null,
     zoomHwEntryId: null,
     zoomHwEntrySnapshot: null,
+    playHistoryGuardPushed: false, // プレイ中のブラウザバック検出用 History ガード投入済みフラグ
     parentUnlocked: false, // 設定画面の保護者向け機能ロック解除状態（モーダルを閉じると自動で再ロック）
     resultShownAt: 0 // リザルト画面表示時刻（直後の誤連打防止用）
   };
@@ -3253,6 +3266,60 @@
     clearQuitConfirm();
   }
 
+  // スマホ学習中のヘッダー・HUD・問題文スクロール追従（sticky）の正確な縦オフセットを同期
+  function syncMobileStickyOffsets() {
+    try {
+      const root = document.documentElement;
+      if (!root || !root.style || typeof root.style.setProperty !== "function") return;
+      const headerEl = document.querySelector ? document.querySelector(".app-header") : null;
+      const hudEl = document.querySelector ? document.querySelector("#screen-play .hud-bar") : null;
+      const headerH = headerEl && typeof headerEl.getBoundingClientRect === "function"
+        ? Math.ceil(headerEl.getBoundingClientRect().height)
+        : 0;
+      const hudH = hudEl && typeof hudEl.getBoundingClientRect === "function"
+        ? Math.ceil(hudEl.getBoundingClientRect().height)
+        : 0;
+      const safeHeaderH = headerH > 20 ? headerH : 50;
+      const safeHudH = hudH > 16 ? hudH : 40;
+      root.style.setProperty("--mobile-hud-top", `${safeHeaderH}px`);
+      root.style.setProperty("--mobile-qbox-top", `${safeHeaderH + safeHudH + 4}px`);
+    } catch (_) {}
+  }
+
+  // 問題解答中のブラウザバック（戻るボタン／スワイプ戻り）を検出し、外部離脱を防いでホームへ誘導する履歴ガード
+  function pushPlayHistoryGuard(forcePush) {
+    if (!forcePush && state.playHistoryGuardPushed) return;
+    try {
+      if (window.history && typeof window.history.pushState === "function") {
+        window.history.pushState({ kanjiQuestGuard: "play" }, "", window.location ? window.location.href : undefined);
+        state.playHistoryGuardPushed = true;
+      }
+    } catch (_) {}
+  }
+
+  function handlePlayPopState() {
+    // プレイ画面表示中のみブラウザバックを捕捉して中断確認を表示
+    if (!el.screenPlay || el.screenPlay.classList.contains("hidden")) {
+      state.playHistoryGuardPushed = false;
+      return;
+    }
+    state.playHistoryGuardPushed = false;
+    const msg = formatForGrade("いまの{勉強|べんきょう}を{途中|とちゅう}でやめて、ホームにもどりますか？");
+    if (window.confirm(msg)) {
+      closeSettingsModal({ silent: true });
+      closeManageModal({ silent: true });
+      closeGradeModal({ silent: true });
+      closeZoomModal({ silent: true });
+      closeHwZoomModal({ silent: true });
+      closeChangelogModal({ silent: true });
+      sfx.home();
+      switchScreen("start");
+    } else {
+      // キャンセル時はプレイ画面を維持し、次回のブラウザバックも検知できるようガードを再投入
+      pushPlayHistoryGuard(true);
+    }
+  }
+
   function switchScreen(target) {
     closeHeaderMenu();
     clearAllConfirmBubbles();
@@ -3262,12 +3329,15 @@
     el.screenPlay.classList.toggle("hidden", target !== "play");
     el.screenResult.classList.toggle("hidden", target !== "result");
     el.screenPrint.classList.toggle("hidden", target !== "print");
-    // プレイ画面表示中クラスを付与してiPad等でのノー・スクロール最適化を適用
+    // プレイ画面表示中クラスを付与してiPad等でのノー・スクロール最適化＆スマホ追従を適用
     document.body.classList.toggle("is-play-screen", target === "play");
     // トップページでは図鑑の左に「印刷」、それ以外の画面では「ホーム」を表示
     el.topPrintBtn.classList.toggle("hidden", target !== "start");
     el.homeBtn.classList.toggle("hidden", target === "start");
-    if (target !== "play") {
+    if (target === "play") {
+      pushPlayHistoryGuard(false);
+      requestAnimationFrame(syncMobileStickyOffsets);
+    } else {
       stopStudySession();
       clearHintNudge();
       destroyHandwritingPads();
@@ -3655,8 +3725,9 @@
     if (document.activeElement && document.activeElement.tagName === "BUTTON") {
       document.activeElement.blur();
     }
-    // 新しい問題表示時も画面トップに頭出し
+    // 新しい問題表示時も画面トップに頭出し＆スマホ追従オフセットを更新
     scrollToTop();
+    requestAnimationFrame(syncMobileStickyOffsets);
   }
 
   function updateComboBadge() {
@@ -4782,21 +4853,20 @@
     if (wasOpen && !(opts && opts.silent)) sfx.modalClose();
   }
 
-  // ---------- アップデート履歴モーダル ----------
+  // ---------- アップデート履歴モーダル（保護者向け一般漢字表記） ----------
   function renderChangelogList() {
     if (!el.changelogList) return;
-    const latestLabel = formatForGrade("{最新|さいしん}");
     el.changelogList.innerHTML = APP_CHANGELOG.map((item, idx) => {
       const isLatest = idx === 0;
-      const lis = item.itemsTpl.map((tpl) => `<li>${escapeHtml(formatForGrade(tpl))}</li>`).join("");
+      const lis = (item.items || []).map((txt) => `<li>${escapeHtml(txt)}</li>`).join("");
       return `
         <article class="changelog-card ${isLatest ? "is-latest" : ""}">
           <div class="changelog-card-head">
             <span class="changelog-ver-badge">${escapeHtml(item.version)}</span>
-            ${isLatest ? `<span class="changelog-latest-tag">✨ ${escapeHtml(latestLabel)}</span>` : ""}
+            ${isLatest ? `<span class="changelog-latest-tag">✨ 最新</span>` : ""}
             <span class="changelog-date">${escapeHtml(item.date)}</span>
           </div>
-          <h3 class="changelog-title">${escapeHtml(formatForGrade(item.titleTpl))}</h3>
+          <h3 class="changelog-title">${escapeHtml(item.title || "")}</h3>
           <ul class="changelog-items">${lis}</ul>
         </article>
       `;
@@ -5854,19 +5924,21 @@
     el.btnHwRewrite.addEventListener("click", rewriteHandwriting);
     el.btnHwUnlearned.addEventListener("click", markHwAutoAsUnlearned);
 
-    // 画面回転・リサイズ時に手書きCanvasを再調整＆PC/タブレット幅ならハンバーガーメニューを閉じる
+    // 画面回転・リサイズ時に手書きCanvasを再調整＆スマホ追従オフセット更新＆PC/タブレット幅ならハンバーガーメニューを閉じる
     const handleViewportResize = () => {
       if (window.innerWidth > 680) {
         closeHeaderMenu();
       }
       if (!el.screenPlay.classList.contains("hidden") && !state.answered) {
         state.hwPads.forEach((p) => p.resize());
+        syncMobileStickyOffsets();
       }
     };
     window.addEventListener("resize", handleViewportResize);
     window.addEventListener("orientationchange", () => {
       setTimeout(handleViewportResize, 120);
     });
+    window.addEventListener("popstate", handlePlayPopState);
 
     // 回答後3ボタン / 解説確認後の次へ / 途中終了
     el.btnCorrect.addEventListener("click", () => recordOutcome("correct"));
@@ -6497,13 +6569,16 @@
     }
   };
 
-  // バージョン情報公開API
+  // バージョン情報＆ナビゲーション保護公開API
   window.KANJI_QUEST_VERSION = {
     version: APP_VERSION,
     updatedAt: APP_UPDATED_AT,
     changelog: APP_CHANGELOG,
     openChangelog: openChangelogModal,
-    closeChangelog: closeChangelogModal
+    closeChangelog: closeChangelogModal,
+    syncMobileStickyOffsets,
+    handlePlayPopState,
+    isPlayHistoryGuardPushed: () => state.playHistoryGuardPushed
   };
 
   init();

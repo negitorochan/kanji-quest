@@ -1605,6 +1605,7 @@ body.is-play-screen .judge-area {
   align-items: center;
   flex-wrap: nowrap;
   gap: 12px;
+  max-width: 100%;
 }
 
 .hw-pad-card {
@@ -1612,14 +1613,17 @@ body.is-play-screen .judge-area {
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .hw-canvas-wrap {
   position: relative;
-  width: clamp(236px, 31vh, 304px);
-  width: clamp(236px, 31dvh, 304px);
-  height: clamp(236px, 31vh, 304px);
-  height: clamp(236px, 31dvh, 304px);
+  width: min(clamp(160px, 31vh, 304px), calc((100vw - 196px) / 2));
+  width: min(clamp(160px, 31dvh, 304px), calc((100vw - 196px) / 2));
+  height: min(clamp(160px, 31vh, 304px), calc((100vw - 196px) / 2));
+  height: min(clamp(160px, 31dvh, 304px), calc((100vw - 196px) / 2));
+  aspect-ratio: 1 / 1;
   background: #ffffff;
   border: 3px solid var(--primary);
   border-radius: 18px;
@@ -1636,10 +1640,10 @@ body.is-play-screen .judge-area {
 }
 
 .hw-pads-grid.is-long .hw-canvas-wrap {
-  width: clamp(164px, 21vh, 188px);
-  width: clamp(164px, 21dvh, 188px);
-  height: clamp(164px, 21vh, 188px);
-  height: clamp(164px, 21dvh, 188px);
+  width: min(clamp(120px, 21vh, 188px), calc((100vw - 224px) / 3));
+  width: min(clamp(120px, 21dvh, 188px), calc((100vw - 224px) / 3));
+  height: min(clamp(120px, 21vh, 188px), calc((100vw - 224px) / 3));
+  height: min(clamp(120px, 21dvh, 188px), calc((100vw - 224px) / 3));
   border-radius: 15px;
 }
 
@@ -3058,7 +3062,7 @@ body.is-play-screen .judge-area {
   font-size: 12px;
   line-height: 1.55;
   color: var(--ink-muted);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .parent-gate-box {
@@ -3098,7 +3102,7 @@ body.is-play-screen .judge-area {
   font-size: 11.5px;
   line-height: 1.45;
   color: var(--ink-muted);
-  font-weight: 600;
+  font-weight: 400;
   text-align: center;
 }
 
@@ -3276,7 +3280,7 @@ body.is-play-screen .judge-area {
 .settings-sound-desc {
   margin: 2px 0 0;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-muted);
 }
 
@@ -4950,7 +4954,7 @@ body.is-play-screen .judge-area {
 
 .changelog-date {
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--ink-muted);
   margin-left: auto;
 }
@@ -4958,7 +4962,7 @@ body.is-play-screen .judge-area {
 .changelog-title {
   margin: 0;
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--ink);
 }
 
@@ -4967,11 +4971,11 @@ body.is-play-screen .judge-area {
   padding-left: 18px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   font-size: 12.5px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 /* ---------- 学習分析グラフタブ ---------- */
@@ -5595,7 +5599,7 @@ body.is-play-screen .judge-area {
   font-size: 11px;
   line-height: 1.45;
   color: var(--ink-muted);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .ghost-btn-inline.is-danger-outline {
@@ -5715,10 +5719,10 @@ body.is-play-screen .judge-area {
   }
 
   .hw-pads-grid.is-long .hw-canvas-wrap {
-    width: clamp(188px, 25vh, 224px);
-    width: clamp(188px, 25dvh, 224px);
-    height: clamp(188px, 25vh, 224px);
-    height: clamp(188px, 25dvh, 224px);
+    width: min(clamp(168px, 25vh, 224px), calc((100vw - 240px) / 3));
+    width: min(clamp(168px, 25dvh, 224px), calc((100vw - 240px) / 3));
+    height: min(clamp(168px, 25vh, 224px), calc((100vw - 240px) / 3));
+    height: min(clamp(168px, 25dvh, 224px), calc((100vw - 240px) / 3));
   }
 
   .hw-verdict-bar,
@@ -5946,17 +5950,17 @@ body.is-play-screen .judge-area {
   }
 
   .hw-canvas-wrap {
-    width: clamp(216px, 37.5vh, 304px);
-    width: clamp(216px, 37.5dvh, 304px);
-    height: clamp(216px, 37.5vh, 304px);
-    height: clamp(216px, 37.5dvh, 304px);
+    width: min(clamp(200px, 37.5vh, 304px), calc((100vw - 196px) / 2));
+    width: min(clamp(200px, 37.5dvh, 304px), calc((100vw - 196px) / 2));
+    height: min(clamp(200px, 37.5vh, 304px), calc((100vw - 196px) / 2));
+    height: min(clamp(200px, 37.5dvh, 304px), calc((100vw - 196px) / 2));
   }
 
   .hw-pads-grid.is-long .hw-canvas-wrap {
-    width: clamp(192px, 33vh, 264px);
-    width: clamp(192px, 33dvh, 264px);
-    height: clamp(192px, 33vh, 264px);
-    height: clamp(192px, 33dvh, 264px);
+    width: min(clamp(168px, 33vh, 256px), calc((100vw - 240px) / 3));
+    width: min(clamp(168px, 33dvh, 256px), calc((100vw - 240px) / 3));
+    height: min(clamp(168px, 33vh, 256px), calc((100vw - 240px) / 3));
+    height: min(clamp(168px, 33dvh, 256px), calc((100vw - 240px) / 3));
   }
 
   .hw-swap-btn {
@@ -6297,22 +6301,86 @@ body.is-play-screen .judge-area {
   .preview-q-grid,
   .lookup-answer-list { grid-template-columns: 1fr; }
 
-  /* スマホ学習中：手書き入力枠を横幅いっぱいに広げ、入れ替えボタンは入力枠の下へ配置 */
-  .stage-card.is-hw-mode:not(.is-revealed) { padding: 12px 10px 14px; gap: 12px; }
-  .hw-area { padding: 12px 10px 14px; gap: 10px; }
+  /* スマホ学習中（手入力時）：ヘッダー〜問題文を画面上部に追従固定（スクロールしても常に見える） */
+  body.is-play-screen .app-shell {
+    padding-top: 0;
+  }
+  body.is-play-screen .app-header {
+    position: sticky;
+    top: 0;
+    z-index: 46;
+    margin: 0 -12px 6px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 6px;
+    background: rgba(246, 243, 232, 0.97);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(226, 220, 198, 0.65);
+  }
+  body.is-play-screen .brand-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+  body.is-play-screen .brand-title {
+    font-size: 18px;
+  }
+  body.is-play-screen .brand-sub {
+    display: none;
+  }
+  body.is-play-screen #screen-play {
+    gap: 6px;
+  }
+  body.is-play-screen .hud-bar {
+    position: sticky;
+    top: var(--mobile-hud-top, 50px);
+    z-index: 45;
+    padding: 6px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.98);
+    box-shadow: 0 -8px 0 4px var(--bg-page), 0 3px 10px rgba(32, 39, 54, 0.06);
+  }
+  body.is-play-screen .hud-top {
+    margin-bottom: 4px;
+  }
+  body.is-play-screen .stage-card.is-hw-mode:not(.is-revealed) {
+    padding: 8px 10px 14px;
+    gap: 10px;
+  }
+  body.is-play-screen .stage-card.is-hw-mode:not(.is-revealed) .question-box {
+    position: sticky;
+    top: var(--mobile-qbox-top, 96px);
+    z-index: 44;
+    padding: 8px 11px;
+    background: #fffef9;
+    box-shadow: 0 -10px 0 8px var(--bg-card), 0 6px 14px rgba(32, 39, 54, 0.09);
+  }
+  body.is-play-screen .stage-card.is-hw-mode:not(.is-revealed) .question-meta {
+    margin-bottom: 4px;
+  }
+  body.is-play-screen .stage-card.is-hw-mode:not(.is-revealed) .question-tag {
+    font-size: 11px;
+    padding: 2px 8px;
+  }
+  body.is-play-screen .stage-card.is-hw-mode:not(.is-revealed) .question-sentence {
+    font-size: 17px;
+    line-height: 1.45;
+    padding: 2px 0;
+  }
+  /* スマホ学習中：左右にスクロール用つまみ余白を残す手書き枠サイズ＆下配置の入れ替えボタン */
+  .hw-area { padding: 10px 10px 14px; gap: 10px; touch-action: pan-y; }
   .hw-pads-grid,
-  .hw-pads-grid.is-long { flex-direction: column; align-items: center; flex-wrap: nowrap; gap: 10px; width: 100%; }
-  .hw-pad-card { width: 100%; align-items: center; gap: 8px; }
+  .hw-pads-grid.is-long { flex-direction: column; align-items: center; flex-wrap: nowrap; gap: 10px; width: 100%; touch-action: pan-y; }
+  .hw-pad-card { width: 100%; align-items: center; gap: 8px; touch-action: pan-y; }
   .hw-canvas-wrap,
   .hw-pads-grid.is-long .hw-canvas-wrap {
-    width: 100%;
-    max-width: 380px;
-    height: auto;
+    width: min(72vw, 268px);
+    height: min(72vw, 268px);
+    max-width: calc(100% - 36px);
     aspect-ratio: 1 / 1;
     border-radius: 16px;
   }
   .hw-pad-controls,
-  .hw-pads-grid.is-long .hw-pad-controls { width: 100%; max-width: 380px; justify-content: center; gap: 8px; }
+  .hw-pads-grid.is-long .hw-pad-controls { width: 100%; max-width: 280px; justify-content: center; gap: 8px; touch-action: pan-y; }
   .hw-swap-btn,
   .hw-pads-grid.is-long .hw-swap-btn {
     flex-direction: row;
