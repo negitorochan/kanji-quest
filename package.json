@@ -6,7 +6,8 @@
   "description": "小4漢字 マスターの道（漢字クエスト） - 書いておぼえる小学4年生の漢字・熟語学習PWA",
   "scripts": {
     "dev": "cf dev",
-    "deploy": "cf deploy ."
+    "build": "node -e \"import('fs').then(fs=>{fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});for(const f of ['index.html','styles.css','questions.js','handwriting.js','app.js','manifest.webmanifest','sw.js','robots.txt','_headers','icons']){if(fs.existsSync(f))fs.cpSync(f,'dist/'+f,{recursive:true});}})\"",
+    "deploy": "npm run build && npx cf deploy dist"
   },
   "devDependencies": {
     "cf": "^1.0.0-rc.7"
