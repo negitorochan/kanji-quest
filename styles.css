@@ -5325,6 +5325,82 @@ body.is-play-screen .judge-area {
   gap: 9px;
 }
 
+/* 保護者向け機能：見出しクリックで展開するアコーディオン */
+.parent-acc-item {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.parent-acc-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.parent-acc-head:hover {
+  background: rgba(31, 138, 112, 0.06);
+}
+
+.parent-acc-item.is-danger-section .parent-acc-head:hover {
+  background: rgba(223, 87, 68, 0.06);
+}
+
+.parent-acc-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.parent-acc-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.parent-acc-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--ink-muted);
+  transition: transform 0.18s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.parent-acc-item.is-open .parent-acc-caret {
+  transform: rotate(180deg);
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+.parent-acc-body {
+  padding: 12px 14px 14px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .settings-section-head {
   display: flex;
   align-items: center;
@@ -6221,14 +6297,38 @@ body.is-play-screen .judge-area {
   .preview-q-grid,
   .lookup-answer-list { grid-template-columns: 1fr; }
 
-  .hw-pads-grid { gap: 8px; flex-wrap: wrap; }
-  .hw-canvas-wrap { width: min(39vw, 174px); height: min(39vw, 174px); }
-  .hw-pads-grid.is-long .hw-canvas-wrap { width: min(27vw, 118px); height: min(27vw, 118px); }
-  .hw-swap-btn { min-width: 40px; min-height: 54px; padding: 6px 4px; margin-bottom: 42px; }
-  .hw-swap-icon { font-size: 17px; }
-  .hw-swap-label { font-size: 9px; }
-  .hw-stroke-badge { min-height: 36px; font-size: 12px; padding: 5px 8px; }
-  .hw-pad-btn { min-height: 36px; font-size: 12px; padding: 6px 10px; }
+  /* スマホ学習中：手書き入力枠を横幅いっぱいに広げ、入れ替えボタンは入力枠の下へ配置 */
+  .stage-card.is-hw-mode:not(.is-revealed) { padding: 12px 10px 14px; gap: 12px; }
+  .hw-area { padding: 12px 10px 14px; gap: 10px; }
+  .hw-pads-grid,
+  .hw-pads-grid.is-long { flex-direction: column; align-items: center; flex-wrap: nowrap; gap: 10px; width: 100%; }
+  .hw-pad-card { width: 100%; align-items: center; gap: 8px; }
+  .hw-canvas-wrap,
+  .hw-pads-grid.is-long .hw-canvas-wrap {
+    width: 100%;
+    max-width: 380px;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    border-radius: 16px;
+  }
+  .hw-pad-controls,
+  .hw-pads-grid.is-long .hw-pad-controls { width: 100%; max-width: 380px; justify-content: center; gap: 8px; }
+  .hw-swap-btn,
+  .hw-pads-grid.is-long .hw-swap-btn {
+    flex-direction: row;
+    gap: 6px;
+    min-width: 136px;
+    min-height: 36px;
+    padding: 6px 16px;
+    margin: 0;
+    border-radius: 999px;
+  }
+  .hw-swap-icon { font-size: 16px; transform: rotate(90deg); }
+  .hw-swap-label { font-size: 12px; }
+  .hw-stroke-badge,
+  .hw-pads-grid.is-long .hw-stroke-badge { min-height: 36px; font-size: 13px; padding: 5px 10px; }
+  .hw-pad-btn,
+  .hw-pads-grid.is-long .hw-pad-btn { min-height: 36px; font-size: 13px; padding: 6px 12px; }
   .hw-compare-grid { grid-template-columns: 1fr; }
   .hw-ref-cell,
   .hw-drawn-cell { width: 108px; height: 108px; }
