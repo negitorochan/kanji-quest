@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.4.0" />
+  <link rel="stylesheet" href="styles.css?v=1.7.0" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -132,9 +132,9 @@
           </div>
         </button>
 
-        <!-- 公開バージョン表記（学習時間カードの下に表示） -->
+        <!-- 公開バージョン表記（学習時間カードの下に表示・クリックで更新履歴を表示） -->
         <div class="app-version-bar" aria-label="アプリバージョン">
-          <span id="app-version-top" class="app-version-pill">v1.4.0（2026.12.06）</span>
+          <button id="app-version-top" class="app-version-pill is-clickable" type="button" data-grade-title-tpl="バージョンアップの{履歴|りれき}を{見|み}る" title="バージョンアップのりれきを見る">v1.7.0（2026.12.06）</button>
         </div>
       </section>
 
@@ -562,18 +562,58 @@
             <span id="parent-lock-pill" class="settings-status-pill">🔒 ロック中</span>
           </div>
 
-          <!-- ロック中の保護者ゲート（大人向けの4択計算問題で解除） -->
+          <!-- ロック中の保護者ゲート（4桁暗証番号テンキー＆初回設定＆再設定メール対応） -->
           <div id="parent-gate-box" class="parent-gate-box">
-            <p class="parent-zone-desc">
-              学習データの保存・引き継ぎや、Googleスプレッドシート連携を管理する機能です。お子様の誤操作を防ぐためロックされています。
+            <p id="parent-zone-desc" class="parent-zone-desc">
+              学習データの保存・引き継ぎ・リセット、手書きデータの保存設定、Googleスプレッドシート連携を管理する機能です。お子様の誤操作を防ぐため、暗証番号で保護されています。
             </p>
             <button id="parent-gate-open-btn" class="ghost-btn-inline parent-gate-open-btn" type="button">
-              🔓 保護者向け機能を開く
+              🔑 はじめての暗証番号を設定して開く
             </button>
-            <div id="parent-gate-challenge" class="parent-gate-challenge hidden">
-              <p id="parent-gate-question" class="parent-gate-question">保護者確認：次の計算の答えを選んでください</p>
-              <div id="parent-gate-options" class="parent-gate-options"></div>
-              <p id="parent-gate-err" class="settings-feedback is-error hidden" role="status" aria-live="polite"></p>
+
+            <!-- 4桁暗証番号テンキー入力パネル（初回設定・解除・再設定で共通利用） -->
+            <div id="parent-pin-panel" class="parent-pin-panel hidden">
+              <p id="parent-pin-title" class="parent-gate-question">保護者用の暗証番号（4桁）を入力してください</p>
+              <p id="parent-pin-sub" class="parent-pin-sub hidden"></p>
+              <div id="parent-pin-dots" class="pin-dots" aria-label="暗証番号入力状況">
+                <span class="pin-dot"></span>
+                <span class="pin-dot"></span>
+                <span class="pin-dot"></span>
+                <span class="pin-dot"></span>
+              </div>
+              <div id="parent-pin-keypad" class="pin-keypad" role="group" aria-label="暗証番号テンキー">
+                <button type="button" class="pin-key-btn" data-pin-key="1">1</button>
+                <button type="button" class="pin-key-btn" data-pin-key="2">2</button>
+                <button type="button" class="pin-key-btn" data-pin-key="3">3</button>
+                <button type="button" class="pin-key-btn" data-pin-key="4">4</button>
+                <button type="button" class="pin-key-btn" data-pin-key="5">5</button>
+                <button type="button" class="pin-key-btn" data-pin-key="6">6</button>
+                <button type="button" class="pin-key-btn" data-pin-key="7">7</button>
+                <button type="button" class="pin-key-btn" data-pin-key="8">8</button>
+                <button type="button" class="pin-key-btn" data-pin-key="9">9</button>
+                <button type="button" class="pin-key-btn is-fn" data-pin-key="clear">クリア</button>
+                <button type="button" class="pin-key-btn" data-pin-key="0">0</button>
+                <button type="button" class="pin-key-btn is-fn" data-pin-key="back">⌫ 消す</button>
+              </div>
+              <p id="parent-pin-msg" class="settings-feedback is-error hidden" role="status" aria-live="polite"></p>
+              <div class="parent-pin-actions">
+                <button id="parent-pin-forgot-btn" class="pin-link-btn hidden" type="button">❓ 暗証番号を忘れた方はこちら</button>
+                <button id="parent-pin-cancel-btn" class="version-reload-btn" type="button">✕ キャンセル</button>
+              </div>
+            </div>
+
+            <!-- 暗証番号を忘れた時の再設定パネル（登録メールアドレス照合＋GASコード送信対応） -->
+            <div id="parent-recovery-box" class="parent-pin-panel hidden">
+              <p class="parent-gate-question">🔑 暗証番号の再設定</p>
+              <p id="parent-recovery-hint" class="parent-pin-sub">登録中のメールアドレスを確認して暗証番号を再設定します。</p>
+              <div class="settings-btn-grid">
+                <button id="parent-recovery-start-btn" class="ghost-btn-inline" type="button">✉️ メールアドレスを入力して確認</button>
+                <button id="parent-recovery-verify-code-btn" class="ghost-btn-inline hidden" type="button">🔢 届いた6桁コードを入力</button>
+              </div>
+              <p id="parent-recovery-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
+              <div class="parent-pin-actions">
+                <button id="parent-recovery-back-btn" class="version-reload-btn" type="button">← 暗証番号入力へ戻る</button>
+              </div>
             </div>
           </div>
 
@@ -582,6 +622,58 @@
             <div class="parent-unlock-bar">
               <span class="parent-unlock-note">保護者向け機能のロックを解除しています（設定を閉じると自動で再ロックされます）</span>
               <button id="parent-gate-lock-btn" class="version-reload-btn" type="button">🔒 ロックする</button>
+            </div>
+
+            <!-- 0. 暗証番号・再設定用メールアドレスの管理 -->
+            <div class="config-group settings-section-box">
+              <div class="settings-section-head">
+                <h4 class="config-label">🔑 暗証番号・再設定用メールの管理</h4>
+                <span id="parent-auth-pill" class="settings-status-pill is-ok">✅ 暗証番号 設定済み</span>
+              </div>
+              <p id="parent-recovery-email-status" class="settings-sound-desc">
+                再設定用メールアドレス：未登録（暗証番号を忘れた時のため登録をおすすめします）
+              </p>
+              <div class="settings-btn-grid">
+                <button id="parent-pin-change-btn" class="ghost-btn-inline" type="button">🔄 暗証番号を変更する</button>
+                <button id="parent-email-set-btn" class="ghost-btn-inline" type="button">✉️ 再設定用メールを登録・変更</button>
+              </div>
+
+              <!-- 暗証番号変更用テンキーパネル -->
+              <div id="parent-pin-change-panel" class="parent-pin-panel hidden">
+                <p id="parent-change-title" class="parent-gate-question">現在の暗証番号（4桁）を入力してください</p>
+                <div id="parent-change-dots" class="pin-dots" aria-label="暗証番号変更入力状況">
+                  <span class="pin-dot"></span>
+                  <span class="pin-dot"></span>
+                  <span class="pin-dot"></span>
+                  <span class="pin-dot"></span>
+                </div>
+                <div id="parent-change-keypad" class="pin-keypad" role="group" aria-label="暗証番号変更テンキー">
+                  <button type="button" class="pin-key-btn" data-change-key="1">1</button>
+                  <button type="button" class="pin-key-btn" data-change-key="2">2</button>
+                  <button type="button" class="pin-key-btn" data-change-key="3">3</button>
+                  <button type="button" class="pin-key-btn" data-change-key="4">4</button>
+                  <button type="button" class="pin-key-btn" data-change-key="5">5</button>
+                  <button type="button" class="pin-key-btn" data-change-key="6">6</button>
+                  <button type="button" class="pin-key-btn" data-change-key="7">7</button>
+                  <button type="button" class="pin-key-btn" data-change-key="8">8</button>
+                  <button type="button" class="pin-key-btn" data-change-key="9">9</button>
+                  <button type="button" class="pin-key-btn is-fn" data-change-key="clear">クリア</button>
+                  <button type="button" class="pin-key-btn" data-change-key="0">0</button>
+                  <button type="button" class="pin-key-btn is-fn" data-change-key="back">⌫ 消す</button>
+                </div>
+                <div class="parent-pin-actions">
+                  <button id="parent-change-cancel-btn" class="version-reload-btn" type="button">✕ 変更をやめる</button>
+                </div>
+              </div>
+
+              <div class="parent-guide-box">
+                <p class="parent-guide-title">📖 暗証番号を忘れた場合の再設定について</p>
+                <ol class="sheet-help-steps">
+                  <li>再設定用メールアドレスを登録しておくと、ロック画面の「暗証番号を忘れた方はこちら」からメールアドレス照合で新しい暗証番号を再設定できます。</li>
+                  <li>下の「Googleスプレッドシート連携」を設定している場合は、登録メールアドレス宛に <strong>6桁の再設定コード</strong> が自動送信され、より安全に再設定できます。</li>
+                </ol>
+              </div>
+              <p id="parent-auth-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
             </div>
 
             <!-- 1. 学習データの保存・引き継ぎ -->
@@ -642,11 +734,100 @@
               </div>
               <p id="sheet-sync-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
             </div>
+
+            <!-- 3. 手書き文字データの保存設定（保存件数・自動削除期間・ストレージ容量目安） -->
+            <div class="config-group settings-section-box">
+              <div class="settings-section-head">
+                <h4 class="config-label">✍️ 手書き文字データの保存設定</h4>
+                <span id="hw-log-status-pill" class="settings-status-pill">保存中 0件（約 0 KB）</span>
+              </div>
+              <p class="settings-sound-desc">
+                正解・間違いを問わず、すべての手書き解答を軽量な SVG 形式で自動記録します。保存上限件数や自動削除までの期間を設定できます。
+              </p>
+
+              <!-- 現在のストレージ使用状況＆予想容量 -->
+              <div class="hw-storage-box">
+                <div class="hw-storage-head">
+                  <span id="hw-storage-detail" class="hw-storage-detail">手書き記録：約 0 KB（0件）／ アプリ全体：約 0 KB</span>
+                  <span id="hw-storage-pct" class="hw-storage-pct">0% / 5 MB</span>
+                </div>
+                <div class="hw-storage-track" aria-hidden="true">
+                  <div id="hw-storage-bar" class="hw-storage-fill" style="width: 0%;"></div>
+                </div>
+                <p id="hw-storage-estimate" class="hw-storage-estimate">
+                  上限 100件 の場合の目安容量：約 150 KB（1件あたり約 1.5 KB・5 MB 上限の約 3%）
+                </p>
+              </div>
+
+              <!-- 保存件数上限＆自動削除期間セレクト -->
+              <div class="hw-log-select-grid">
+                <div class="hw-log-select-group">
+                  <label class="hw-log-field-label" for="hw-max-items-select">最大保存件数（古い順に自動削除）</label>
+                  <select id="hw-max-items-select" class="select-field hw-log-select">
+                    <option value="50">50件（目安：約 75 KB）</option>
+                    <option value="100" selected>100件（目安：約 150 KB・おすすめ）</option>
+                    <option value="300">300件（目安：約 450 KB）</option>
+                    <option value="500">500件（目安：約 750 KB）</option>
+                    <option value="1000">1,000件（目安：約 1.5 MB）</option>
+                    <option value="2000">2,000件（目安：約 3.0 MB・大容量）</option>
+                  </select>
+                </div>
+                <div class="hw-log-select-group">
+                  <label class="hw-log-field-label" for="hw-retention-days-select">保存期間（期限経過で自動削除）</label>
+                  <select id="hw-retention-days-select" class="select-field hw-log-select">
+                    <option value="0" selected>無期限（期間では削除しない）</option>
+                    <option value="7">7日間</option>
+                    <option value="30">30日間（約1か月）</option>
+                    <option value="90">90日間（約3か月）</option>
+                    <option value="180">180日間（約6か月）</option>
+                    <option value="365">365日間（1年）</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- 件数ごとのストレージ使用容量の目安一覧 -->
+              <div class="parent-guide-box">
+                <p class="parent-guide-title">📏 件数ごとのストレージ使用容量の目安（1問あたり約 1.5 KB）</p>
+                <div class="hw-capacity-table">
+                  <span>50件：約 75 KB</span>
+                  <span>100件：約 150 KB</span>
+                  <span>300件：約 450 KB</span>
+                  <span>500件：約 750 KB</span>
+                  <span>1,000件：約 1.5 MB</span>
+                  <span>2,000件：約 3.0 MB</span>
+                </div>
+                <p class="hw-capacity-note">
+                  ※ブラウザの保存容量上限は端末により約 5 MB です。画像ではなく軽量な筆跡座標データ（SVG）で保存するため、数百件保存しても軽快に動作します。
+                </p>
+              </div>
+
+              <div class="settings-btn-grid">
+                <button id="hw-log-prune-btn" class="ghost-btn-inline" type="button">🧹 期限切れ・超過分を今すぐ整理</button>
+                <button id="hw-log-clear-all-btn" class="ghost-btn-inline is-danger-outline" type="button">🗑️ 手書き記録をすべて削除</button>
+              </div>
+              <p id="hw-log-settings-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
+            </div>
+
+            <!-- 4. 学習データのリセット（保護者専用・お子様の誤削除防止） -->
+            <div class="config-group settings-section-box is-danger-section">
+              <div class="settings-section-head">
+                <h4 class="config-label">🗑️ 学習データのリセット（保護者専用）</h4>
+              </div>
+              <p class="settings-sound-desc">
+                学習時間・手書き記録・図鑑のクリア状況などを個別に初期化できます。お子様の誤操作を防ぐため、この保護者専用エリアに集約しています。
+              </p>
+              <div class="settings-btn-grid">
+                <button id="reset-study-time-btn" class="ghost-btn-inline is-danger-outline" type="button">⏱️ 学習時間・問題数をリセット</button>
+                <button id="reset-mistakes-btn" class="ghost-btn-inline is-danger-outline" type="button">✍️ 手書き記録をリセット</button>
+                <button id="reset-all-btn" class="ghost-btn-inline is-danger-outline" type="button">📚 図鑑・進捗の記録をすべてリセット</button>
+              </div>
+              <p id="parent-reset-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
+            </div>
           </div>
         </section>
       </div>
       <div class="settings-version-foot">
-        <span id="app-version-settings" class="settings-version-text">バージョン：v1.4.0（2026.12.06）</span>
+        <button id="app-version-settings" class="settings-version-btn" type="button" data-grade-title-tpl="バージョンアップの{履歴|りれき}を{見|み}る" title="バージョンアップのりれきを見る">バージョン：v1.7.0（2026.12.06）</button>
         <button id="app-reload-btn" class="version-reload-btn" type="button" data-grade-tpl="🔄 さいしんばんにこうしん">🔄 さいしんばんにこうしん</button>
       </div>
     </div>
@@ -703,11 +884,11 @@
         <button type="button" class="tab-btn" data-tab="review" role="tab" aria-selected="false">
           🔁 にがて (<span id="tab-count-review">0</span>)
         </button>
-        <button type="button" class="tab-btn" data-tab="mistakes" role="tab" aria-selected="false">
-          <span data-grade-tpl="📝 まちがい{記録|きろく}">📝 まちがいきろく</span> (<span id="tab-count-mistakes">0</span>)
-        </button>
         <button type="button" class="tab-btn" data-tab="solved" role="tab" aria-selected="false">
           <span data-grade-tpl="⭕ クリア{済|ず}み">⭕ クリアずみ</span> (<span id="tab-count-solved">0</span>)
+        </button>
+        <button type="button" class="tab-btn" data-tab="mistakes" role="tab" aria-selected="false">
+          <span data-grade-tpl="✍️ {手書|てが}き{記録|きろく}">✍️ 手書ききろく</span> (<span id="tab-count-mistakes">0</span>)
         </button>
         <button type="button" class="tab-btn" data-tab="analytics" role="tab" aria-selected="false" data-grade-tpl="📊 {学習|がくしゅう}ぶんせき">
           📊 学習ぶんせき
@@ -720,21 +901,49 @@
         <button id="restore-unlearned-all-btn" class="ghost-btn-sm hidden" type="button">
           🌱 「まだ習っていないかも」をすべて出題に戻す
         </button>
-        <button id="reset-study-time-btn" class="danger-link-btn hidden" type="button" data-grade-tpl="🗑️ {学習|がくしゅう}{時間|じかん}をリセット">
-          🗑️ 学習時間をリセット
-        </button>
-        <button id="reset-mistakes-btn" class="danger-link-btn hidden" type="button" data-grade-tpl="🗑️ まちがい{記録|きろく}をリセット">
-          🗑️ まちがいきろくをリセット
-        </button>
-        <button id="reset-all-btn" class="danger-link-btn" type="button">
-          🗑️ すべての記録をリセット
-        </button>
+        <span class="modal-foot-note" data-grade-tpl="※{記録|きろく}のリセットは ⚙️ {設定|せってい} のほごしゃむけきのうからできるよ">
+          ※きろくのリセットは ⚙️ せってい のほごしゃむけきのうからできるよ
+        </span>
       </div>
     </div>
   </div>
 
-  <script src="questions.js?v=1.4.0"></script>
-  <script src="handwriting.js?v=1.4.0"></script>
-  <script src="app.js?v=1.4.0"></script>
+  <!-- 手書き結果拡大モーダル（手書き記録・クリア済み・にがて・リザルトの画像クリックで表示） -->
+  <div id="hw-zoom-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hw-zoom-reading">
+    <div class="hw-zoom-dialog">
+      <div class="hw-zoom-head">
+        <div class="hw-zoom-meta">
+          <span id="hw-zoom-outcome" class="mistake-outcome-pill is-ok">⭕ せいかい</span>
+          <span id="hw-zoom-date" class="mistake-date-pill"></span>
+          <strong id="hw-zoom-reading" class="hw-zoom-reading"></strong>
+        </div>
+        <button id="hw-zoom-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
+      </div>
+      <div class="hw-zoom-body">
+        <p id="hw-zoom-sentence" class="hw-zoom-sentence"></p>
+        <div id="hw-zoom-compare" class="hw-zoom-compare"></div>
+        <p id="hw-zoom-note" class="answer-note"></p>
+      </div>
+      <div class="hw-zoom-foot">
+        <button id="hw-zoom-practice-btn" class="practice-btn" type="button" data-grade-tpl="✍️ この{漢字|かんじ}を{練習|れんしゅう}する">✍️ この漢字を練習する</button>
+        <button id="hw-zoom-delete-btn" class="hw-delete-btn" type="button" data-grade-tpl="🗑️ この{記録|きろく}をけす">🗑️ このきろくをけす</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- アップデート履歴モーダル（バージョン表記クリックで過去の変更内容を表示） -->
+  <div id="changelog-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="changelog-modal-title">
+    <div class="changelog-dialog">
+      <div class="modal-head">
+        <h2 id="changelog-modal-title" class="modal-title" data-grade-tpl="📋 アップデート{履歴|りれき}">📋 アップデートりれき</h2>
+        <button id="changelog-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
+      </div>
+      <div id="changelog-list" class="changelog-body"></div>
+    </div>
+  </div>
+
+  <script src="questions.js?v=1.7.0"></script>
+  <script src="handwriting.js?v=1.7.0"></script>
+  <script src="app.js?v=1.7.0"></script>
 </body>
 </html>
