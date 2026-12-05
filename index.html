@@ -2,9 +2,9 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#1f8a70" />
+  <meta name="theme-color" content="#f6f3e8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=1.2.0" />
 </head>
 <body>
   <!-- 紙吹雪エフェクト用キャンバス -->
@@ -26,7 +26,9 @@
     <!-- ヘッダー -->
     <header class="app-header">
       <button id="brand-home-btn" class="brand brand-btn" type="button" title="ホームへもどる">
-        <span class="brand-badge" aria-hidden="true">漢</span>
+        <span class="brand-badge" aria-hidden="true">
+          <img class="brand-badge-img" src="icons/icon-192.png" alt="" width="44" height="44" />
+        </span>
         <div class="brand-text">
           <h1 class="brand-title"><span class="brand-name" data-grade-tpl="{漢字|かんじ}クエスト">漢字クエスト</span> <span class="grade-tag" data-grade-tpl="{小|しょう}4・{全|ぜん}202{字|じ}">小4・全202字</span></h1>
           <p class="brand-sub" data-grade-tpl="{書|か}いておぼえる {小学|しょうがく}4{年生|ねんせい}の{熟語|じゅくご}{問題集|もんだいしゅう}">書いておぼえる 小学4年生のじゅくご問題集</p>
@@ -204,6 +206,11 @@
           </button>
         </div>
       </section>
+
+      <!-- 公開バージョン表記（最新版反映の確認用） -->
+      <div class="app-version-bar" aria-label="アプリバージョン">
+        <span id="app-version-top" class="app-version-pill">v1.2.0（2026.12.06）</span>
+      </div>
     </main>
 
     <!-- 2. プレイ（問題・答え合わせ）画面 -->
@@ -597,6 +604,10 @@
           </div>
         </div>
       </div>
+      <div class="settings-version-foot">
+        <span id="app-version-settings" class="settings-version-text">バージョン：v1.2.0（2026.12.06）</span>
+        <button id="app-reload-btn" class="version-reload-btn" type="button" data-grade-tpl="🔄 さいしんばんにこうしん">🔄 さいしんばんにこうしん</button>
+      </div>
     </div>
   </div>
 
@@ -675,8 +686,8 @@
     </div>
   </div>
 
-  <script src="questions.js"></script>
-  <script src="handwriting.js"></script>
-  <script src="app.js"></script>
+  <script src="questions.js?v=1.2.0"></script>
+  <script src="handwriting.js?v=1.2.0"></script>
+  <script src="app.js?v=1.2.0"></script>
 </body>
 </html>

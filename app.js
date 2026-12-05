@@ -4,6 +4,8 @@
 
   const DATA = window.KANJI_QUEST_DATA;
   const HW = window.KANJI_HANDWRITING;
+  const APP_VERSION = "v1.2.0";
+  const APP_UPDATED_AT = "2026.12.06";
   const STORAGE_KEY = "kanji_quest_g4_progress_v1";
   const SHEETS_STORAGE_KEY = "kanji_quest_g4_sheets_v1";
   const MODE_STORAGE_KEY = "kanji_quest_g4_mode_v2";
@@ -467,6 +469,11 @@
     resetStudyTimeBtn: document.getElementById("reset-study-time-btn"),
     resetAllBtn: document.getElementById("reset-all-btn"),
 
+    // バージョン表記＆最新更新ボタン
+    appVersionTop: document.getElementById("app-version-top"),
+    appVersionSettings: document.getElementById("app-version-settings"),
+    appReloadBtn: document.getElementById("app-reload-btn"),
+
     confettiCanvas: document.getElementById("confetti-canvas")
   };
 
@@ -572,7 +579,37 @@
     }
   }
 
+  function syncVersionUI() {
+    const shortText = `${APP_VERSION}（${APP_UPDATED_AT}）`;
+    if (el.appVersionTop) el.appVersionTop.textContent = shortText;
+    if (el.appVersionSettings) el.appVersionSettings.textContent = `バージョン：${shortText}`;
+  }
+
+  // PWAキャッシュを掃除して最新版を再読み込み（iPadホーム画面アプリでの確実な更新用）
+  async function reloadLatestApp() {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      window.alert("いまオフラインです。ネットにつながってから「さいしんばんにこうしん」をおしてください。");
+      return;
+    }
+    try {
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update().catch(() => {})));
+      }
+      if (typeof caches !== "undefined" && caches && typeof caches.keys === "function") {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k).catch(() => {})));
+      }
+    } catch (_) {}
+    try {
+      if (window.location && typeof window.location.reload === "function") {
+        window.location.reload();
+      }
+    } catch (_) {}
+  }
+
   function initPwaSupport() {
+    syncVersionUI();
     syncPwaStatusUI();
     try {
       if (typeof navigator !== "undefined" && navigator.storage && typeof navigator.storage.persist === "function") {
@@ -1445,8 +1482,10 @@
     });
   }
 
-  function openSettingsModal() {
+  function openSettingsModal(opts) {
+    const wasOpen = el.settingsModal && !el.settingsModal.classList.contains("hidden");
     flushStudyTime();
+    syncVersionUI();
     syncSoundUI();
     syncPwaStatusUI();
     syncSheetSyncUI();
@@ -1454,10 +1493,13 @@
     if (el.backupStatusMsg) el.backupStatusMsg.classList.add("hidden");
     if (el.sheetSyncMsg) el.sheetSyncMsg.classList.add("hidden");
     el.settingsModal.classList.remove("hidden");
+    if (!wasOpen && !(opts && opts.silent)) sfx.modalOpen();
   }
 
-  function closeSettingsModal() {
+  function closeSettingsModal(opts) {
+    const wasOpen = el.settingsModal && !el.settingsModal.classList.contains("hidden");
     el.settingsModal.classList.add("hidden");
+    if (wasOpen && !(opts && opts.silent)) sfx.modalClose();
     resumeStudyClockAnchor();
   }
 
@@ -1485,12 +1527,12 @@
         const g = Number(btn.dataset.gradeChoice);
         const item = GRADE_CATALOG.find((x) => x.grade === g);
         if (!item) return;
-        sfx.click();
         if (item.available) {
           if (el.gradeSoonNotice) el.gradeSoonNotice.classList.add("hidden");
           setStudyGrade(g);
           closeGradeModal();
         } else if (el.gradeSoonNotice) {
+          sfx.click();
           el.gradeSoonNotice.textContent = formatForGrade(
             `📢 {小|しょう}${g}{漢字|かんじ}の{問題集|もんだいしゅう}は ただいまじゅんびちゅうです！いまは {小|しょう}4（{全|ぜん}202{字|じ}・400{問|もん}）であそべます。`
           );
@@ -1500,15 +1542,19 @@
     });
   }
 
-  function openGradeModal() {
+  function openGradeModal(opts) {
+    const wasOpen = el.gradeModal && !el.gradeModal.classList.contains("hidden");
     flushStudyTime();
     if (el.gradeSoonNotice) el.gradeSoonNotice.classList.add("hidden");
     renderGradeOptions();
     if (el.gradeModal) el.gradeModal.classList.remove("hidden");
+    if (!wasOpen && !(opts && opts.silent)) sfx.modalOpen();
   }
 
-  function closeGradeModal() {
+  function closeGradeModal(opts) {
+    const wasOpen = el.gradeModal && !el.gradeModal.classList.contains("hidden");
     if (el.gradeModal) el.gradeModal.classList.add("hidden");
+    if (wasOpen && !(opts && opts.silent)) sfx.modalClose();
     resumeStudyClockAnchor();
   }
 
@@ -1719,7 +1765,24 @@
   }
 
   const sfx = {
+    // 通常のボタン音「ポ」
     click: () => playTone(520, 0.07, "sine", 0, 0.09),
+    // 新しいウィンドウを開いた時の音「ポピ↑」
+    modalOpen: () => {
+      playTone(520, 0.065, "sine", 0, 0.09);
+      playTone(740, 0.095, "sine", 0.055, 0.10);
+    },
+    // ウィンドウを閉じた時の音「ピポ↓」
+    modalClose: () => {
+      playTone(740, 0.065, "sine", 0, 0.09);
+      playTone(520, 0.095, "sine", 0.055, 0.09);
+    },
+    // ホームに戻る時の3音サウンド「ポピピ↑」
+    home: () => {
+      playTone(523, 0.065, "sine", 0, 0.09);
+      playTone(659, 0.065, "sine", 0.058, 0.10);
+      playTone(784, 0.125, "sine", 0.116, 0.11);
+    },
     reveal: () => {
       playTone(440, 0.1, "triangle", 0, 0.11);
       playTone(660, 0.14, "triangle", 0.07, 0.12);
@@ -1995,7 +2058,7 @@
     el.hudCourseBadge.textContent = customLabel || getCourseLabel(state.course);
     el.quitStudyBtn.textContent = state.isPracticeMode ? "📚 漢字図鑑へ もどる" : "🏁 勉強を途中で終了する";
 
-    sfx.click();
+    if (!(options && options.silent)) sfx.click();
     switchScreen("play");
     const sessionCourseKey = state.isPracticeMode
       ? "practice"
@@ -2566,11 +2629,11 @@
     state.hwCurrentOutcome = null;
     state.hwCurrentStrokeWarn = false;
     clearAllConfirmBubbles();
-    sfx.click();
     if (state.isPracticeMode) {
       returnToPokedexFromPractice();
       return;
     }
+    sfx.click();
     proceedToNext(true);
   }
 
@@ -2883,7 +2946,6 @@
     clearRevealConfirm();
     if (state.isPracticeMode) {
       clearQuitConfirm();
-      sfx.click();
       returnToPokedexFromPractice();
       return;
     }
@@ -3210,7 +3272,6 @@
     // 漢字クリックで拡大モーダルを表示
     el.printHistoryList.querySelectorAll("[data-zoom-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        sfx.click();
         openZoomModal(btn.dataset.zoomId);
       });
     });
@@ -3227,9 +3288,10 @@
   }
 
   // ---------- 漢字拡大モーダル ----------
-  function openZoomModal(questionId) {
+  function openZoomModal(questionId, opts) {
     const q = QUESTION_MAP.get(questionId);
     if (!q) return;
+    const wasOpen = el.zoomModal && !el.zoomModal.classList.contains("hidden");
     state.zoomQuestionId = q.id;
 
     el.zoomReading.textContent = `読み：${q.reading}`;
@@ -3243,6 +3305,7 @@
 
     updateZoomWeakButton();
     el.zoomModal.classList.remove("hidden");
+    if (!wasOpen && !(opts && opts.silent)) sfx.modalOpen();
   }
 
   function updateZoomWeakButton() {
@@ -3252,9 +3315,11 @@
     el.zoomWeakBtn.textContent = isWeak ? "🔥 にがてマーク中（外す）" : "🔥 にがてマークをつける";
   }
 
-  function closeZoomModal() {
+  function closeZoomModal(opts) {
+    const wasOpen = el.zoomModal && !el.zoomModal.classList.contains("hidden");
     el.zoomModal.classList.add("hidden");
     state.zoomQuestionId = null;
+    if (wasOpen && !(opts && opts.silent)) sfx.modalClose();
   }
 
   // A4印刷用HTMLを構築して window.print() を実行（印刷当日の日付を自動入力）
@@ -3331,21 +3396,25 @@
     if (!q) return;
     state.practiceReturnTab = state.activeModalTab;
     state.practiceReturnChar = state.selectedPokedexChar;
-    el.manageModal.classList.add("hidden");
-    startGame([q], "漢字を練習", { isPractice: true });
+    closeManageModal();
+    startGame([q], "漢字を練習", { isPractice: true, silent: true });
   }
 
   // ---------- 図鑑・学習記録・学習分析モーダル ----------
-  function openManageModal(tabName, keepChar) {
+  function openManageModal(tabName, keepChar, opts) {
+    const wasOpen = el.manageModal && !el.manageModal.classList.contains("hidden");
     flushStudyTime();
     state.activeModalTab = tabName || "pokedex";
     state.selectedPokedexChar = keepChar || null;
     el.manageModal.classList.remove("hidden");
     renderModal();
+    if (!wasOpen && !(opts && opts.silent)) sfx.modalOpen();
   }
 
-  function closeManageModal() {
+  function closeManageModal(opts) {
+    const wasOpen = el.manageModal && !el.manageModal.classList.contains("hidden");
     el.manageModal.classList.add("hidden");
+    if (wasOpen && !(opts && opts.silent)) sfx.modalClose();
     updateStartDashboard();
     resumeStudyClockAnchor();
   }
@@ -3953,7 +4022,6 @@
     // トップ画面の各ステータスクリックで漢字図鑑モーダルの対応タブへ遷移
     el.dashPokedexButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        sfx.click();
         closeHeaderMenu();
         openManageModal(btn.dataset.openPokedex || "pokedex");
       });
@@ -3962,11 +4030,18 @@
     // トップ画面の学習時間カードクリックで学習分析グラフを開く
     if (el.dashAnalyticsBtn) {
       el.dashAnalyticsBtn.addEventListener("click", () => {
-        sfx.click();
         closeHeaderMenu();
         openManageModal("analytics");
       });
     }
+
+    // iPad でのダブルタップ拡大・ピンチ拡大を抑止
+    document.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+    }, { passive: false });
+    document.addEventListener("gesturestart", (e) => {
+      e.preventDefault();
+    }, { passive: false });
 
     // タブ切替・画面スリープ・ページ離脱時に学習時間を安全にフラッシュ保存＆復帰再開
     document.addEventListener("visibilitychange", () => {
@@ -3997,24 +4072,22 @@
 
     // ヘッダー・スタート画面ナビ
     el.brandHomeBtn.addEventListener("click", () => {
-      sfx.click();
+      sfx.home();
       closeHeaderMenu();
-      closeZoomModal();
-      closeSettingsModal();
-      closeGradeModal();
-      if (!el.manageModal.classList.contains("hidden")) closeManageModal();
+      closeZoomModal({ silent: true });
+      closeSettingsModal({ silent: true });
+      closeGradeModal({ silent: true });
+      closeManageModal({ silent: true });
       switchScreen("start");
     });
     if (el.gradeSwitchBtn) {
       el.gradeSwitchBtn.addEventListener("click", () => {
-        sfx.click();
         closeHeaderMenu();
         openGradeModal();
       });
     }
     if (el.gradeCloseBtn) {
       el.gradeCloseBtn.addEventListener("click", () => {
-        sfx.click();
         closeGradeModal();
       });
     }
@@ -4029,7 +4102,7 @@
       openPrintScreen("create");
     });
     el.homeBtn.addEventListener("click", () => {
-      sfx.click();
+      sfx.home();
       closeHeaderMenu();
       switchScreen("start");
     });
@@ -4038,7 +4111,7 @@
       openPrintScreen("create");
     });
     el.printBackHomeBtn.addEventListener("click", () => {
-      sfx.click();
+      sfx.home();
       switchScreen("start");
     });
 
@@ -4199,14 +4272,14 @@
         if (isInteractive && active !== el.backTitleBtn) return;
 
         e.preventDefault();
-        sfx.click();
+        sfx.home();
         switchScreen("start");
       }
     });
 
     // リザルトからタイトルへ
     el.backTitleBtn.addEventListener("click", () => {
-      sfx.click();
+      sfx.home();
       switchScreen("start");
     });
 
@@ -4231,19 +4304,23 @@
       if (sheet) executePrintSheet(sheet, "questions");
     });
 
-    // 設定モーダル（見本漢字フォント選択・データ保存/復元・スプレッドシート連携）
+    // 設定モーダル（見本漢字フォント選択・データ保存/復元・スプレッドシート連携・バージョン更新）
     el.settingsBtn.addEventListener("click", () => {
-      sfx.click();
       closeHeaderMenu();
       openSettingsModal();
     });
     el.settingsCloseBtn.addEventListener("click", () => {
-      sfx.click();
       closeSettingsModal();
     });
     el.settingsModal.addEventListener("click", (e) => {
       if (e.target === el.settingsModal) closeSettingsModal();
     });
+    if (el.appReloadBtn) {
+      el.appReloadBtn.addEventListener("click", () => {
+        sfx.click();
+        reloadLatestApp();
+      });
+    }
     if (el.backupExportBtn) el.backupExportBtn.addEventListener("click", () => { sfx.click(); exportBackupFile(); });
     if (el.backupImportBtn) el.backupImportBtn.addEventListener("click", () => { sfx.click(); importBackupFile(); });
     if (el.backupCopyCodeBtn) el.backupCopyCodeBtn.addEventListener("click", () => { sfx.click(); copyBackupCode(); });
@@ -4306,7 +4383,6 @@
 
     // 漢字拡大モーダル
     el.zoomCloseBtn.addEventListener("click", () => {
-      sfx.click();
       closeZoomModal();
     });
     el.zoomModal.addEventListener("click", (e) => {
@@ -4323,12 +4399,10 @@
 
     // 図鑑・管理モーダル
     el.manageBtn.addEventListener("click", () => {
-      sfx.click();
       closeHeaderMenu();
       openManageModal("pokedex");
     });
     el.modalCloseBtn.addEventListener("click", () => {
-      sfx.click();
       closeManageModal();
     });
     el.manageModal.addEventListener("click", (e) => {
@@ -4422,6 +4496,12 @@
     buildSheetPayload,
     sendStudyLogToSheet,
     GAS_TEMPLATE_CODE
+  };
+
+  // バージョン情報公開API
+  window.KANJI_QUEST_VERSION = {
+    version: APP_VERSION,
+    updatedAt: APP_UPDATED_AT
   };
 
   init();
