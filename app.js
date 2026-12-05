@@ -1,0 +1,4428 @@
+// 漢字クエスト 小4（全202字 熟語問題集・A4印刷対応）メインロジック
+(function () {
+  "use strict";
+
+  const DATA = window.KANJI_QUEST_DATA;
+  const HW = window.KANJI_HANDWRITING;
+  const STORAGE_KEY = "kanji_quest_g4_progress_v1";
+  const SHEETS_STORAGE_KEY = "kanji_quest_g4_sheets_v1";
+  const MODE_STORAGE_KEY = "kanji_quest_g4_mode_v2";
+  const FONT_STORAGE_KEY = "kanji_quest_g4_font_v2";
+  const SOUND_STORAGE_KEY = "kanji_quest_g4_sound_v1";
+  const STUDY_TIME_STORAGE_KEY = "kanji_quest_g4_study_time_v1";
+  const SHEET_SYNC_STORAGE_KEY = "kanji_quest_g4_sheet_sync_v1";
+
+  // 保護者向け：Googleスプレッドシート受信用 Google Apps Script テンプレートコード
+  const GAS_TEMPLATE_CODE = [
+    "// 漢字クエスト 学習きろく受信用 Google Apps Script",
+    "// 使い方：Googleスプレッドシートの「拡張機能」→「Apps Script」に貼り付けて保存し、",
+    "// 「デプロイ」→「新しいデプロイ」→「ウェブアプリ」（アクセスできるユーザー：全員）で公開してください。",
+    "function doPost(e) {",
+    "  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();",
+    "  if (sheet.getLastRow() === 0) {",
+    "    sheet.appendRow([",
+    '      "送信日時", "種別", "学年", "コース",',
+    '      "今回といた問題数", "今回せいかい数", "今回の学習時間(分)",',
+    '      "累計クリア漢字数(/202)", "今日の学習(分)", "今日の問題数",',
+    '      "トータル学習(分)", "トータル問題数"',
+    "    ]);",
+    "  }",
+    '  var data = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : "{}");',
+    "  sheet.appendRow([",
+    '    data.sentAt || Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy/MM/dd HH:mm"),',
+    '    data.eventLabel || "学習きろく",',
+    '    data.grade || "小4",',
+    '    data.courseLabel || "",',
+    "    data.sessionSolved || 0,",
+    "    data.sessionCorrect || 0,",
+    "    data.sessionMin || 0,",
+    "    data.masteredKanjiCount || 0,",
+    "    data.todayMin || 0,",
+    "    data.todaySolved || 0,",
+    "    data.totalMin || 0,",
+    "    data.totalSolved || 0",
+    "  ]);",
+    "  return ContentService.createTextOutput(JSON.stringify({ ok: true }))",
+    "    .setMimeType(ContentService.MimeType.JSON);",
+    "}"
+  ].join("\n");
+
+  // 学習分析グラフ用のコース定義（色・学年連動ラベル）
+  const STUDY_COURSE_META = [
+    { key: "general", labelTpl: "✏️ {基本|きほん}の{熟語|じゅくご}", color: "#1f8a70" },
+    { key: "prefecture", labelTpl: "🗾 {都道府県|とどうふけん}・{地名|ちめい}", color: "#3b5bdb" },
+    { key: "review", labelTpl: "🔥 にがて{復習|ふくしゅう}", color: "#df5744" },
+    { key: "all", labelTpl: "📘 {全|ぜん}{問題|もんだい}ミックス", color: "#f59e0b" },
+    { key: "practice", labelTpl: "✍️ {漢字|かんじ}を{練習|れんしゅう}", color: "#8b5cf6" }
+  ];
+
+  // 文部科学省 学習指導要領（平成29年告示・2020年度全面実施）学年別漢字配当表 全1,026字
+  // 今後の学年変更に備え、学習中レベルの「1学年下」までの漢字に合わせてUI表記を自動変換するために使用
+  const ELEMENTARY_KANJI_BY_GRADE = {
+    1: "一右雨円王音下火花貝学気九休玉金空月犬見五口校左三山子四糸字耳七車手十出女小上森人水正生青夕石赤千川先早草足村大男竹中虫町天田土二日入年白八百文木本名目立力林六",
+    2: "引羽雲園遠何科夏家歌画回会海絵外角楽活間丸岩顔汽記帰弓牛魚京強教近兄形計元言原戸古午後語工公広交光考行高黄合谷国黒今才細作算止市矢姉思紙寺自時室社弱首秋週春書少場色食心新親図数西声星晴切雪船線前組走多太体台地池知茶昼長鳥朝直通弟店点電刀冬当東答頭同道読内南肉馬売買麦半番父風分聞米歩母方北毎妹万明鳴毛門夜野友用曜来里理話",
+    3: "悪安暗医委意育員院飲運泳駅央横屋温化荷界開階寒感漢館岸起期客究急級宮球去橋業曲局銀区苦具君係軽血決研県庫湖向幸港号根祭皿仕死使始指歯詩次事持式実写者主守取酒受州拾終習集住重宿所暑助昭消商章勝乗植申身神真深進世整昔全相送想息速族他打対待代第題炭短談着注柱丁帳調追定庭笛鉄転都度投豆島湯登等動童農波配倍箱畑発反坂板皮悲美鼻筆氷表秒病品負部服福物平返勉放味命面問役薬由油有遊予羊洋葉陽様落流旅両緑礼列練路和",
+    4: "愛案以衣位茨印英栄媛塩岡億加果貨課芽賀改械害街各覚潟完官管関観願岐希季旗器機議求泣給挙漁共協鏡競極熊訓軍郡群径景芸欠結建健験固功好香候康佐差菜最埼材崎昨札刷察参産散残氏司試児治滋辞鹿失借種周祝順初松笑唱焼照城縄臣信井成省清静席積折節説浅戦選然争倉巣束側続卒孫帯隊達単置仲沖兆低底的典伝徒努灯働特徳栃奈梨熱念敗梅博阪飯飛必票標不夫付府阜富副兵別辺変便包法望牧末満未民無約勇要養浴利陸良料量輪類令冷例連老労録",
+    5: "圧囲移因永営衛易益液演応往桜可仮価河過快解格確額刊幹慣眼紀基寄規喜技義逆久旧救居許境均禁句型経潔件険検限現減故個護効厚耕航鉱構興講告混査再災妻採際在財罪殺雑酸賛士支史志枝師資飼示似識質舎謝授修述術準序招証象賞条状常情織職制性政勢精製税責績接設絶祖素総造像増則測属率損貸態団断築貯張停提程適統堂銅導得毒独任燃能破犯判版比肥非費備評貧布婦武復複仏粉編弁保墓報豊防貿暴脈務夢迷綿輸余容略留領歴",
+    6: "胃異遺域宇映延沿恩我灰拡革閣割株干巻看簡危机揮貴疑吸供胸郷勤筋系敬警劇激穴券絹権憲源厳己呼誤后孝皇紅降鋼刻穀骨困砂座済裁策冊蚕至私姿視詞誌磁射捨尺若樹収宗就衆従縦縮熟純処署諸除承将傷障蒸針仁垂推寸盛聖誠舌宣専泉洗染銭善奏窓創装層操蔵臓存尊退宅担探誕段暖値宙忠著庁頂腸潮賃痛敵展討党糖届難乳認納脳派拝背肺俳班晩否批秘俵腹奮並陛閉片補暮宝訪亡忘棒枚幕密盟模訳郵優預幼欲翌乱卵覧裏律臨朗論"
+  };
+
+  const KANJI_GRADE_MAP = new Map();
+  Object.entries(ELEMENTARY_KANJI_BY_GRADE).forEach(([gStr, chars]) => {
+    const gNum = Number(gStr);
+    for (const ch of chars) KANJI_GRADE_MAP.set(ch, gNum);
+  });
+  const KANJI_CHAR_TEST_RE = /[\u3400-\u4DBF\u4E00-\u9FFF\u3005]/;
+
+  function getKanjiGrade(ch) {
+    return KANJI_GRADE_MAP.get(ch) || 7; // 小学校配当外は7（中学校以上）
+  }
+
+  // テンプレート中の {漢字表記|かな} を「学習中レベルの1学年下（studyGrade - 1）」までの漢字へ自動変換
+  function formatForGrade(template, studyGrade) {
+    const g = typeof studyGrade === "number" ? studyGrade : state.studyGrade;
+    const allowedGrade = Math.max(0, g - 1);
+    return String(template).replace(/\{([^|{}]+)\|([^{}]+)\}/g, (_, word, kana) => {
+      for (const ch of word) {
+        if (KANJI_CHAR_TEST_RE.test(ch) && getKanjiGrade(ch) > allowedGrade) {
+          return kana;
+        }
+      }
+      return word;
+    });
+  }
+
+  // 将来の全学年対応用カタログ（問題集を追加したら available: true にするだけで切替可能）
+  const GRADE_CATALOG = [
+    { grade: 1, kanjiCount: 80, available: false },
+    { grade: 2, kanjiCount: 160, available: false },
+    { grade: 3, kanjiCount: 200, available: false },
+    { grade: 4, kanjiCount: 202, available: true, questionCount: DATA.questions.length },
+    { grade: 5, kanjiCount: 193, available: false },
+    { grade: 6, kanjiCount: 191, available: false }
+  ];
+
+  // 設定画面で選べる見本漢字フォント一覧（手書き教科書風をデフォルト・最上段、最下段に明朝体の5種類）
+  const KANJI_FONTS = [
+    {
+      id: "klee",
+      name: "✒️ {手書|てが}き{教科書|きょうかしょ}{風|ふう}（Klee One）",
+      badge: "おすすめ",
+      desc: "えんぴつ・{硬筆|こうひつ}で{丁寧|ていねい}に{書|か}いたような{楷書|かいしょ}{風|ふう}（iPad・PC{共通|きょうつう}で{同|おな}じ{見本|みほん}）",
+      family: '"Klee One", "UD Digi Kyokasho N", "UD Digi Kyokasho NK", "YuKyokasho", serif',
+      weight: "600",
+      offsetY: "-0.06em"
+    },
+    {
+      id: "ud-kyokasho",
+      name: "📘 UDデジタル{教科書体|きょうかしょたい}",
+      badge: "",
+      desc: "{学校|がっこう}の{教科書|きょうかしょ}と{同|おな}じトメ・ハネ・ハライ（iPadなどは{自動|じどう}で{硬筆|こうひつ}{教科書|きょうかしょ}{風|ふう}）",
+      family: '"UD Digi Kyokasho N", "UD Digi Kyokasho NK", "UD Digi Kyokasho NP", "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "UD デジタル 教科書体 N-R", "UD デジタル 教科書体 NK-R", "YuKyokasho", "游教科書体", "Klee One", serif',
+      weight: "400",
+      detectLocal: "UD Digi Kyokasho N",
+      offsetY: "0.10em",
+      fallbackOffsetY: "-0.06em"
+    },
+    {
+      id: "hg-kyokasho",
+      name: "📖 {毛筆|もうひつ}・HG{教科書体|きょうかしょたい}",
+      badge: "",
+      desc: "{筆|ふで}の{強弱|きょうじゃく}やハライが{見|み}やすい{伝統的|でんとうてき}な{教科書体|きょうかしょたい}（{入|はい}っていない{端末|たんまつ}はKlee One）",
+      family: '"HGKyokashotai", "HG教科書体", "HGP教科書体", "HGS教科書体", "YuKyokasho", "游教科書体", "Klee One", serif',
+      weight: "400",
+      detectLocal: "HG教科書体",
+      offsetY: "-0.01em",
+      fallbackOffsetY: "-0.06em"
+    },
+    {
+      id: "ud-gothic",
+      name: "🔤 UDゴシック（BIZ UDPGothic）",
+      badge: "",
+      desc: "{線|せん}の{太|ふと}さが{均一|きんいつ}で{飾|かざ}りが{少|すく}なく、1{画|かく}1{画|かく}の{形|かたち}がはっきりわかりやすい",
+      family: '"BIZ UDPGothic", "BIZ UDGothic", "Hiragino Sans", "Yu Gothic", sans-serif',
+      weight: "400",
+      offsetY: "-0.02em"
+    },
+    {
+      id: "mincho",
+      name: "🖋️ {明朝体|みんちょうたい}",
+      badge: "",
+      desc: "{本|ほん}や{新聞|しんぶん}・テスト{用紙|ようし}などでおなじみの{標準的|ひょうじゅんてき}な{明朝体|みんちょうたい}",
+      family: '"BIZ UDPMincho", "Yu Mincho", "游明朝", "Hiragino Mincho ProN", "MS PMincho", serif',
+      weight: "400",
+      offsetY: "-0.02em"
+    }
+  ];
+
+  // OS標準フォント（UDデジタル教科書体 / HG教科書体）が端末に入っているか判定し、非搭載時はフォールバック側の中央補正を使う
+  const fontAvailabilityCache = new Map();
+  function isLocalFontAvailable(fontName) {
+    if (!fontName) return true;
+    if (fontAvailabilityCache.has(fontName)) return fontAvailabilityCache.get(fontName);
+    let available = true;
+    try {
+      const c = document.createElement("canvas");
+      c.width = 96;
+      c.height = 48;
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      const drawSig = (fam) => {
+        ctx.clearRect(0, 0, 96, 48);
+        ctx.fillStyle = "#000";
+        ctx.font = `400 32px ${fam}`;
+        ctx.fillText("愛令道", 2, 36);
+        const d = ctx.getImageData(0, 0, 96, 48).data;
+        let hash = 0;
+        for (let i = 3; i < d.length; i += 16) hash = (hash * 31 + d[i]) | 0;
+        return hash;
+      };
+      const base = drawSig("serif");
+      const tested = drawSig(`"${fontName}", serif`);
+      available = base !== tested;
+    } catch (_) {
+      available = true;
+    }
+    fontAvailabilityCache.set(fontName, available);
+    return available;
+  }
+
+  function resolveFontOffsetY(font) {
+    if (font.detectLocal && font.fallbackOffsetY && !isLocalFontAvailable(font.detectLocal)) {
+      return font.fallbackOffsetY;
+    }
+    return font.offsetY || "0em";
+  }
+  const GRADE4_SET = new Set(DATA.grade4Kanji);
+  const QUESTION_MAP = new Map(DATA.questions.map((q) => [q.id, q]));
+  const ALL_ANSWER_CHARS = Array.from(
+    new Set([...DATA.grade4Kanji, ...DATA.questions.flatMap((q) => Array.from(q.kanji))])
+  );
+
+  // 永続化する学習記録（一度解いた問題・にがて・まだ習っていない・漢字ごとのにがて度）
+  const progress = {
+    solvedIds: new Set(),
+    reviewIds: new Set(),
+    unlearnedIds: new Set(),
+    kanjiWeakness: {} // { "漢字": 回数 }
+  };
+
+  // 永続化するA4プリント問題集の履歴（問題集Noで管理）
+  const sheetStore = {
+    nextSeq: 1,
+    sheets: [] // { no, createdAt, sourceLabel, questionIds }
+  };
+
+  // 永続化する学習時間・といた問題数ログ（日別・時間帯別・コース別・セッション履歴）
+  const studyLog = {
+    version: 2,
+    totalSec: 0,
+    daily: {}, // { "YYYY-MM-DD": seconds }
+    byHour: Array(24).fill(0), // 0時〜23時ごとの累計秒数
+    byCourse: { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 },
+    totalSolved: 0,
+    dailySolved: {}, // { "YYYY-MM-DD": solvedQuestions }
+    byHourSolved: Array(24).fill(0), // 0時〜23時ごとの解いた問題数
+    byCourseSolved: { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 },
+    sessions: [] // 最新順 [{ date, month, startAt, hour, course, sec, solved }]
+  };
+
+  // 学習時間常時カウント用トラッカー（問題画面・練習・こたえあわせ表示中は常にカウント）
+  const studyTracker = {
+    timerId: null,
+    lastTickMs: 0,
+    courseKey: "general",
+    sessionElapsedSec: 0,
+    activeSession: null,
+    unsavedSec: 0
+  };
+
+  // 保護者向け：Googleスプレッドシート自動連携設定
+  const sheetSync = {
+    url: "",
+    autoSend: true,
+    lastSentAt: ""
+  };
+
+  // ゲームセッション状態
+  const state = {
+    studyGrade: 4, // 現在の学習学年（1〜6）。トップ・メニュー・設定画面の漢字を1学年下（studyGrade - 1）までに自動調整
+    inputMode: "handwriting", // デフォルトは手書き入力（"handwriting" | "paper"）
+    kanjiFontId: "klee", // デフォルトは手書き教科書風（Klee One）
+    course: "general", // "general" | "review" | "prefecture" | "all"
+    includeSolved: false, // 一度解いた問題も出題するスイッチ（デフォルトOFF）
+    questionCount: 10,
+    soundEnabled: true,
+    targetCount: 10,
+    completedCount: 0, // 実際に挑戦した問題数（「まだ習っていないかも」は増えない）
+    currentQuestion: null,
+    reserveQueue: [], // 補充用の出題キュー
+    isPracticeMode: false, // 図鑑・学習記録からのピンポイント練習中か
+    practiceReturnTab: "pokedex", // 練習終了後に戻す図鑑タブ
+    practiceReturnChar: null, // 練習終了後に戻す選択中漢字
+    stars: 0,
+    combo: 0,
+    maxCombo: 0,
+    hintOpen: false,
+    hintNudgeTimer: null, // 5秒間書き始めなかった時のヒントぴくぴく用タイマー
+    answered: false,
+    unlearnedPreview: false, // 回答前に「まだ習っていないかも」を押して解説確認中か
+    transitioning: false,
+    hwPads: [], // 手書き入力モードの1文字ずつCanvasパッド一覧
+    hwRecognizing: false, // 手書き文字の読み取り中フラグ
+    hwAutoJudged: false, // 手書き自動判定で現在問題が記録済みか
+    hwCurrentOutcome: null, // 手書き自動判定／訂正後の現在ステータス（"correct" | "retry" | null）
+    hwCurrentStrokeWarn: false, // 手書き自動判定で画数違い注意が出ているか
+    confirmEmptyReveal: false, // 未入力こたえあわせの2段階確認吹き出し表示中か
+    confirmQuit: false, // 途中終了の2段階確認吹き出し表示中か
+    results: [], // { question, outcome: "correct" | "retry" | "unlearned" }
+    history: [], // 前の問題へ戻るための巻き戻しスタック
+    activeModalTab: "pokedex",
+    analyticsRange: "7d", // "7d" | "14d" | "month"
+    analyticsMetric: "time", // "time" | "solved"
+    pokedexSort: "order", // "order"（あいうえお順） | "weak"（にがて順）
+    selectedPokedexChar: null, // 漢字図鑑で単語例を表示中の漢字
+    activePrintTab: "create",
+    draftSheet: null, // 印刷前の仮問題集 { sourceLabel, questionIds, registeredNo }
+    expandedAnswerNos: new Set(), // こたえタブで画面表示を開いている問題集No
+    zoomQuestionId: null,
+    resultShownAt: 0 // リザルト画面表示時刻（直後の誤連打防止用）
+  };
+
+  // DOM参照
+  const el = {
+    screenStart: document.getElementById("screen-start"),
+    screenPlay: document.getElementById("screen-play"),
+    screenResult: document.getElementById("screen-result"),
+    screenPrint: document.getElementById("screen-print"),
+    brandHomeBtn: document.getElementById("brand-home-btn"),
+    menuToggleBtn: document.getElementById("menu-toggle-btn"),
+    headerActions: document.getElementById("header-actions"),
+    topPrintBtn: document.getElementById("top-print-btn"),
+    manageBtn: document.getElementById("manage-btn"),
+    settingsBtn: document.getElementById("settings-btn"),
+    soundToggle: document.getElementById("sound-toggle"),
+    soundIcon: document.getElementById("sound-icon"),
+    soundStateTitle: document.getElementById("sound-state-title"),
+    soundToggleLabel: document.getElementById("sound-toggle-label"),
+    homeBtn: document.getElementById("home-btn"),
+    dashPokedexButtons: document.querySelectorAll("[data-open-pokedex]"),
+
+    dashKanjiCount: document.getElementById("dash-kanji-count"),
+    dashKanjiBar: document.getElementById("dash-kanji-bar"),
+    statRemain: document.getElementById("stat-remain"),
+    statSolved: document.getElementById("stat-solved"),
+    statReview: document.getElementById("stat-review"),
+    statUnlearned: document.getElementById("stat-unlearned"),
+    dashAnalyticsBtn: document.getElementById("dash-analytics-btn"),
+    statTimeToday: document.getElementById("stat-time-today"),
+    statTimeMonth: document.getElementById("stat-time-month"),
+    statTimeTotal: document.getElementById("stat-time-total"),
+    statSolvedToday: document.getElementById("stat-solved-today"),
+    statSolvedMonth: document.getElementById("stat-solved-month"),
+    statSolvedTotal: document.getElementById("stat-solved-total"),
+
+    modeButtons: document.querySelectorAll(".mode-option"),
+    includeSolvedSwitch: document.getElementById("include-solved-switch"),
+    courseButtons: document.querySelectorAll(".course-option"),
+    courseMetaAll: document.getElementById("course-meta-all"),
+    courseMetaGeneral: document.getElementById("course-meta-general"),
+    courseMetaPrefecture: document.getElementById("course-meta-prefecture"),
+    courseMetaReview: document.getElementById("course-meta-review"),
+    countButtons: document.querySelectorAll(".count-option"),
+    startEmptyNotice: document.getElementById("start-empty-notice"),
+    startBtn: document.getElementById("start-btn"),
+    openPrintModeBtn: document.getElementById("open-print-mode-btn"),
+
+    hudCourseBadge: document.getElementById("hud-course-badge"),
+    hudProgressText: document.getElementById("hud-progress-text"),
+    hudTimer: document.getElementById("hud-timer"),
+    hudCombo: document.getElementById("hud-combo"),
+    hudStars: document.getElementById("hud-stars"),
+    progressWrap: document.getElementById("progress-bar-wrap"),
+    progressFill: document.getElementById("progress-fill"),
+
+    stageCard: document.getElementById("stage-card"),
+    questionTag: document.getElementById("question-tag"),
+    hintBtn: document.getElementById("hint-btn"),
+    hintBox: document.getElementById("hint-box"),
+    hintText: document.getElementById("hint-text"),
+    hintCloseBtn: document.getElementById("hint-close-btn"),
+    questionSentence: document.getElementById("question-sentence"),
+    handwritingArea: document.getElementById("handwriting-area"),
+    hwPadsGrid: document.getElementById("hw-pads-grid"),
+    hwClearAllBtn: document.getElementById("hw-clear-all-btn"),
+    beforeAnswerActions: document.getElementById("before-answer-actions"),
+    prevQuestionBtn: document.getElementById("prev-question-btn"),
+    revealBtn: document.getElementById("reveal-btn"),
+    revealBtnLabel: document.getElementById("reveal-btn-label"),
+    revealConfirmBubble: document.getElementById("reveal-confirm-bubble"),
+    revealConfirmText: document.getElementById("reveal-confirm-text"),
+    unlearnedBeforeBtn: document.getElementById("unlearned-before-btn"),
+    answerPanel: document.getElementById("answer-panel"),
+    answerBadge: document.getElementById("answer-badge"),
+    answerReading: document.getElementById("answer-reading"),
+    hwVerdictBar: document.getElementById("hw-verdict-bar"),
+    hwVerdictIcon: document.getElementById("hw-verdict-icon"),
+    hwVerdictTitle: document.getElementById("hw-verdict-title"),
+    hwVerdictSub: document.getElementById("hw-verdict-sub"),
+    hwEngineBadge: document.getElementById("hw-engine-badge"),
+    hwCompareGrid: document.getElementById("hw-compare-grid"),
+    kanjiGrid: document.getElementById("kanji-grid"),
+    answerFullSentence: document.getElementById("answer-full-sentence"),
+    answerNote: document.getElementById("answer-note"),
+    judgeHwAuto: document.getElementById("judge-hw-auto"),
+    hwAutoStatusMsg: document.getElementById("hw-auto-status-msg"),
+    btnHwNext: document.getElementById("btn-hw-next"),
+    btnHwNextLabel: document.getElementById("btn-hw-next-label"),
+    btnHwOverrideCorrect: document.getElementById("btn-hw-override-correct"),
+    btnHwOverrideRetry: document.getElementById("btn-hw-override-retry"),
+    btnHwRewrite: document.getElementById("btn-hw-rewrite"),
+    btnHwUnlearned: document.getElementById("btn-hw-unlearned"),
+    judgeNormal: document.getElementById("judge-normal"),
+    judgePrompt: document.getElementById("judge-prompt"),
+    judgeUnlearnedDone: document.getElementById("judge-unlearned-done"),
+    btnCorrect: document.getElementById("btn-correct"),
+    btnRetry: document.getElementById("btn-retry"),
+    btnUnlearnedAfter: document.getElementById("btn-unlearned-after"),
+    btnNextAfterUnlearned: document.getElementById("btn-next-after-unlearned"),
+    btnNextUnlearnedLabel: document.getElementById("btn-next-unlearned-label"),
+    quitStudyBtn: document.getElementById("quit-study-btn"),
+    quitConfirmBubble: document.getElementById("quit-confirm-bubble"),
+
+    resultKicker: document.getElementById("result-kicker"),
+    resultRank: document.getElementById("result-rank"),
+    resultStarsDisplay: document.getElementById("result-stars-display"),
+    resultSummary: document.getElementById("result-summary"),
+    metricScore: document.getElementById("metric-score"),
+    metricCombo: document.getElementById("metric-combo"),
+    metricStars: document.getElementById("metric-stars"),
+    resultList: document.getElementById("result-list"),
+    reviewMissedBtn: document.getElementById("review-missed-btn"),
+    missedCount: document.getElementById("missed-count"),
+    backTitleBtn: document.getElementById("back-title-btn"),
+
+    // A4プリント画面
+    printTabButtons: document.querySelectorAll(".print-tab-btn"),
+    printPaneCreate: document.getElementById("print-pane-create"),
+    printPaneLookup: document.getElementById("print-pane-lookup"),
+    printSourceSelect: document.getElementById("print-source-select"),
+    printCountSelect: document.getElementById("print-count-select"),
+    printCreateNotice: document.getElementById("print-create-notice"),
+    generatePrintBtn: document.getElementById("generate-print-btn"),
+    generatedSheetPanel: document.getElementById("generated-sheet-panel"),
+    genSheetNo: document.getElementById("gen-sheet-no"),
+    genSheetMeta: document.getElementById("gen-sheet-meta"),
+    printQuestionsBtn: document.getElementById("print-questions-btn"),
+    genSheetPreview: document.getElementById("gen-sheet-preview"),
+    printHistoryList: document.getElementById("print-history-list"),
+    printBackHomeBtn: document.getElementById("print-back-home-btn"),
+    printSheetArea: document.getElementById("print-sheet-area"),
+
+    // 設定モーダル（見本漢字フォント選択・データ保存・スプレッドシート連携・効果音）
+    settingsModal: document.getElementById("settings-modal"),
+    settingsCloseBtn: document.getElementById("settings-close-btn"),
+    fontOptionList: document.getElementById("font-option-list"),
+    pwaStatusPill: document.getElementById("pwa-status-pill"),
+    pwaGuideText: document.getElementById("pwa-guide-text"),
+    backupExportBtn: document.getElementById("backup-export-btn"),
+    backupImportBtn: document.getElementById("backup-import-btn"),
+    backupCopyCodeBtn: document.getElementById("backup-copy-code-btn"),
+    backupPasteCodeBtn: document.getElementById("backup-paste-code-btn"),
+    backupStatusMsg: document.getElementById("backup-status-msg"),
+    sheetSyncStatusPill: document.getElementById("sheet-sync-status-pill"),
+    sheetAutoToggle: document.getElementById("sheet-auto-toggle"),
+    sheetAutoLabel: document.getElementById("sheet-auto-label"),
+    sheetSetUrlBtn: document.getElementById("sheet-set-url-btn"),
+    sheetSendNowBtn: document.getElementById("sheet-send-now-btn"),
+    sheetCopyGasBtn: document.getElementById("sheet-copy-gas-btn"),
+    sheetHelpToggleBtn: document.getElementById("sheet-help-toggle-btn"),
+    sheetHelpBox: document.getElementById("sheet-help-box"),
+    sheetSyncMsg: document.getElementById("sheet-sync-msg"),
+
+    // 学年変更モーダル
+    gradeSwitchBtn: document.getElementById("grade-switch-btn"),
+    gradeModal: document.getElementById("grade-modal"),
+    gradeCloseBtn: document.getElementById("grade-close-btn"),
+    gradeOptionGrid: document.getElementById("grade-option-grid"),
+    gradeSoonNotice: document.getElementById("grade-soon-notice"),
+
+    // 漢字拡大モーダル
+    zoomModal: document.getElementById("zoom-modal"),
+    zoomCloseBtn: document.getElementById("zoom-close-btn"),
+    zoomReading: document.getElementById("zoom-reading"),
+    zoomKanjiGrid: document.getElementById("zoom-kanji-grid"),
+    zoomSentence: document.getElementById("zoom-sentence"),
+    zoomNote: document.getElementById("zoom-note"),
+    zoomWeakBtn: document.getElementById("zoom-weak-btn"),
+
+    // 図鑑・管理モーダル
+    manageModal: document.getElementById("manage-modal"),
+    modalCloseBtn: document.getElementById("modal-close-btn"),
+    tabButtons: document.querySelectorAll(".tab-btn"),
+    tabCountUnlearned: document.getElementById("tab-count-unlearned"),
+    tabCountReview: document.getElementById("tab-count-review"),
+    tabCountSolved: document.getElementById("tab-count-solved"),
+    modalBody: document.getElementById("modal-body"),
+    restoreUnlearnedAllBtn: document.getElementById("restore-unlearned-all-btn"),
+    resetStudyTimeBtn: document.getElementById("reset-study-time-btn"),
+    resetAllBtn: document.getElementById("reset-all-btn"),
+
+    confettiCanvas: document.getElementById("confetti-canvas")
+  };
+
+  // ---------- 学習進捗・プリント履歴の保存・読み込み ----------
+  function loadStorage() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const valid = (arr) => (Array.isArray(arr) ? arr.filter((id) => QUESTION_MAP.has(id)) : []);
+        progress.solvedIds = new Set(valid(parsed.solvedIds));
+        progress.reviewIds = new Set(valid(parsed.reviewIds));
+        progress.unlearnedIds = new Set(valid(parsed.unlearnedIds));
+        if (parsed.kanjiWeakness && typeof parsed.kanjiWeakness === "object") {
+          const cleanWeak = {};
+          Object.entries(parsed.kanjiWeakness).forEach(([ch, val]) => {
+            if (GRADE4_SET.has(ch) && typeof val === "number" && val > 0) {
+              cleanWeak[ch] = Math.floor(val);
+            }
+          });
+          progress.kanjiWeakness = cleanWeak;
+        }
+      }
+    } catch (_) {
+      // localStorage利用不可環境ではメモリ上で動作
+    }
+
+    try {
+      const rawSheets = window.localStorage.getItem(SHEETS_STORAGE_KEY);
+      if (rawSheets) {
+        const parsed = JSON.parse(rawSheets);
+        if (typeof parsed.nextSeq === "number" && parsed.nextSeq >= 1) {
+          sheetStore.nextSeq = parsed.nextSeq;
+        }
+        if (Array.isArray(parsed.sheets)) {
+          sheetStore.sheets = parsed.sheets.filter(
+            (s) => s && typeof s.no === "string" && Array.isArray(s.questionIds)
+          );
+        }
+      }
+    } catch (_) {
+      // 保存不可環境では無視
+    }
+
+    try {
+      const savedMode = window.localStorage.getItem(MODE_STORAGE_KEY);
+      if (savedMode === "handwriting" || savedMode === "paper") {
+        state.inputMode = savedMode;
+      }
+      const savedFont = window.localStorage.getItem(FONT_STORAGE_KEY);
+      if (savedFont && KANJI_FONTS.some((f) => f.id === savedFont)) {
+        state.kanjiFontId = savedFont;
+      }
+      const savedSound = window.localStorage.getItem(SOUND_STORAGE_KEY);
+      if (savedSound === "on" || savedSound === "off") {
+        state.soundEnabled = savedSound === "on";
+      }
+    } catch (_) {}
+
+    loadStudyLog();
+    loadSheetSync();
+  }
+
+  // ---------- PWA登録・データ書き出し/復元・Googleスプレッドシート連携 ----------
+  function loadSheetSync() {
+    try {
+      const raw = window.localStorage.getItem(SHEET_SYNC_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return;
+      if (typeof parsed.url === "string") sheetSync.url = parsed.url.trim();
+      if (typeof parsed.autoSend === "boolean") sheetSync.autoSend = parsed.autoSend;
+      if (typeof parsed.lastSentAt === "string") sheetSync.lastSentAt = parsed.lastSentAt;
+    } catch (_) {}
+  }
+
+  function saveSheetSync() {
+    try {
+      window.localStorage.setItem(SHEET_SYNC_STORAGE_KEY, JSON.stringify(sheetSync));
+    } catch (_) {}
+  }
+
+  function isStandalonePwa() {
+    try {
+      if (window.navigator && window.navigator.standalone === true) return true;
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function syncPwaStatusUI() {
+    const standalone = isStandalonePwa();
+    if (el.pwaStatusPill) {
+      el.pwaStatusPill.classList.toggle("is-ok", standalone);
+      el.pwaStatusPill.textContent = standalone
+        ? formatForGrade("✅ アプリでうごいています")
+        : formatForGrade("🌐 ブラウザで{表示中|ひょうじちゅう}");
+    }
+    if (el.pwaGuideText) {
+      el.pwaGuideText.textContent = standalone
+        ? formatForGrade("ホーム{画面|がめん}アプリとしてうごいているため、データが{消|き}えにくく{全画面|ぜんがめん}でつかえます。")
+        : formatForGrade("iPad・iPhoneの「ホーム{画面|がめん}に{追加|ついか}」からひらくと、{全画面|ぜんがめん}でつかえてデータが{消|き}えにくくなります。");
+    }
+  }
+
+  function initPwaSupport() {
+    syncPwaStatusUI();
+    try {
+      if (typeof navigator !== "undefined" && navigator.storage && typeof navigator.storage.persist === "function") {
+        navigator.storage.persist().catch(() => {});
+      }
+      if (
+        typeof navigator !== "undefined" &&
+        "serviceWorker" in navigator &&
+        typeof window.location === "object" &&
+        (window.location.protocol === "https:" ||
+          window.location.hostname === "localhost" ||
+          window.location.hostname === "127.0.0.1")
+      ) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function showSettingsFeedback(node, text, isError) {
+    if (!node) return;
+    node.textContent = text;
+    node.classList.toggle("is-error", Boolean(isError));
+    node.classList.remove("hidden");
+  }
+
+  // 全学習データ（進捗・時間・問題数・印刷履歴・設定）を1つのJSONオブジェクトにまとめる
+  function buildBackupPayload() {
+    flushStudyTime();
+    return {
+      app: "kanji-quest-g4",
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      progress: {
+        solvedIds: Array.from(progress.solvedIds),
+        reviewIds: Array.from(progress.reviewIds),
+        unlearnedIds: Array.from(progress.unlearnedIds),
+        kanjiWeakness: { ...progress.kanjiWeakness }
+      },
+      studyLog: {
+        version: 2,
+        totalSec: studyLog.totalSec,
+        daily: { ...studyLog.daily },
+        byHour: studyLog.byHour.slice(0, 24),
+        byCourse: { ...studyLog.byCourse },
+        totalSolved: studyLog.totalSolved,
+        dailySolved: { ...studyLog.dailySolved },
+        byHourSolved: studyLog.byHourSolved.slice(0, 24),
+        byCourseSolved: { ...studyLog.byCourseSolved },
+        sessions: studyLog.sessions.slice(0, 300).map((s) => ({ ...s }))
+      },
+      sheetStore: {
+        nextSeq: sheetStore.nextSeq,
+        sheets: sheetStore.sheets.map((s) => ({ ...s, questionIds: (s.questionIds || []).slice() }))
+      },
+      prefs: {
+        inputMode: state.inputMode,
+        kanjiFontId: state.kanjiFontId,
+        soundEnabled: state.soundEnabled,
+        studyGrade: state.studyGrade
+      }
+    };
+  }
+
+  // バックアップJSONを検証し、端末データへ安全に復元する
+  function applyBackupPayload(rawPayload) {
+    const data = typeof rawPayload === "string" ? JSON.parse(rawPayload) : rawPayload;
+    if (!data || typeof data !== "object" || data.app !== "kanji-quest-g4" || !data.progress) {
+      throw new Error("漢字クエストのバックアップデータではありません。");
+    }
+    const validIds = (arr) => (Array.isArray(arr) ? arr.filter((id) => QUESTION_MAP.has(id)) : []);
+    progress.solvedIds = new Set(validIds(data.progress.solvedIds));
+    progress.reviewIds = new Set(validIds(data.progress.reviewIds));
+    progress.unlearnedIds = new Set(validIds(data.progress.unlearnedIds));
+    const cleanWeak = {};
+    if (data.progress.kanjiWeakness && typeof data.progress.kanjiWeakness === "object") {
+      Object.entries(data.progress.kanjiWeakness).forEach(([ch, val]) => {
+        if (GRADE4_SET.has(ch) && typeof val === "number" && val > 0) cleanWeak[ch] = Math.floor(val);
+      });
+    }
+    progress.kanjiWeakness = cleanWeak;
+    saveProgress();
+
+    // 学習時間＆問題数ログ復元
+    resetStudyLogData();
+    if (data.studyLog && typeof data.studyLog === "object") {
+      try {
+        window.localStorage.setItem(STUDY_TIME_STORAGE_KEY, JSON.stringify(data.studyLog));
+      } catch (_) {}
+      loadStudyLog();
+      saveStudyLog();
+    }
+
+    // 印刷問題集履歴復元
+    if (data.sheetStore && typeof data.sheetStore === "object") {
+      sheetStore.nextSeq = typeof data.sheetStore.nextSeq === "number" && data.sheetStore.nextSeq >= 1
+        ? Math.floor(data.sheetStore.nextSeq)
+        : 1;
+      sheetStore.sheets = Array.isArray(data.sheetStore.sheets)
+        ? data.sheetStore.sheets.filter((s) => s && typeof s.no === "string" && Array.isArray(s.questionIds))
+        : [];
+      saveSheets();
+    }
+
+    // 設定復元
+    if (data.prefs && typeof data.prefs === "object") {
+      if (data.prefs.inputMode === "handwriting" || data.prefs.inputMode === "paper") {
+        state.inputMode = data.prefs.inputMode;
+        try { window.localStorage.setItem(MODE_STORAGE_KEY, state.inputMode); } catch (_) {}
+      }
+      if (data.prefs.kanjiFontId && KANJI_FONTS.some((f) => f.id === data.prefs.kanjiFontId)) {
+        state.kanjiFontId = data.prefs.kanjiFontId;
+        try { window.localStorage.setItem(FONT_STORAGE_KEY, state.kanjiFontId); } catch (_) {}
+      }
+      if (typeof data.prefs.soundEnabled === "boolean") {
+        state.soundEnabled = data.prefs.soundEnabled;
+        try { window.localStorage.setItem(SOUND_STORAGE_KEY, state.soundEnabled ? "on" : "off"); } catch (_) {}
+      }
+      if (typeof data.prefs.studyGrade === "number") {
+        state.studyGrade = Math.max(1, Math.min(6, Math.floor(data.prefs.studyGrade)));
+      }
+    }
+
+    applyKanjiFont();
+    applyGradeTexts();
+    syncSoundUI();
+    syncModeUI();
+    updateStartDashboard();
+    if (el.settingsModal && !el.settingsModal.classList.contains("hidden")) renderFontOptions();
+    if (el.manageModal && !el.manageModal.classList.contains("hidden")) renderModal();
+
+    return {
+      masteredCount: getMasteredKanjiSet().size,
+      solvedCount: progress.solvedIds.size,
+      totalSec: studyLog.totalSec,
+      totalSolved: studyLog.totalSolved
+    };
+  }
+
+  function encodeTransferCode(payload) {
+    const json = JSON.stringify(payload || buildBackupPayload());
+    if (typeof TextEncoder !== "undefined" && typeof btoa === "function") {
+      const bytes = new TextEncoder().encode(json);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return `KQ1:${btoa(bin)}`;
+    }
+    if (typeof Buffer !== "undefined") {
+      return `KQ1:${Buffer.from(json, "utf8").toString("base64")}`;
+    }
+    return json;
+  }
+
+  function decodeTransferCode(codeText) {
+    const trimmed = String(codeText || "").trim();
+    if (!trimmed) throw new Error("コードが空です。");
+    if (trimmed.startsWith("{")) return JSON.parse(trimmed);
+    if (!trimmed.startsWith("KQ1:")) throw new Error("引き継ぎコードの形式が正しくありません。");
+    const b64 = trimmed.slice(4).replace(/\s+/g, "");
+    let jsonStr = "";
+    if (typeof atob === "function" && typeof TextDecoder !== "undefined") {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      jsonStr = new TextDecoder().decode(bytes);
+    } else if (typeof Buffer !== "undefined") {
+      jsonStr = Buffer.from(b64, "base64").toString("utf8");
+    } else {
+      throw new Error("このブラウザではデコードできません。");
+    }
+    return JSON.parse(jsonStr);
+  }
+
+  function exportBackupFile() {
+    try {
+      const payload = buildBackupPayload();
+      const json = JSON.stringify(payload, null, 2);
+      const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `kanji-quest-backup-${getLocalDateKey(new Date())}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showSettingsFeedback(
+        el.backupStatusMsg,
+        formatForGrade(`✅ バックアップファイルをほぞんしました（クリア{漢字|かんじ} ${getMasteredKanjiSet().size}{字|じ}・{合計|ごうけい} ${studyLog.totalSolved}{問|もん}）`),
+        false
+      );
+    } catch (_) {
+      showSettingsFeedback(el.backupStatusMsg, "ファイルのほぞんにしっぱいしました。ひきつぎコードをおためしください。", true);
+    }
+  }
+
+  function restoreFromJsonText(text) {
+    const parsed = decodeTransferCode(text);
+    const previewCount = Array.isArray(parsed.progress && parsed.progress.solvedIds) ? parsed.progress.solvedIds.length : 0;
+    const previewTotalSolved = parsed.studyLog && typeof parsed.studyLog.totalSolved === "number" ? parsed.studyLog.totalSolved : 0;
+    const ok = window.confirm(
+      `バックアップデータ（クリア済み ${previewCount}問・累計といた問題数 ${previewTotalSolved}問）をこの端末へ復元しますか？\n※現在のこの端末の記録は上書きされます。`
+    );
+    if (!ok) return;
+    const res = applyBackupPayload(parsed);
+    sfx.click();
+    showSettingsFeedback(
+      el.backupStatusMsg,
+      formatForGrade(`✅ データをふくげんしました！（クリア{漢字|かんじ} ${res.masteredCount}{字|じ}・{学習|がくしゅう} ${formatStudyDuration(res.totalSec, false)}・${res.totalSolved}{問|もん}）`),
+      false
+    );
+  }
+
+  function importBackupFile() {
+    if (typeof window.showOpenFilePicker === "function") {
+      window.showOpenFilePicker({
+        types: [{ description: "JSON Backup", accept: { "application/json": [".json"] } }],
+        multiple: false
+      })
+        .then((handles) => handles[0].getFile())
+        .then((file) => file.text())
+        .then((text) => restoreFromJsonText(text))
+        .catch((err) => {
+          if (err && err.name === "AbortError") return;
+          showSettingsFeedback(el.backupStatusMsg, "ファイルのよみこみにしっぱいしました。ただしいバックアップファイルをえらんでください。", true);
+        });
+      return;
+    }
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = ".json,application/json";
+    picker.addEventListener("change", () => {
+      const file = picker.files && picker.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          restoreFromJsonText(String(reader.result || ""));
+        } catch (_) {
+          showSettingsFeedback(el.backupStatusMsg, "ファイルのよみこみにしっぱいしました。ただしいバックアップファイルをえらんでください。", true);
+        }
+      };
+      reader.readAsText(file, "utf-8");
+    });
+    picker.click();
+  }
+
+  async function copyBackupCode() {
+    try {
+      const code = encodeTransferCode(buildBackupPayload());
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(code);
+        showSettingsFeedback(
+          el.backupStatusMsg,
+          formatForGrade("📋 ひきつぎコードをコピーしました！メモやLINEにほぞんしておくとべんりです。"),
+          false
+        );
+      } else {
+        window.prompt("下のひきつぎコードをすべてコピーしてほぞんしてください：", code);
+      }
+    } catch (_) {
+      const code = encodeTransferCode(buildBackupPayload());
+      window.prompt("下のひきつぎコードをすべてコピーしてほぞんしてください：", code);
+    }
+  }
+
+  function pasteBackupCode() {
+    const input = window.prompt("コピーしておいた「ひきつぎコード（KQ1:...）」をはりつけてください：");
+    if (!input) return;
+    try {
+      restoreFromJsonText(input);
+    } catch (_) {
+      showSettingsFeedback(el.backupStatusMsg, "コードがよみこめませんでした。さいしょからさいごまでコピーできているかかくにんしてください。", true);
+    }
+  }
+
+  // Googleスプレッドシート連携UI更新＆送信処理
+  function syncSheetSyncUI() {
+    const hasUrl = /^https:\/\//i.test(sheetSync.url);
+    if (el.sheetSyncStatusPill) {
+      el.sheetSyncStatusPill.classList.toggle("is-ok", hasUrl);
+      el.sheetSyncStatusPill.textContent = hasUrl
+        ? (sheetSync.lastSentAt ? formatForGrade(`✅ れんけい{中|ちゅう}（${sheetSync.lastSentAt}）`) : formatForGrade("✅ れんけい{中|ちゅう}"))
+        : "みせってい";
+    }
+    if (el.sheetAutoToggle) {
+      el.sheetAutoToggle.classList.toggle("is-on", Boolean(sheetSync.autoSend));
+      el.sheetAutoToggle.setAttribute("aria-checked", String(Boolean(sheetSync.autoSend)));
+    }
+    if (el.sheetAutoLabel) {
+      el.sheetAutoLabel.textContent = sheetSync.autoSend ? "ON" : "OFF";
+    }
+    if (el.sheetSendNowBtn) {
+      el.sheetSendNowBtn.disabled = !hasUrl;
+    }
+  }
+
+  function setSheetSyncUrl(url) {
+    const trimmed = String(url || "").trim();
+    if (trimmed && !/^https:\/\//i.test(trimmed)) {
+      throw new Error("https:// で始まるURLを入力してください。");
+    }
+    sheetSync.url = trimmed;
+    if (!trimmed) sheetSync.lastSentAt = "";
+    saveSheetSync();
+    syncSheetSyncUI();
+  }
+
+  function setSheetAutoSend(enabled) {
+    sheetSync.autoSend = Boolean(enabled);
+    saveSheetSync();
+    syncSheetSyncUI();
+  }
+
+  function buildSheetPayload(eventType, meta) {
+    const now = new Date();
+    const sum = getStudySummary(now);
+    const evLabels = {
+      session: "コース完了",
+      midway: "途中終了",
+      practice: "漢字の練習",
+      test: "手動・テスト送信"
+    };
+    const courseNames = {
+      general: "基本の熟語",
+      prefecture: "都道府県・地名",
+      review: "にがて復習",
+      all: "全問題ミックス",
+      practice: "漢字の練習"
+    };
+    const cKey = (meta && meta.courseKey) || studyTracker.courseKey || state.course;
+    const sessionSec = Math.max(0, Math.floor((meta && meta.sessionSec) || 0));
+    return {
+      sentAt: formatDateTime(now),
+      eventType: eventType || "session",
+      eventLabel: evLabels[eventType] || "学習きろく",
+      grade: `小${state.studyGrade}`,
+      course: cKey,
+      courseLabel: courseNames[cKey] || cKey,
+      sessionSolved: Math.max(0, Math.floor((meta && meta.sessionSolved) || 0)),
+      sessionCorrect: Math.max(0, Math.floor((meta && meta.sessionCorrect) || 0)),
+      sessionSec,
+      sessionMin: Math.round((sessionSec / 60) * 10) / 10,
+      masteredKanjiCount: getMasteredKanjiSet().size,
+      todaySec: sum.todaySec,
+      todayMin: Math.round((sum.todaySec / 60) * 10) / 10,
+      todaySolved: sum.todaySolved,
+      totalSec: sum.totalSec,
+      totalMin: Math.round((sum.totalSec / 60) * 10) / 10,
+      totalSolved: sum.totalSolved
+    };
+  }
+
+  async function sendStudyLogToSheet(eventType, meta, showNotice) {
+    if (!/^https:\/\//i.test(sheetSync.url)) {
+      if (showNotice) {
+        showSettingsFeedback(el.sheetSyncMsg, "さきに「れんけいURLをせってい」からGoogleスプレッドシートのURLをとうろくしてください。", true);
+      }
+      return false;
+    }
+    if (typeof fetch !== "function") return false;
+    const payload = buildSheetPayload(eventType, meta);
+    try {
+      await fetch(sheetSync.url, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      sheetSync.lastSentAt = formatDateTime(new Date()).slice(5);
+      saveSheetSync();
+      syncSheetSyncUI();
+      if (showNotice) {
+        showSettingsFeedback(
+          el.sheetSyncMsg,
+          `✅ スプレッドシートへそうしんしました！（${sheetSync.lastSentAt}）シートに1ぎょうふえているかかくにんしてください。`,
+          false
+        );
+      }
+      return true;
+    } catch (_) {
+      if (showNotice) {
+        showSettingsFeedback(el.sheetSyncMsg, "そうしんにしっぱいしました。ネットせつぞくとURLをかくにんしてください。", true);
+      }
+      return false;
+    }
+  }
+
+  // ---------- 学習時間ログの保存・読み込み・常時カウント ----------
+  function getLocalDateKey(date) {
+    const d = date || new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function getLocalMonthKey(date) {
+    const d = date || new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  function loadStudyLog() {
+    try {
+      const raw = window.localStorage.getItem(STUDY_TIME_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return;
+
+      studyLog.daily = {};
+      let sumDaily = 0;
+      if (parsed.daily && typeof parsed.daily === "object") {
+        Object.entries(parsed.daily).forEach(([k, v]) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === "number" && v > 0) {
+            const sec = Math.floor(v);
+            studyLog.daily[k] = sec;
+            sumDaily += sec;
+          }
+        });
+      }
+      studyLog.totalSec = typeof parsed.totalSec === "number" && parsed.totalSec >= sumDaily
+        ? Math.floor(parsed.totalSec)
+        : sumDaily;
+
+      studyLog.byHour = Array(24).fill(0);
+      if (Array.isArray(parsed.byHour) && parsed.byHour.length === 24) {
+        for (let i = 0; i < 24; i++) {
+          const val = parsed.byHour[i];
+          studyLog.byHour[i] = typeof val === "number" && val > 0 ? Math.floor(val) : 0;
+        }
+      }
+
+      studyLog.byCourse = { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 };
+      if (parsed.byCourse && typeof parsed.byCourse === "object") {
+        Object.keys(studyLog.byCourse).forEach((key) => {
+          const val = parsed.byCourse[key];
+          if (typeof val === "number" && val > 0) studyLog.byCourse[key] = Math.floor(val);
+        });
+      }
+
+      // 解いた問題数ログを復元（旧バージョンの保存データとも互換）
+      studyLog.dailySolved = {};
+      let sumDailySolved = 0;
+      if (parsed.dailySolved && typeof parsed.dailySolved === "object") {
+        Object.entries(parsed.dailySolved).forEach(([k, v]) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === "number" && v > 0) {
+            const cnt = Math.floor(v);
+            studyLog.dailySolved[k] = cnt;
+            sumDailySolved += cnt;
+          }
+        });
+      }
+      studyLog.totalSolved = typeof parsed.totalSolved === "number" && parsed.totalSolved >= sumDailySolved
+        ? Math.floor(parsed.totalSolved)
+        : sumDailySolved;
+
+      studyLog.byHourSolved = Array(24).fill(0);
+      if (Array.isArray(parsed.byHourSolved) && parsed.byHourSolved.length === 24) {
+        for (let i = 0; i < 24; i++) {
+          const val = parsed.byHourSolved[i];
+          studyLog.byHourSolved[i] = typeof val === "number" && val > 0 ? Math.floor(val) : 0;
+        }
+      }
+
+      studyLog.byCourseSolved = { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 };
+      if (parsed.byCourseSolved && typeof parsed.byCourseSolved === "object") {
+        Object.keys(studyLog.byCourseSolved).forEach((key) => {
+          const val = parsed.byCourseSolved[key];
+          if (typeof val === "number" && val > 0) studyLog.byCourseSolved[key] = Math.floor(val);
+        });
+      }
+
+      if (Array.isArray(parsed.sessions)) {
+        studyLog.sessions = parsed.sessions
+          .filter((s) => s && typeof s.date === "string" && ((typeof s.sec === "number" && s.sec > 0) || (typeof s.solved === "number" && s.solved > 0)))
+          .map((s) => ({
+            date: s.date,
+            month: typeof s.month === "string" ? s.month : s.date.slice(0, 7),
+            startAt: typeof s.startAt === "string" ? s.startAt : s.date,
+            hour: typeof s.hour === "number" ? Math.max(0, Math.min(23, Math.floor(s.hour))) : 0,
+            course: normalizeStudyCourseKey(s.course),
+            sec: typeof s.sec === "number" && s.sec > 0 ? Math.floor(s.sec) : 0,
+            solved: typeof s.solved === "number" && s.solved > 0 ? Math.floor(s.solved) : 0
+          }))
+          .slice(0, 300);
+      }
+    } catch (_) {}
+  }
+
+  function saveStudyLog() {
+    try {
+      window.localStorage.setItem(STUDY_TIME_STORAGE_KEY, JSON.stringify(studyLog));
+      studyTracker.unsavedSec = 0;
+    } catch (_) {}
+  }
+
+  function resetStudyLogData() {
+    studyLog.totalSec = 0;
+    studyLog.daily = {};
+    studyLog.byHour = Array(24).fill(0);
+    studyLog.byCourse = { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 };
+    studyLog.totalSolved = 0;
+    studyLog.dailySolved = {};
+    studyLog.byHourSolved = Array(24).fill(0);
+    studyLog.byCourseSolved = { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 };
+    studyLog.sessions = [];
+    studyTracker.activeSession = null;
+    studyTracker.sessionElapsedSec = 0;
+    studyTracker.unsavedSec = 0;
+    saveStudyLog();
+  }
+
+  function normalizeStudyCourseKey(courseKey) {
+    if (courseKey && Object.prototype.hasOwnProperty.call(studyLog.byCourse, courseKey)) {
+      return courseKey;
+    }
+    return "general";
+  }
+
+  // 指定秒数を日別・時間帯別・コース別・セッションへ蓄積する
+  function addStudySeconds(seconds, courseKey, atDate, mergeActiveSession) {
+    const sec = Math.floor(Number(seconds) || 0);
+    if (sec <= 0) return;
+    const d = atDate instanceof Date ? atDate : new Date();
+    const dateKey = getLocalDateKey(d);
+    const monthKey = getLocalMonthKey(d);
+    const hour = Math.max(0, Math.min(23, d.getHours()));
+    const cKey = normalizeStudyCourseKey(courseKey);
+
+    studyLog.totalSec += sec;
+    studyLog.daily[dateKey] = (studyLog.daily[dateKey] || 0) + sec;
+    studyLog.byHour[hour] = (studyLog.byHour[hour] || 0) + sec;
+    studyLog.byCourse[cKey] = (studyLog.byCourse[cKey] || 0) + sec;
+
+    if (mergeActiveSession && studyTracker.activeSession && studyTracker.activeSession.date === dateKey && studyTracker.activeSession.course === cKey) {
+      studyTracker.activeSession.sec += sec;
+    } else {
+      const entry = {
+        date: dateKey,
+        month: monthKey,
+        startAt: formatDateTime(d),
+        hour,
+        course: cKey,
+        sec,
+        solved: 0
+      };
+      studyLog.sessions.unshift(entry);
+      if (studyLog.sessions.length > 300) studyLog.sessions.length = 300;
+      if (mergeActiveSession) studyTracker.activeSession = entry;
+    }
+  }
+
+  // 解いた問題数を日別・時間帯別・コース別・セッションへ蓄積する（巻き戻し用レコードを返す）
+  function recordStudySolved(count, courseKey, atDate, mergeActiveSession) {
+    const cnt = Math.floor(Number(count) || 0);
+    if (cnt <= 0) return null;
+    const d = atDate instanceof Date ? atDate : new Date();
+    const dateKey = getLocalDateKey(d);
+    const monthKey = getLocalMonthKey(d);
+    const hour = Math.max(0, Math.min(23, d.getHours()));
+    const cKey = normalizeStudyCourseKey(courseKey || studyTracker.courseKey);
+
+    studyLog.totalSolved += cnt;
+    studyLog.dailySolved[dateKey] = (studyLog.dailySolved[dateKey] || 0) + cnt;
+    studyLog.byHourSolved[hour] = (studyLog.byHourSolved[hour] || 0) + cnt;
+    studyLog.byCourseSolved[cKey] = (studyLog.byCourseSolved[cKey] || 0) + cnt;
+
+    let sessionRef = null;
+    if (mergeActiveSession && studyTracker.activeSession && studyTracker.activeSession.date === dateKey && studyTracker.activeSession.course === cKey) {
+      studyTracker.activeSession.solved = (studyTracker.activeSession.solved || 0) + cnt;
+      sessionRef = studyTracker.activeSession;
+    } else {
+      const entry = {
+        date: dateKey,
+        month: monthKey,
+        startAt: formatDateTime(d),
+        hour,
+        course: cKey,
+        sec: 0,
+        solved: cnt
+      };
+      studyLog.sessions.unshift(entry);
+      if (studyLog.sessions.length > 300) studyLog.sessions.length = 300;
+      if (mergeActiveSession) studyTracker.activeSession = entry;
+      sessionRef = entry;
+    }
+    saveStudyLog();
+    return { dateKey, hour, courseKey: cKey, count: cnt, sessionRef };
+  }
+
+  // 書きなおし・未習訂正・前の問題へ戻る時に直前の解いた問題数加算を巻き戻す
+  function rollbackStudySolved(rec) {
+    if (!rec || rec.rolledBack || !rec.count) return;
+    rec.rolledBack = true;
+    const cnt = rec.count;
+    studyLog.totalSolved = Math.max(0, studyLog.totalSolved - cnt);
+    if (studyLog.dailySolved[rec.dateKey]) {
+      const nextDaily = Math.max(0, studyLog.dailySolved[rec.dateKey] - cnt);
+      if (nextDaily > 0) studyLog.dailySolved[rec.dateKey] = nextDaily;
+      else delete studyLog.dailySolved[rec.dateKey];
+    }
+    if (typeof rec.hour === "number" && rec.hour >= 0 && rec.hour < 24) {
+      studyLog.byHourSolved[rec.hour] = Math.max(0, (studyLog.byHourSolved[rec.hour] || 0) - cnt);
+    }
+    if (rec.courseKey && Object.prototype.hasOwnProperty.call(studyLog.byCourseSolved, rec.courseKey)) {
+      studyLog.byCourseSolved[rec.courseKey] = Math.max(0, (studyLog.byCourseSolved[rec.courseKey] || 0) - cnt);
+    }
+    if (rec.sessionRef) {
+      rec.sessionRef.solved = Math.max(0, (rec.sessionRef.solved || 0) - cnt);
+    }
+    saveStudyLog();
+  }
+
+  function getTodayStudySec(now) {
+    return studyLog.daily[getLocalDateKey(now)] || 0;
+  }
+
+  function getMonthStudySec(now) {
+    const prefix = `${getLocalMonthKey(now)}-`;
+    let total = 0;
+    Object.entries(studyLog.daily).forEach(([k, v]) => {
+      if (k.startsWith(prefix)) total += v;
+    });
+    return total;
+  }
+
+  function getTodayStudySolved(now) {
+    return studyLog.dailySolved[getLocalDateKey(now)] || 0;
+  }
+
+  function getMonthStudySolved(now) {
+    const prefix = `${getLocalMonthKey(now)}-`;
+    let total = 0;
+    Object.entries(studyLog.dailySolved).forEach(([k, v]) => {
+      if (k.startsWith(prefix)) total += v;
+    });
+    return total;
+  }
+
+  function getStudyDaysStats(now) {
+    const dateSet = new Set();
+    Object.keys(studyLog.daily).forEach((k) => { if (studyLog.daily[k] > 0) dateSet.add(k); });
+    Object.keys(studyLog.dailySolved).forEach((k) => { if (studyLog.dailySolved[k] > 0) dateSet.add(k); });
+    const totalDays = dateSet.size;
+    if (totalDays === 0) return { totalDays: 0, streakDays: 0 };
+
+    const cursor = now instanceof Date ? new Date(now.getTime()) : new Date();
+    cursor.setHours(12, 0, 0, 0);
+    if (!dateSet.has(getLocalDateKey(cursor))) {
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    let streakDays = 0;
+    while (dateSet.has(getLocalDateKey(cursor))) {
+      streakDays += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return { totalDays, streakDays };
+  }
+
+  function getStudySummary(now) {
+    const d = now instanceof Date ? now : new Date();
+    const { totalDays, streakDays } = getStudyDaysStats(d);
+    return {
+      todaySec: getTodayStudySec(d),
+      monthSec: getMonthStudySec(d),
+      totalSec: studyLog.totalSec,
+      todaySolved: getTodayStudySolved(d),
+      monthSolved: getMonthStudySolved(d),
+      totalSolved: studyLog.totalSolved,
+      totalDays,
+      streakDays
+    };
+  }
+
+  // 学習時間を学年ルール準拠で読みやすく表示（0分 / 45秒 / 12分 / 1時間25分 等）
+  function formatStudyDuration(sec, detailed) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    if (s === 0) return formatForGrade("0{分|ふん}");
+    if (s < 60) return formatForGrade(`${s}{秒|びょう}`);
+    const hours = Math.floor(s / 3600);
+    const mins = Math.floor((s % 3600) / 60);
+    const remSec = s % 60;
+    if (hours > 0) {
+      return mins > 0
+        ? formatForGrade(`${hours}{時間|じかん}${mins}{分|ふん}`)
+        : formatForGrade(`${hours}{時間|じかん}`);
+    }
+    if (detailed && remSec > 0) {
+      return formatForGrade(`${mins}{分|ふん}${remSec}{秒|びょう}`);
+    }
+    return formatForGrade(`${mins}{分|ふん}`);
+  }
+
+  function formatTimerClock(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
+    const ss = String(r).padStart(2, "0");
+    return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  }
+
+  function updateHudTimerUI() {
+    if (!el.hudTimer) return;
+    el.hudTimer.textContent = `⏱️ ${formatTimerClock(studyTracker.sessionElapsedSec)}`;
+  }
+
+  function isAnyModalOpen() {
+    return (
+      (el.manageModal && !el.manageModal.classList.contains("hidden")) ||
+      (el.settingsModal && !el.settingsModal.classList.contains("hidden")) ||
+      (el.gradeModal && !el.gradeModal.classList.contains("hidden")) ||
+      (el.zoomModal && !el.zoomModal.classList.contains("hidden"))
+    );
+  }
+
+  function shouldCountStudyTime() {
+    if (!el.screenPlay || el.screenPlay.classList.contains("hidden")) return false;
+    if (typeof document.visibilityState === "string" && document.visibilityState === "hidden") return false;
+    if (isAnyModalOpen()) return false;
+    return true;
+  }
+
+  function tickStudyTime(nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (!shouldCountStudyTime()) {
+      studyTracker.lastTickMs = now;
+      return;
+    }
+    if (!studyTracker.lastTickMs) {
+      studyTracker.lastTickMs = now;
+      return;
+    }
+    const rawDelta = Math.floor((now - studyTracker.lastTickMs) / 1000);
+    if (rawDelta <= 0) return;
+
+    // 端末スリープ復帰時の異常な長時間ジャンプを防ぐため1ティック上限60秒にクランプ
+    const deltaSec = Math.min(rawDelta, 60);
+    studyTracker.lastTickMs = rawDelta > 60 ? now : studyTracker.lastTickMs + rawDelta * 1000;
+    studyTracker.sessionElapsedSec += deltaSec;
+    studyTracker.unsavedSec += deltaSec;
+    addStudySeconds(deltaSec, studyTracker.courseKey, new Date(now), true);
+    updateHudTimerUI();
+
+    if (studyTracker.unsavedSec >= 5) {
+      saveStudyLog();
+    }
+  }
+
+  function flushStudyTime() {
+    if (studyTracker.timerId) {
+      tickStudyTime(Date.now());
+      if (studyTracker.unsavedSec > 0) saveStudyLog();
+    }
+  }
+
+  function startStudySession(courseKey) {
+    stopStudySession();
+    studyTracker.courseKey = normalizeStudyCourseKey(courseKey);
+    studyTracker.sessionElapsedSec = 0;
+    studyTracker.activeSession = null;
+    studyTracker.unsavedSec = 0;
+    studyTracker.lastTickMs = Date.now();
+    updateHudTimerUI();
+    if (typeof setInterval === "function") {
+      studyTracker.timerId = setInterval(() => tickStudyTime(Date.now()), 1000);
+    }
+  }
+
+  function stopStudySession() {
+    if (studyTracker.timerId) {
+      tickStudyTime(Date.now());
+      if (typeof clearInterval === "function") clearInterval(studyTracker.timerId);
+      studyTracker.timerId = null;
+    }
+    if (studyTracker.unsavedSec > 0) {
+      saveStudyLog();
+    }
+    studyTracker.activeSession = null;
+    studyTracker.lastTickMs = 0;
+  }
+
+  function resumeStudyClockAnchor() {
+    if (studyTracker.timerId && shouldCountStudyTime()) {
+      studyTracker.lastTickMs = Date.now();
+    }
+  }
+
+  // ページ内の全学年連動UIテキスト（data-grade-tpl / data-grade-title-tpl）を「学習学年の1学年下」までに一括反映
+  function applyGradeTexts() {
+    document.querySelectorAll("[data-grade-tpl]").forEach((node) => {
+      node.textContent = formatForGrade(node.dataset.gradeTpl);
+    });
+    document.querySelectorAll("[data-grade-title-tpl]").forEach((node) => {
+      node.setAttribute("title", formatForGrade(node.dataset.gradeTitleTpl));
+    });
+    document.title = formatForGrade(`{小|しょう}${state.studyGrade}{漢字|かんじ} マスターの{道|みち}`);
+  }
+
+  // 将来の学年変更機能からも呼び出せる学習学年切替関数
+  function setStudyGrade(grade) {
+    const next = Math.max(1, Math.min(6, Math.floor(Number(grade) || 4)));
+    state.studyGrade = next;
+    applyGradeTexts();
+    syncSoundUI();
+    updateStartDashboard();
+    if (el.settingsModal && !el.settingsModal.classList.contains("hidden")) {
+      renderFontOptions();
+      syncPwaStatusUI();
+      syncSheetSyncUI();
+    }
+    if (el.gradeModal && !el.gradeModal.classList.contains("hidden")) {
+      renderGradeOptions();
+    }
+    if (el.manageModal && !el.manageModal.classList.contains("hidden")) {
+      renderModal();
+    }
+  }
+
+  // 設定画面内の効果音スイッチ表示を同期
+  function syncSoundUI() {
+    const on = Boolean(state.soundEnabled);
+    if (el.soundToggle) {
+      el.soundToggle.classList.toggle("is-on", on);
+      el.soundToggle.setAttribute("aria-checked", String(on));
+      el.soundToggle.setAttribute("aria-pressed", String(on));
+    }
+    if (el.soundIcon) el.soundIcon.textContent = on ? "🔊" : "🔇";
+    if (el.soundStateTitle) el.soundStateTitle.textContent = on ? "おと ON" : "おと OFF";
+    if (el.soundToggleLabel) el.soundToggleLabel.textContent = on ? "ON" : "OFF";
+  }
+
+  // 見本漢字フォントをCSSカスタムプロパティに即時適用（フォントごとの縦位置補正も同時適用）
+  function applyKanjiFont() {
+    const font = KANJI_FONTS.find((f) => f.id === state.kanjiFontId) || KANJI_FONTS[0];
+    document.documentElement.style.setProperty("--font-kanji", font.family);
+    document.documentElement.style.setProperty("--font-kanji-weight", font.weight);
+    document.documentElement.style.setProperty("--font-kanji-offset-y", resolveFontOffsetY(font));
+  }
+
+  function renderFontOptions() {
+    if (!el.fontOptionList) return;
+    el.fontOptionList.innerHTML = KANJI_FONTS.map((f) => {
+      const selected = f.id === state.kanjiFontId;
+      const badgeHtml = f.badge ? `<span class="font-rec-tag">${escapeHtml(formatForGrade(f.badge))}</span>` : "";
+      const offsetY = resolveFontOffsetY(f);
+      const nameText = formatForGrade(f.name);
+      const descText = formatForGrade(f.desc);
+      return `
+        <button type="button" class="font-option-btn ${selected ? "is-selected" : ""}" data-font-id="${escapeHtml(f.id)}" role="radio" aria-checked="${selected}">
+          <div class="font-option-info">
+            <div class="font-option-name">${escapeHtml(nameText)}${badgeHtml}</div>
+            <div class="font-option-desc">${escapeHtml(descText)}</div>
+          </div>
+          <span class="font-option-sample" style='font-family:${f.family};font-weight:${f.weight};'><span class="font-option-sample-inner" style="transform:translateY(${offsetY});">愛令道飛</span></span>
+        </button>
+      `;
+    }).join("");
+
+    el.fontOptionList.querySelectorAll("[data-font-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.kanjiFontId = btn.dataset.fontId;
+        try {
+          window.localStorage.setItem(FONT_STORAGE_KEY, state.kanjiFontId);
+        } catch (_) {}
+        applyKanjiFont();
+        sfx.click();
+        renderFontOptions();
+      });
+    });
+  }
+
+  function openSettingsModal() {
+    flushStudyTime();
+    syncSoundUI();
+    syncPwaStatusUI();
+    syncSheetSyncUI();
+    renderFontOptions();
+    if (el.backupStatusMsg) el.backupStatusMsg.classList.add("hidden");
+    if (el.sheetSyncMsg) el.sheetSyncMsg.classList.add("hidden");
+    el.settingsModal.classList.remove("hidden");
+  }
+
+  function closeSettingsModal() {
+    el.settingsModal.classList.add("hidden");
+    resumeStudyClockAnchor();
+  }
+
+  // 学年変更モーダル（将来小1〜小6へ拡張可能・現在は小4のみ対応）
+  function renderGradeOptions() {
+    if (!el.gradeOptionGrid) return;
+    el.gradeOptionGrid.innerHTML = GRADE_CATALOG.map((item) => {
+      const isActive = item.grade === state.studyGrade;
+      const titleText = formatForGrade(`{小|しょう}${item.grade}`);
+      const countText = formatForGrade(`{全|ぜん}${item.kanjiCount}{字|じ}`);
+      const badgeText = item.available
+        ? formatForGrade(isActive ? `{学習中|がくしゅうちゅう}（${item.questionCount}{問|もん}）` : `{全|ぜん}${item.questionCount}{問|もん}`)
+        : "じゅんびちゅう";
+      return `
+        <button type="button" class="grade-option-card ${isActive ? "is-active" : ""} ${item.available ? "" : "is-soon"}" data-grade-choice="${item.grade}" role="radio" aria-checked="${isActive}">
+          <span class="grade-option-title">${escapeHtml(titleText)}</span>
+          <span class="grade-option-count">${escapeHtml(countText)}</span>
+          <span class="grade-option-badge">${escapeHtml(badgeText)}</span>
+        </button>
+      `;
+    }).join("");
+
+    el.gradeOptionGrid.querySelectorAll("[data-grade-choice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const g = Number(btn.dataset.gradeChoice);
+        const item = GRADE_CATALOG.find((x) => x.grade === g);
+        if (!item) return;
+        sfx.click();
+        if (item.available) {
+          if (el.gradeSoonNotice) el.gradeSoonNotice.classList.add("hidden");
+          setStudyGrade(g);
+          closeGradeModal();
+        } else if (el.gradeSoonNotice) {
+          el.gradeSoonNotice.textContent = formatForGrade(
+            `📢 {小|しょう}${g}{漢字|かんじ}の{問題集|もんだいしゅう}は ただいまじゅんびちゅうです！いまは {小|しょう}4（{全|ぜん}202{字|じ}・400{問|もん}）であそべます。`
+          );
+          el.gradeSoonNotice.classList.remove("hidden");
+        }
+      });
+    });
+  }
+
+  function openGradeModal() {
+    flushStudyTime();
+    if (el.gradeSoonNotice) el.gradeSoonNotice.classList.add("hidden");
+    renderGradeOptions();
+    if (el.gradeModal) el.gradeModal.classList.remove("hidden");
+  }
+
+  function closeGradeModal() {
+    if (el.gradeModal) el.gradeModal.classList.add("hidden");
+    resumeStudyClockAnchor();
+  }
+
+  function syncModeUI() {
+    const isHw = state.inputMode === "handwriting";
+    el.modeButtons.forEach((btn) => {
+      const active = btn.dataset.mode === state.inputMode;
+      btn.classList.toggle("is-selected", active);
+      btn.setAttribute("aria-checked", String(active));
+    });
+    if (isHw && HW) {
+      // オフライン時の即時認識に備えてローカル辞書をバックグラウンドで事前準備
+      setTimeout(() => HW.preloadLocalTemplates(ALL_ANSWER_CHARS), 60);
+    }
+  }
+
+  function saveProgress() {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          solvedIds: Array.from(progress.solvedIds),
+          reviewIds: Array.from(progress.reviewIds),
+          unlearnedIds: Array.from(progress.unlearnedIds),
+          kanjiWeakness: progress.kanjiWeakness
+        })
+      );
+    } catch (_) {}
+  }
+
+  function saveSheets() {
+    try {
+      window.localStorage.setItem(
+        SHEETS_STORAGE_KEY,
+        JSON.stringify({
+          nextSeq: sheetStore.nextSeq,
+          sheets: sheetStore.sheets
+        })
+      );
+    } catch (_) {}
+  }
+
+  function getQuestionStatus(id) {
+    if (progress.solvedIds.has(id)) return "solved";
+    if (progress.reviewIds.has(id)) return "review";
+    if (progress.unlearnedIds.has(id)) return "unlearned";
+    return "unseen";
+  }
+
+  function snapshotKanjiWeakness(question) {
+    const snap = {};
+    if (!question) return snap;
+    for (const ch of question.kanji) {
+      if (GRADE4_SET.has(ch) && !(ch in snap)) {
+        snap[ch] = progress.kanjiWeakness[ch] || 0;
+      }
+    }
+    return snap;
+  }
+
+  function restoreKanjiWeakness(snap) {
+    if (!snap) return;
+    Object.entries(snap).forEach(([ch, val]) => {
+      if (val > 0) progress.kanjiWeakness[ch] = val;
+      else delete progress.kanjiWeakness[ch];
+    });
+    saveProgress();
+  }
+
+  // 問題の状態を排他的に更新（"solved" | "review" | "unlearned" | "unseen"）
+  function setQuestionStatus(id, status) {
+    progress.solvedIds.delete(id);
+    progress.reviewIds.delete(id);
+    progress.unlearnedIds.delete(id);
+
+    if (status === "solved") progress.solvedIds.add(id);
+    else if (status === "review") progress.reviewIds.add(id);
+    else if (status === "unlearned") progress.unlearnedIds.add(id);
+
+    saveProgress();
+  }
+
+  // 問題に含まれる小4漢字のにがて度を増減する
+  function bumpKanjiWeakness(question, delta) {
+    if (!question) return;
+    const seen = new Set();
+    for (const ch of question.kanji) {
+      if (!GRADE4_SET.has(ch) || seen.has(ch)) continue;
+      seen.add(ch);
+      const next = Math.max(0, (progress.kanjiWeakness[ch] || 0) + delta);
+      if (next > 0) progress.kanjiWeakness[ch] = next;
+      else delete progress.kanjiWeakness[ch];
+    }
+    saveProgress();
+  }
+
+  // 漢字1文字の実効にがて度（保存値と現在のにがて登録中を合算考慮）
+  function getKanjiWeaknessScore(ch) {
+    const stored = progress.kanjiWeakness[ch] || 0;
+    if (stored > 0) return stored;
+    for (const id of progress.reviewIds) {
+      const q = QUESTION_MAP.get(id);
+      if (q && q.kanji.includes(ch)) return 1;
+    }
+    return 0;
+  }
+
+  // 問題単位のにがて度（含まれる小4漢字の最大にがて度）
+  function getQuestionWeaknessScore(question) {
+    let maxScore = 0;
+    for (const ch of question.kanji) {
+      if (GRADE4_SET.has(ch)) {
+        maxScore = Math.max(maxScore, getKanjiWeaknessScore(ch));
+      }
+    }
+    return maxScore;
+  }
+
+  // こたえカード／拡大モーダルから「にがて」マークをトグル
+  function toggleWeakMarkForQuestion(questionId) {
+    const q = QUESTION_MAP.get(questionId);
+    if (!q) return false;
+    const isNowWeak = !progress.reviewIds.has(questionId);
+    if (isNowWeak) {
+      setQuestionStatus(questionId, "review");
+      bumpKanjiWeakness(q, 1);
+    } else {
+      setQuestionStatus(questionId, "unseen");
+      bumpKanjiWeakness(q, -1);
+    }
+    return isNowWeak;
+  }
+
+  function getMasteredKanjiSet() {
+    const set = new Set();
+    progress.solvedIds.forEach((id) => {
+      const q = QUESTION_MAP.get(id);
+      if (!q) return;
+      for (const ch of q.kanji) {
+        if (GRADE4_SET.has(ch)) set.add(ch);
+      }
+    });
+    return set;
+  }
+
+  // 純粋に未出題（一度も解いていない）の問題を取得
+  function getUnseenQuestions(course) {
+    return DATA.questions.filter((q) => {
+      if (progress.solvedIds.has(q.id)) return false;
+      if (progress.reviewIds.has(q.id)) return false;
+      if (progress.unlearnedIds.has(q.id)) return false;
+      if (course === "general") return q.category === "general";
+      if (course === "prefecture") return q.category === "prefecture";
+      return true;
+    });
+  }
+
+  // 出題コース・トグルスイッチ設定に応じた出題可能問題を取得
+  function getAvailableQuestions(course) {
+    if (course === "review") {
+      return DATA.questions.filter((q) => progress.reviewIds.has(q.id));
+    }
+    if (!state.includeSolved) {
+      return getUnseenQuestions(course);
+    }
+    // 「一度解いた問題も出す」ON時：まだ習っていないかも以外は全問対象
+    return DATA.questions.filter((q) => {
+      if (progress.unlearnedIds.has(q.id)) return false;
+      if (course === "general") return q.category === "general";
+      if (course === "prefecture") return q.category === "prefecture";
+      return true;
+    });
+  }
+
+  // ---------- 効果音（Web Audio API） ----------
+  let audioCtx = null;
+
+  function getAudioContext() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, duration, type, startOffset, volume) {
+    if (!state.soundEnabled) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + (startOffset || 0);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || "triangle";
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(volume || 0.13, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  const sfx = {
+    click: () => playTone(520, 0.07, "sine", 0, 0.09),
+    reveal: () => {
+      playTone(440, 0.1, "triangle", 0, 0.11);
+      playTone(660, 0.14, "triangle", 0.07, 0.12);
+    },
+    correct: (combo) => {
+      const boost = Math.min(combo, 6) * 26;
+      playTone(523 + boost, 0.11, "triangle", 0, 0.13);
+      playTone(659 + boost, 0.11, "triangle", 0.07, 0.13);
+      playTone(784 + boost, 0.2, "triangle", 0.14, 0.15);
+    },
+    retry: () => {
+      playTone(380, 0.13, "sine", 0, 0.09);
+      playTone(320, 0.16, "sine", 0.09, 0.08);
+    },
+    unlearned: () => {
+      playTone(460, 0.09, "sine", 0, 0.08);
+      playTone(540, 0.1, "sine", 0.07, 0.08);
+    },
+    clear: () => {
+      [523, 659, 784, 1046].forEach((n, idx) => playTone(n, 0.22, "triangle", idx * 0.1, 0.14));
+    }
+  };
+
+  // ---------- 紙吹雪エフェクト ----------
+  const confetti = {
+    particles: [],
+    rafId: null,
+    launch(count) {
+      const canvas = el.confettiCanvas;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ["#1f8a70", "#f59e0b", "#60a5fa", "#fb7185", "#a78bfa", "#34d399"];
+
+      for (let i = 0; i < count; i++) {
+        this.particles.push({
+          x: canvas.width * (0.2 + Math.random() * 0.6),
+          y: canvas.height * 0.35,
+          vx: (Math.random() - 0.5) * 11,
+          vy: -Math.random() * 10 - 3,
+          size: Math.random() * 7 + 5,
+          color: colors[i % colors.length],
+          rotation: Math.random() * 360,
+          vRot: (Math.random() - 0.5) * 12,
+          life: 1
+        });
+      }
+
+      if (!this.rafId) {
+        const tick = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          this.particles.forEach((p) => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.28;
+            p.rotation += p.vRot;
+            p.life -= 0.014;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rotation * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+            ctx.restore();
+          });
+          this.particles = this.particles.filter((p) => p.life > 0 && p.y < canvas.height + 30);
+          if (this.particles.length > 0) {
+            this.rafId = requestAnimationFrame(tick);
+          } else {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            this.rafId = null;
+          }
+        };
+        this.rafId = requestAnimationFrame(tick);
+      }
+    }
+  };
+
+  // ---------- ユーティリティ ----------
+  function shuffle(array) {
+    const copy = array.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function escapeHtml(text) {
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatDateTime(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    const hh = String(date.getHours()).padStart(2, "0");
+    const mm = String(date.getMinutes()).padStart(2, "0");
+    return `${y}/${m}/${d} ${hh}:${mm}`;
+  }
+
+  function formatJapaneseDate(date) {
+    return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+  }
+
+  // 画面遷移時にスクロール位置を保持せず必ず画面トップへ頭出しする
+  function scrollToTop() {
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    } catch (_) {
+      window.scrollTo(0, 0);
+    }
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    });
+  }
+
+  // スマホ用ハンバーガーメニューの開閉制御
+  function setHeaderMenuOpen(open) {
+    if (!el.menuToggleBtn || !el.headerActions) return;
+    const isOpen = Boolean(open);
+    el.menuToggleBtn.classList.toggle("is-open", isOpen);
+    el.headerActions.classList.toggle("is-open", isOpen);
+    el.menuToggleBtn.setAttribute("aria-expanded", String(isOpen));
+    el.menuToggleBtn.setAttribute("aria-label", isOpen ? "メニューを閉じる" : "メニューを開く");
+  }
+
+  function closeHeaderMenu() {
+    setHeaderMenuOpen(false);
+  }
+
+  // 2段階確認の吹き出し制御（未入力こたえあわせ・途中終了）
+  function clearRevealConfirm() {
+    state.confirmEmptyReveal = false;
+    if (el.revealConfirmBubble) el.revealConfirmBubble.classList.add("hidden");
+    if (el.revealBtn) el.revealBtn.classList.remove("is-confirming");
+  }
+
+  function clearQuitConfirm() {
+    state.confirmQuit = false;
+    if (el.quitConfirmBubble) el.quitConfirmBubble.classList.add("hidden");
+    if (el.quitStudyBtn) el.quitStudyBtn.classList.remove("is-confirming");
+  }
+
+  function clearAllConfirmBubbles() {
+    clearRevealConfirm();
+    clearQuitConfirm();
+  }
+
+  function switchScreen(target) {
+    closeHeaderMenu();
+    clearAllConfirmBubbles();
+    el.screenStart.classList.toggle("hidden", target !== "start");
+    el.screenPlay.classList.toggle("hidden", target !== "play");
+    el.screenResult.classList.toggle("hidden", target !== "result");
+    el.screenPrint.classList.toggle("hidden", target !== "print");
+    // プレイ画面表示中クラスを付与してiPad等でのノー・スクロール最適化を適用
+    document.body.classList.toggle("is-play-screen", target === "play");
+    // トップページでは図鑑の左に「印刷」、それ以外の画面では「ホーム」を表示
+    el.topPrintBtn.classList.toggle("hidden", target !== "start");
+    el.homeBtn.classList.toggle("hidden", target === "start");
+    if (target !== "play") {
+      stopStudySession();
+      clearHintNudge();
+      destroyHandwritingPads();
+    }
+    if (target === "start") {
+      updateStartDashboard();
+    }
+    // 画面遷移時に前のボタンにフォーカスが残ってEnter/Spaceが誤爆しないよう解除
+    if (document.activeElement && document.activeElement.tagName === "BUTTON") {
+      document.activeElement.blur();
+    }
+    // タイトルへ戻る時・タイトルから移動する最初のページ等は必ず画面トップへ頭出し
+    scrollToTop();
+  }
+
+  // ---------- スタート画面の進捗反映 ----------
+  function updateStartDashboard() {
+    const mastered = getMasteredKanjiSet();
+    const unseenAll = getUnseenQuestions("all").length;
+    const availAll = getAvailableQuestions("all").length;
+    const availGeneral = getAvailableQuestions("general").length;
+    const availPref = getAvailableQuestions("prefecture").length;
+    const reviewCount = progress.reviewIds.size;
+
+    el.dashKanjiCount.textContent = String(mastered.size);
+    const pct = Math.round((mastered.size / DATA.grade4Kanji.length) * 100);
+    el.dashKanjiBar.style.width = `${pct}%`;
+
+    const qUnit = formatForGrade("{問|もん}");
+    el.statRemain.textContent = `${unseenAll}${qUnit}`;
+    el.statSolved.textContent = `${progress.solvedIds.size}${qUnit}`;
+    el.statReview.textContent = `${reviewCount}${qUnit}`;
+    el.statUnlearned.textContent = `${progress.unlearnedIds.size}${qUnit}`;
+
+    // トップ画面の学習時間＆解いた問題数（今日・今月・トータル）を更新
+    const timeSummary = getStudySummary();
+    if (el.statTimeToday) el.statTimeToday.textContent = formatStudyDuration(timeSummary.todaySec, false);
+    if (el.statTimeMonth) el.statTimeMonth.textContent = formatStudyDuration(timeSummary.monthSec, false);
+    if (el.statTimeTotal) el.statTimeTotal.textContent = formatStudyDuration(timeSummary.totalSec, false);
+    if (el.statSolvedToday) el.statSolvedToday.textContent = `${timeSummary.todaySolved}${qUnit}`;
+    if (el.statSolvedMonth) el.statSolvedMonth.textContent = `${timeSummary.monthSolved}${qUnit}`;
+    if (el.statSolvedTotal) el.statSolvedTotal.textContent = `${timeSummary.totalSolved}${qUnit}`;
+
+    const prefix = state.includeSolved ? formatForGrade("{対象|たいしょう} ") : "のこり ";
+    el.courseMetaAll.textContent = `${prefix}${availAll}${qUnit}`;
+    el.courseMetaGeneral.textContent = `${prefix}${availGeneral}${qUnit}`;
+    el.courseMetaPrefecture.textContent = `${prefix}${availPref}${qUnit}`;
+    el.courseMetaReview.textContent = `${reviewCount}${qUnit}`;
+
+    if (el.includeSolvedSwitch) {
+      el.includeSolvedSwitch.classList.toggle("is-on", state.includeSolved);
+      el.includeSolvedSwitch.setAttribute("aria-checked", String(state.includeSolved));
+    }
+
+    const selectedAvailable = getAvailableQuestions(state.course).length;
+    if (selectedAvailable === 0) {
+      el.startBtn.disabled = true;
+      el.startEmptyNotice.classList.remove("hidden");
+      if (state.course === "review") {
+        el.startEmptyNotice.textContent = formatForGrade("いま「にがて」に{登録|とうろく}されている{問題|もんだい}はありません！ほかのコースを{選|えら}んでね。");
+      } else {
+        el.startEmptyNotice.textContent = formatForGrade("このコースの{未出題|みしゅつだい}{問題|もんだい}はすべて{解|と}きおわりました！{右上|みぎうえ}の「クリア{済|ず}みの{問題|もんだい}もだす」スイッチをONにするか、{図鑑|ずかん}から{復習|ふくしゅう}してね。");
+      }
+    } else {
+      el.startBtn.disabled = false;
+      el.startEmptyNotice.classList.add("hidden");
+    }
+  }
+
+  // ---------- ゲーム開始・出題（未習時はカウントを増やさず補充） ----------
+  function getCourseLabel(course) {
+    if (course === "general") return formatForGrade("{基本|きほん}の{熟語|じゅくご}");
+    if (course === "prefecture") return formatForGrade("{都道府県|とどうふけん}・{地名|ちめい}");
+    if (course === "review") return formatForGrade("にがて{復習|ふくしゅう}");
+    return formatForGrade("{全|ぜん}{問題|もんだい}");
+  }
+
+  function startGame(customDeck, customLabel, options) {
+    const pool = customDeck && customDeck.length > 0 ? customDeck : getAvailableQuestions(state.course);
+    if (pool.length === 0) {
+      switchScreen("start");
+      return;
+    }
+
+    const shuffled = shuffle(pool);
+    state.isPracticeMode = Boolean(options && options.isPractice);
+    state.targetCount = customDeck && customDeck.length > 0 ? shuffled.length : Math.min(state.questionCount, shuffled.length);
+    state.completedCount = 0;
+    state.currentQuestion = shuffled.shift();
+    state.reserveQueue = shuffled; // 未習でスキップされた時の補充用キュー
+    state.stars = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.results = [];
+    state.history = [];
+    state.hintOpen = false;
+    state.answered = false;
+    state.unlearnedPreview = false;
+    state.transitioning = false;
+
+    el.hudCourseBadge.textContent = customLabel || getCourseLabel(state.course);
+    el.quitStudyBtn.textContent = state.isPracticeMode ? "📚 漢字図鑑へ もどる" : "🏁 勉強を途中で終了する";
+
+    sfx.click();
+    switchScreen("play");
+    const sessionCourseKey = state.isPracticeMode
+      ? "practice"
+      : (options && options.courseKey ? options.courseKey : state.course);
+    startStudySession(sessionCourseKey);
+    renderQuestion();
+  }
+
+  // 漢字の練習モードから再び漢字図鑑を開く
+  function returnToPokedexFromPractice() {
+    flushStudyTime();
+    const attempted = state.results.filter((r) => r.outcome !== "unlearned");
+    const correctCount = state.results.filter((r) => r.outcome === "correct").length;
+    const elapsedSec = studyTracker.sessionElapsedSec;
+    if (attempted.length > 0 && sheetSync.autoSend && sheetSync.url) {
+      sendStudyLogToSheet("practice", {
+        courseKey: "practice",
+        sessionSolved: attempted.length,
+        sessionCorrect: correctCount,
+        sessionSec: elapsedSec
+      }, false);
+    }
+    const tab = state.practiceReturnTab || "pokedex";
+    const ch = state.practiceReturnChar || null;
+    state.isPracticeMode = false;
+    state.currentQuestion = null;
+    switchScreen("start");
+    openManageModal(tab, ch);
+  }
+
+  function clearHintNudge() {
+    if (state.hintNudgeTimer) {
+      clearTimeout(state.hintNudgeTimer);
+      state.hintNudgeTimer = null;
+    }
+    if (el.hintBtn) {
+      el.hintBtn.classList.remove("is-nudge");
+    }
+  }
+
+  // 問題表示後または「ぜんぶけす」後、5秒間書き始めなかったらヒントボタンをぴくぴく膨らませる
+  function scheduleHintNudge() {
+    clearHintNudge();
+    state.hintNudgeTimer = setTimeout(() => {
+      state.hintNudgeTimer = null;
+      if (el.screenPlay.classList.contains("hidden")) return;
+      if (state.answered || state.hwRecognizing || state.hintOpen) return;
+      if (state.inputMode === "handwriting" && state.hwPads.some((p) => p.hasInk())) return;
+      el.hintBtn.classList.add("is-nudge");
+    }, 5000);
+  }
+
+  function setHintVisibility(open) {
+    state.hintOpen = open;
+    el.hintBox.classList.toggle("hidden", !open);
+    el.hintBtn.setAttribute("aria-expanded", String(open));
+    el.hintBtn.textContent = open ? "✕ ヒントを閉じる" : "💡 ヒントを見る";
+    if (open) clearHintNudge();
+  }
+
+  function destroyHandwritingPads() {
+    state.hwPads.forEach((p) => p.destroy());
+    state.hwPads = [];
+    state.hwSwapButtons = [];
+    if (el.hwPadsGrid) el.hwPadsGrid.innerHTML = "";
+  }
+
+  function updateSwapButtons() {
+    if (!state.hwSwapButtons) return;
+    state.hwSwapButtons.forEach(({ btn, leftIdx, rightIdx }) => {
+      const leftPad = state.hwPads[leftIdx];
+      const rightPad = state.hwPads[rightIdx];
+      const canSwap = Boolean((leftPad && leftPad.hasInk()) || (rightPad && rightPad.hasInk()));
+      btn.disabled = !canSwap;
+    });
+  }
+
+  function swapHandwritingPads(idxA, idxB) {
+    const padA = state.hwPads[idxA];
+    const padB = state.hwPads[idxB];
+    if (!padA || !padB) return;
+    const strokesA = padA.getStrokes();
+    const strokesB = padB.getStrokes();
+    padA.setStrokes(strokesB);
+    padB.setStrokes(strokesA);
+    sfx.click();
+    updateSwapButtons();
+  }
+
+  function setupHandwritingPads(q) {
+    destroyHandwritingPads();
+    if (state.inputMode !== "handwriting" || !HW) {
+      el.handwritingArea.classList.add("hidden");
+      return;
+    }
+
+    const chars = Array.from(q.kanji);
+    el.hwPadsGrid.classList.toggle("is-long", chars.length >= 3);
+    el.handwritingArea.classList.remove("hidden");
+    state.hwSwapButtons = [];
+
+    chars.forEach((_, idx) => {
+      const card = document.createElement("div");
+      card.className = "hw-pad-card";
+
+      const wrap = document.createElement("div");
+      wrap.className = "hw-canvas-wrap";
+
+      const placeholder = document.createElement("span");
+      placeholder.className = "hw-placeholder";
+      placeholder.textContent = `${idx + 1}文字目`;
+
+      const canvas = document.createElement("canvas");
+      canvas.className = "hw-canvas";
+      canvas.setAttribute("aria-label", `${idx + 1}文字目の手書き入力欄`);
+
+      wrap.appendChild(placeholder);
+      wrap.appendChild(canvas);
+
+      const controls = document.createElement("div");
+      controls.className = "hw-pad-controls";
+
+      const strokeBadge = document.createElement("span");
+      strokeBadge.className = "hw-stroke-badge";
+      strokeBadge.textContent = "0画";
+
+      const undoBtn = document.createElement("button");
+      undoBtn.type = "button";
+      undoBtn.className = "hw-pad-btn";
+      undoBtn.textContent = "↩ もどす";
+      undoBtn.disabled = true;
+
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "hw-pad-btn";
+      clearBtn.textContent = "🗑️ けす";
+      clearBtn.disabled = true;
+
+      controls.appendChild(strokeBadge);
+      controls.appendChild(undoBtn);
+      controls.appendChild(clearBtn);
+      card.appendChild(wrap);
+      card.appendChild(controls);
+      el.hwPadsGrid.appendChild(card);
+
+      const pad = HW.createPad(canvas, {
+        onStrokeStart() {
+          // 書き始めた瞬間にヒントの発光誘導と確認吹き出しを停止
+          clearHintNudge();
+          clearAllConfirmBubbles();
+        },
+        onChange(count) {
+          strokeBadge.textContent = `${count}画`;
+          wrap.classList.toggle("has-ink", count > 0);
+          undoBtn.disabled = count === 0;
+          clearBtn.disabled = count === 0;
+          updateSwapButtons();
+          clearRevealConfirm();
+          if (count > 0) {
+            clearHintNudge();
+          } else if (!state.answered && !state.hwPads.some((p) => p.hasInk())) {
+            scheduleHintNudge();
+          }
+        }
+      });
+
+      undoBtn.addEventListener("click", () => {
+        sfx.click();
+        pad.undo();
+      });
+      clearBtn.addEventListener("click", () => {
+        sfx.click();
+        pad.clear();
+      });
+
+      state.hwPads.push(pad);
+
+      // 隣り合う手書きマスの間に「左右入れ替え」ボタンを配置
+      if (idx < chars.length - 1) {
+        const swapBtn = document.createElement("button");
+        swapBtn.type = "button";
+        swapBtn.className = "hw-swap-btn";
+        swapBtn.disabled = true;
+        swapBtn.title = `${idx + 1}文字目と${idx + 2}文字目を入れかえる`;
+        swapBtn.setAttribute("aria-label", `${idx + 1}文字目と${idx + 2}文字目を入れかえる`);
+        swapBtn.innerHTML = `<span class="hw-swap-icon" aria-hidden="true">⇄</span><span class="hw-swap-label">いれかえ</span>`;
+        const leftIdx = idx;
+        const rightIdx = idx + 1;
+        swapBtn.addEventListener("click", () => swapHandwritingPads(leftIdx, rightIdx));
+        el.hwPadsGrid.appendChild(swapBtn);
+        state.hwSwapButtons.push({ btn: swapBtn, leftIdx, rightIdx });
+      }
+    });
+
+    // DOM描画後に正確なレイアウト幅で高DPIリサイズを確定
+    requestAnimationFrame(() => {
+      state.hwPads.forEach((p) => p.resize());
+    });
+  }
+
+  function renderQuestion() {
+    const q = state.currentQuestion;
+    if (!q) {
+      showResult(false);
+      return;
+    }
+
+    // 実際に挑戦可能な上限（残り補充数が目標に足りない場合は自動で調整）
+    const maxPossible = state.completedCount + 1 + state.reserveQueue.length;
+    const effectiveTarget = Math.min(state.targetCount, maxPossible);
+    const isHw = state.inputMode === "handwriting";
+
+    state.answered = false;
+    state.unlearnedPreview = false;
+    state.transitioning = false;
+    state.hwRecognizing = false;
+    state.hwAutoJudged = false;
+    state.hwCurrentOutcome = null;
+    state.hwCurrentStrokeWarn = false;
+    clearAllConfirmBubbles();
+
+    // 回答前レイアウトに戻す
+    el.stageCard.classList.remove("is-revealed");
+    el.stageCard.classList.toggle("is-hw-mode", isHw);
+    el.beforeAnswerActions.classList.remove("hidden");
+    el.prevQuestionBtn.disabled = state.history.length === 0;
+    el.revealBtn.disabled = false;
+    el.revealBtnLabel.textContent = isHw ? "🔍 こたえあわせ" : "👀 回答を見る";
+    el.btnHwNextLabel.textContent = state.isPracticeMode ? "📚 他の漢字も練習する" : "つぎの問題へ すすむ";
+    el.btnNextUnlearnedLabel.textContent = state.isPracticeMode ? "📚 他の漢字も練習する" : "つぎの問題へ すすむ";
+    el.answerPanel.classList.add("hidden");
+    el.hwVerdictBar.classList.add("hidden");
+    el.hwCompareGrid.classList.add("hidden");
+    el.judgeHwAuto.classList.add("hidden");
+    el.kanjiGrid.classList.remove("hidden");
+    el.judgeNormal.classList.remove("hidden");
+    el.judgeUnlearnedDone.classList.add("hidden");
+    el.btnCorrect.classList.remove("is-celebrating");
+    el.btnCorrect.querySelector(".judge-main").textContent = "かけた！";
+    el.answerBadge.classList.remove("is-unlearned");
+    el.answerBadge.textContent = "せいかい";
+
+    // HUD更新（未習を押した場合は completedCount が増えないので同じ番号のまま表示）
+    el.hudProgressText.textContent = `第 ${state.completedCount + 1} / ${effectiveTarget} 問`;
+    el.hudStars.textContent = `⭐ ${state.stars}`;
+    updateComboBadge();
+
+    const pct = Math.round((state.completedCount / effectiveTarget) * 100);
+    el.progressFill.style.width = `${pct}%`;
+    el.progressWrap.setAttribute("aria-valuenow", String(pct));
+
+    // 問題表示
+    if (isHw) {
+      el.questionTag.textContent = q.category === "prefecture"
+        ? "🗾 都道府県・地名（下のマスに1文字ずつ書こう）"
+        : "✍️ ひらがな部分を下のマスに1文字ずつ書こう";
+    } else {
+      el.questionTag.textContent = q.category === "prefecture"
+        ? "🗾 都道府県・地名（ひらがな部分を紙に書こう）"
+        : "✏️ ひらがな部分を紙に漢字で書こう";
+    }
+    const targetSpan = `<span class="target-hiragana">${escapeHtml(q.target)}</span>`;
+    el.questionSentence.innerHTML = `${escapeHtml(q.before)}${targetSpan}${escapeHtml(q.after)}`;
+
+    // 手書き入力モードなら解答文字数分の手書きマスを準備
+    setupHandwritingPads(q);
+
+    // ヒント初期化（開閉可能）＆5秒間書き始めなかった時のヒントぴくぴく誘導タイマー開始
+    el.hintText.textContent = q.hint;
+    setHintVisibility(false);
+    scheduleHintNudge();
+    // 前の操作ボタンにフォーカスが残ってEnter/Spaceが誤爆しないよう解除
+    if (document.activeElement && document.activeElement.tagName === "BUTTON") {
+      document.activeElement.blur();
+    }
+    // 新しい問題表示時も画面トップに頭出し
+    scrollToTop();
+  }
+
+  function updateComboBadge() {
+    if (state.combo >= 2) {
+      el.hudCombo.textContent = `🔥 ${state.combo}れんぞく！`;
+      el.hudCombo.classList.remove("hidden");
+    } else {
+      el.hudCombo.classList.add("hidden");
+    }
+  }
+
+  // 回答・解説を中央に大きく表示する（紙モード・手書きモード・回答前未習の共通）
+  function displayAnswerAndExplanation(isFromUnlearned, hwCheck) {
+    const q = state.currentQuestion;
+    if (!q) return;
+
+    clearHintNudge();
+    clearAllConfirmBubbles();
+    state.answered = true;
+    state.unlearnedPreview = Boolean(isFromUnlearned);
+
+    // 回答表示の中身を描画
+    el.answerBadge.textContent = isFromUnlearned ? "🌱 まだ習っていないかも・せいかい" : "せいかい";
+    el.answerBadge.classList.toggle("is-unlearned", Boolean(isFromUnlearned));
+    el.answerReading.textContent = q.reading;
+
+    const chars = Array.from(q.kanji);
+
+    if (hwCheck && !isFromUnlearned) {
+      // 手書きモードの答え合わせ：自動判定バナー＋「お手本 vs あなたの字」比較表示
+      el.handwritingArea.classList.add("hidden");
+      el.kanjiGrid.classList.add("hidden");
+      el.hwVerdictBar.classList.remove("hidden");
+      el.hwCompareGrid.classList.remove("hidden");
+
+      const recText = hwCheck.items.map((it) => (it.status === "empty" ? "□" : it.recognized || "？")).join("");
+      const strokeDiffList = hwCheck.items
+        .filter((it) => it.status === "stroke_mismatch")
+        .map((it) => `「${it.expected}」${it.drawnStrokes}画→正${it.expectedStrokes}画`);
+      const strokeDiffSummary = strokeDiffList.join(" ／ ");
+      el.hwVerdictBar.classList.remove("is-perfect", "is-stroke-warn", "is-miss", "is-empty");
+      if (hwCheck.allExact) {
+        el.hwVerdictBar.classList.add("is-perfect");
+        el.hwVerdictIcon.textContent = "🎉";
+        el.hwVerdictTitle.textContent = "ぜんぶ せいかい！ すごいぞ！";
+        el.hwVerdictSub.textContent = `読み取り結果：「${recText}」が せいかい・画数とも一致しました`;
+      } else if (hwCheck.allCharMatched && hwCheck.hasStrokeMismatch) {
+        el.hwVerdictBar.classList.add("is-stroke-warn");
+        el.hwVerdictIcon.textContent = "⚠️";
+        el.hwVerdictTitle.textContent = "△ せいかいだけど、画数ちがいがあったよ！";
+        el.hwVerdictSub.textContent = `画数に注意：${strokeDiffSummary}`;
+      } else if (hwCheck.allEmpty) {
+        el.hwVerdictBar.classList.add("is-empty");
+        el.hwVerdictIcon.textContent = "✏️";
+        el.hwVerdictTitle.textContent = "お手本を見て おぼえよう！";
+        el.hwVerdictSub.textContent = "まだ書かれていないマスがありました。書きなおして挑戦もできるよ";
+      } else {
+        el.hwVerdictBar.classList.add("is-miss");
+        el.hwVerdictIcon.textContent = "👀";
+        el.hwVerdictTitle.textContent = "おしい！ お手本と見くらべてみよう";
+        el.hwVerdictSub.textContent = hwCheck.hasStrokeMismatch
+          ? `読み取り：「${recText}」 ／ せいかい：「${q.kanji}」（⚠️ 画数ちがい：${strokeDiffSummary}）`
+          : `読み取り結果：「${recText}」 ／ せいかい：「${q.kanji}」`;
+      }
+
+      if (hwCheck.engineLabel) {
+        el.hwEngineBadge.textContent = hwCheck.engineLabel;
+        el.hwEngineBadge.classList.remove("hidden");
+      } else {
+        el.hwEngineBadge.classList.add("hidden");
+      }
+
+      // 左側：正解（お手本）＋正しい画数 ／ 右側：手書き（あなたが書いた字）＋判定バッジ の2カラム表示
+      el.hwCompareGrid.classList.toggle("is-long", chars.length >= 3);
+      const refCellsHtml = hwCheck.items
+        .map((it) => {
+          const strokeLabel = it.expectedStrokes !== null ? `${it.expectedStrokes}画` : "";
+          const alertCls = it.status === "stroke_mismatch" ? "is-alert" : "";
+          return `
+            <div class="hw-ref-col">
+              <div class="hw-ref-cell"><span class="hw-ref-char">${escapeHtml(it.expected)}</span></div>
+              ${strokeLabel ? `<span class="hw-ref-stroke-badge ${alertCls}">${escapeHtml(strokeLabel)}</span>` : ""}
+            </div>
+          `;
+        })
+        .join("");
+
+      const drawnCellsHtml = hwCheck.items
+        .map((it) => {
+          const isStrokeDiff = it.status === "stroke_mismatch";
+          const cellStatusCls = isStrokeDiff ? "is-stroke-mismatch" : `is-${it.status}`;
+          const badgeHtml =
+            it.status === "exact"
+              ? `<span class="hw-cell-badge is-exact">⭕ <strong>${escapeHtml(it.recognized)}</strong></span>`
+              : isStrokeDiff
+                ? `<span class="hw-cell-badge is-stroke-mismatch" title="画数ちがい：書いた${it.drawnStrokes}画 ／ 正しい${it.expectedStrokes}画">△ <strong>${escapeHtml(it.recognized)}</strong><small class="hw-stroke-diff-tag">${it.drawnStrokes}→${it.expectedStrokes}画</small></span>`
+                : it.status === "close"
+                  ? `<span class="hw-cell-badge is-close">△ <strong>${escapeHtml(it.recognized || "？")}</strong></span>`
+                  : it.status === "empty"
+                    ? `<span class="hw-cell-badge is-empty">✏️ 未記入</span>`
+                    : `<span class="hw-cell-badge is-miss">❌ <strong>${escapeHtml(it.recognized || "？")}</strong></span>`;
+          const drawnContent = it.dataUrl
+            ? `<img class="hw-drawn-img" src="${it.dataUrl}" alt="あなたが書いた字" />`
+            : `<span class="hw-drawn-empty">未記入</span>`;
+          return `
+            <div class="hw-drawn-col">
+              <div class="hw-drawn-cell ${cellStatusCls}">${drawnContent}</div>
+              ${badgeHtml}
+            </div>
+          `;
+        })
+        .join("");
+
+      el.hwCompareGrid.innerHTML = `
+        <div class="hw-compare-pane is-ref">
+          <span class="hw-pane-title">お手本（せいかい）</span>
+          <div class="hw-pane-cells">${refCellsHtml}</div>
+        </div>
+        <div class="hw-compare-pane is-drawn">
+          <span class="hw-pane-title">あなたが書いた字</span>
+          <div class="hw-pane-cells">${drawnCellsHtml}</div>
+        </div>
+      `;
+
+      // 読み取り結果に応じて自動的に「かけた！」「まちがえた」を判定・記録する（画数違いありの場合は△注意つき正解）
+      applyHandwritingAutoJudge(hwCheck.allCharMatched ? "correct" : "retry", {
+        strokeMismatch: Boolean(hwCheck.allCharMatched && hwCheck.hasStrokeMismatch)
+      });
+    } else {
+      // 紙とえんぴつモード、または回答前「まだ習っていない」表示
+      el.handwritingArea.classList.add("hidden");
+      el.hwVerdictBar.classList.add("hidden");
+      el.hwCompareGrid.classList.add("hidden");
+      el.judgeHwAuto.classList.add("hidden");
+      el.kanjiGrid.classList.remove("hidden");
+      el.kanjiGrid.classList.toggle("is-long", chars.length >= 3);
+      el.kanjiGrid.innerHTML = chars
+        .map((ch) => `<div class="kanji-cell"><span class="kanji-char">${escapeHtml(ch)}</span></div>`)
+        .join("");
+
+      state.hwAutoJudged = false;
+      state.hwCurrentOutcome = null;
+      el.judgePrompt.textContent = "紙に書いた漢字と 見くらべてえらんでね";
+    }
+
+    el.answerFullSentence.innerHTML =
+      `${escapeHtml(q.before)}<span class="answer-highlight">${escapeHtml(q.kanji)}</span>${escapeHtml(q.after)}`;
+    el.answerNote.textContent = q.note;
+
+    // 問題を上部へコンパクト移動し、正解を大きく中央表示
+    el.stageCard.classList.add("is-revealed");
+    el.beforeAnswerActions.classList.add("hidden");
+    el.answerPanel.classList.remove("hidden");
+
+    const isHwAutoMode = Boolean(hwCheck && !isFromUnlearned);
+    el.judgeHwAuto.classList.toggle("hidden", !isHwAutoMode);
+    el.judgeNormal.classList.toggle("hidden", isHwAutoMode || Boolean(isFromUnlearned));
+    el.judgeUnlearnedDone.classList.toggle("hidden", !isFromUnlearned);
+    if (document.activeElement && document.activeElement.tagName === "BUTTON") {
+      document.activeElement.blur();
+    }
+  }
+
+  // 手書きモード自動判定のステータス＆訂正ボタン表示を更新
+  function updateHwAutoJudgeUI(isOverridden) {
+    const isCorrect = state.hwCurrentOutcome === "correct";
+    const isStrokeWarn = isCorrect && state.hwCurrentStrokeWarn && !isOverridden;
+    const entry = state.history.length > 0 ? state.history[state.history.length - 1] : null;
+    const keptSolved = Boolean(state.isPracticeMode && entry && entry.prevStatus === "solved");
+
+    el.hwAutoStatusMsg.classList.remove("is-correct", "is-warn", "is-retry");
+    el.hwAutoStatusMsg.classList.add(isStrokeWarn ? "is-warn" : isCorrect ? "is-correct" : "is-retry");
+
+    if (isOverridden) {
+      el.hwAutoStatusMsg.textContent = isCorrect
+        ? "⭕ 「かけた！」（クリア）に訂正しました！"
+        : keptSolved
+          ? "🔁 「まちがえた」に訂正しました（クリア済みのまま維持します）"
+          : "🔁 「まちがえた」（にがて復習）に訂正しました";
+    } else if (isStrokeWarn) {
+      el.hwAutoStatusMsg.textContent = "△ 自動判定：「かけた！」（⚠️ 画数ちがいあり）で記録しました";
+    } else {
+      el.hwAutoStatusMsg.textContent = isCorrect
+        ? "⭕ 自動判定：「かけた！」（クリア）で記録しました"
+        : keptSolved
+          ? "🔁 自動判定：「まちがえた」（クリア済みのまま維持します）"
+          : "🔁 自動判定：「まちがえた」（にがて）で記録しました";
+    }
+
+    // 判定が違っていたときにすぐ逆の結果へ訂正できるボタンを表示
+    el.btnHwOverrideCorrect.classList.toggle("hidden", isCorrect);
+    el.btnHwOverrideRetry.classList.toggle("hidden", !isCorrect);
+  }
+
+  // 手書きモード：読み取り結果から「かけた！」「まちがえた」を自動で確定・記録する
+  function applyHandwritingAutoJudge(outcome, opts) {
+    const q = state.currentQuestion;
+    if (!q) return;
+
+    const prevStatus = getQuestionStatus(q.id);
+    const keepSolved = state.isPracticeMode && prevStatus === "solved";
+    const strokeMismatch = Boolean(opts && opts.strokeMismatch);
+    const solvedLogRecord = recordStudySolved(1, studyTracker.courseKey, new Date(), true);
+
+    state.history.push({
+      question: q,
+      prevStatus,
+      prevWeakness: snapshotKanjiWeakness(q),
+      outcome,
+      solvedLogRecord,
+      prevCompletedCount: state.completedCount,
+      prevStars: state.stars,
+      prevCombo: state.combo,
+      prevMaxCombo: state.maxCombo
+    });
+    state.results.push({ question: q, outcome });
+
+    if (outcome === "correct") {
+      setQuestionStatus(q.id, "solved");
+      state.combo += 1;
+      state.maxCombo = Math.max(state.maxCombo, state.combo);
+      state.stars += state.combo >= 3 ? 2 : 1;
+      el.hudStars.textContent = `⭐ ${state.stars}`;
+      updateComboBadge();
+      if (!strokeMismatch) confetti.launch(26);
+    } else {
+      // クリア済み問題の漢字練習では、間違えてもクリア済みのまま維持する
+      if (!keepSolved) {
+        setQuestionStatus(q.id, "review");
+        bumpKanjiWeakness(q, 1);
+      }
+      state.combo = 0;
+      updateComboBadge();
+    }
+
+    state.hwAutoJudged = true;
+    state.hwCurrentOutcome = outcome;
+    state.hwCurrentStrokeWarn = strokeMismatch;
+    updateHwAutoJudgeUI(false);
+  }
+
+  // 手書きモード：自動判定の結果を「かけた！」⇄「まちがえた」へ訂正する（スナップショット復元→再適用でズレ防止）
+  function overrideHandwritingOutcome(newOutcome) {
+    if (!state.hwAutoJudged || state.transitioning || state.history.length === 0) return;
+    if (newOutcome === state.hwCurrentOutcome) return;
+
+    const entry = state.history[state.history.length - 1];
+    const q = entry.question;
+    const keepSolved = state.isPracticeMode && entry.prevStatus === "solved";
+
+    // まず判定前の状態へ完全に巻き戻す
+    setQuestionStatus(q.id, entry.prevStatus);
+    restoreKanjiWeakness(entry.prevWeakness);
+    state.stars = entry.prevStars;
+    state.combo = entry.prevCombo;
+    state.maxCombo = entry.prevMaxCombo;
+
+    // 訂正後の結果を再適用する
+    if (newOutcome === "correct") {
+      setQuestionStatus(q.id, "solved");
+      state.combo += 1;
+      state.maxCombo = Math.max(state.maxCombo, state.combo);
+      state.stars += state.combo >= 3 ? 2 : 1;
+      sfx.correct(state.combo);
+      confetti.launch(24);
+    } else {
+      if (!keepSolved) {
+        setQuestionStatus(q.id, "review");
+        bumpKanjiWeakness(q, 1);
+      }
+      state.combo = 0;
+      sfx.retry();
+    }
+
+    entry.outcome = newOutcome;
+    if (state.results.length > 0) {
+      state.results[state.results.length - 1].outcome = newOutcome;
+    }
+
+    el.hudStars.textContent = `⭐ ${state.stars}`;
+    updateComboBadge();
+    state.hwCurrentOutcome = newOutcome;
+    updateHwAutoJudgeUI(true);
+  }
+
+  // 手書き自動判定後に「つぎの問題へ すすむ / 他の漢字も練習する」を押した時
+  function advanceAfterHwAuto() {
+    if (!state.hwAutoJudged || state.transitioning) return;
+    state.transitioning = true;
+    state.hwAutoJudged = false;
+    state.hwCurrentOutcome = null;
+    state.hwCurrentStrokeWarn = false;
+    clearAllConfirmBubbles();
+    sfx.click();
+    if (state.isPracticeMode) {
+      returnToPokedexFromPractice();
+      return;
+    }
+    proceedToNext(true);
+  }
+
+  // 手書き自動判定後に「まだ習っていない」へ訂正してカウントせず次へ進む
+  function markHwAutoAsUnlearned() {
+    if (!state.hwAutoJudged || state.transitioning || state.history.length === 0) return;
+    state.transitioning = true;
+
+    const entry = state.history[state.history.length - 1];
+    const q = entry.question;
+    rollbackStudySolved(entry.solvedLogRecord);
+    setQuestionStatus(q.id, entry.prevStatus);
+    restoreKanjiWeakness(entry.prevWeakness);
+    state.stars = entry.prevStars;
+    state.combo = entry.prevCombo;
+    state.maxCombo = entry.prevMaxCombo;
+
+    setQuestionStatus(q.id, "unlearned");
+    entry.outcome = "unlearned";
+    if (state.results.length > 0) {
+      state.results[state.results.length - 1].outcome = "unlearned";
+    }
+    el.hudStars.textContent = `⭐ ${state.stars}`;
+    updateComboBadge();
+
+    state.hwAutoJudged = false;
+    state.hwCurrentOutcome = null;
+    state.hwCurrentStrokeWarn = false;
+    clearAllConfirmBubbles();
+    sfx.unlearned();
+    proceedToNext(false);
+  }
+
+  // 「回答を見る」または手書きモード「こたえあわせ」押下
+  async function revealAnswer() {
+    if (state.answered || state.transitioning || state.hwRecognizing || !state.currentQuestion) return;
+
+    clearQuitConfirm();
+
+    if (state.inputMode !== "handwriting" || !HW || state.hwPads.length === 0) {
+      clearRevealConfirm();
+      sfx.reveal();
+      displayAnswerAndExplanation(false, null);
+      return;
+    }
+
+    // 未入力のマスがある場合、1回目は吹き出しで確認し、2回目の押下で送信する
+    const hasEmptyPad = state.hwPads.some((p) => !p.hasInk());
+    if (hasEmptyPad && !state.confirmEmptyReveal) {
+      const allEmpty = state.hwPads.every((p) => !p.hasInk());
+      state.confirmEmptyReveal = true;
+      if (el.revealConfirmText) {
+        el.revealConfirmText.textContent = allEmpty
+          ? "未入力ですが、答えを送信していいですか？"
+          : "未入力のマスがありますが、答えを送信していいですか？";
+      }
+      if (el.revealConfirmBubble) el.revealConfirmBubble.classList.remove("hidden");
+      el.revealBtn.classList.add("is-confirming");
+      sfx.click();
+      return;
+    }
+    clearRevealConfirm();
+
+    const q = state.currentQuestion;
+    const chars = Array.from(q.kanji);
+    clearHintNudge();
+    state.hwRecognizing = true;
+    el.revealBtn.disabled = true;
+    el.revealBtnLabel.textContent = "🔍 よみとり中...";
+    state.hwPads.forEach((p) => p.setDisabled(true));
+
+    try {
+      const results = await Promise.all(
+        chars.map(async (expected, idx) => {
+          const pad = state.hwPads[idx];
+          const expectedStrokes = HW.getStandardStrokeCount ? HW.getStandardStrokeCount(expected) : null;
+          if (!pad || !pad.hasInk()) {
+            return {
+              expected,
+              recognized: "",
+              candidates: [],
+              status: "empty",
+              dataUrl: "",
+              engine: "empty",
+              drawnStrokes: 0,
+              expectedStrokes
+            };
+          }
+          const strokes = pad.getStrokes();
+          const dataUrl = pad.toDataURL();
+          const res = await HW.recognizeChar(strokes, pad.getLogicalSize(), ALL_ANSWER_CHARS);
+          const evalInfo = HW.evaluateCharResult
+            ? HW.evaluateCharResult(expected, res.char, res.candidates, strokes.length)
+            : {
+                status: res.char === expected ? "exact" : res.candidates.slice(1, 3).includes(expected) ? "close" : "miss",
+                expectedStrokes,
+                drawnStrokes: strokes.length
+              };
+          return {
+            expected,
+            recognized: res.char,
+            candidates: res.candidates,
+            status: evalInfo.status,
+            dataUrl,
+            engine: res.engine,
+            drawnStrokes: evalInfo.drawnStrokes,
+            expectedStrokes: evalInfo.expectedStrokes
+          };
+        })
+      );
+
+      // 読み取り途中で画面遷移・問題切替が起きていたら描画を破棄
+      if (state.currentQuestion !== q || el.screenPlay.classList.contains("hidden")) {
+        return;
+      }
+
+      const allExact = results.every((it) => it.status === "exact");
+      const allCharMatched = results.every((it) => it.status === "exact" || it.status === "stroke_mismatch");
+      const hasStrokeMismatch = results.some((it) => it.status === "stroke_mismatch");
+      const allEmpty = results.every((it) => it.status === "empty");
+      const usedOnline = results.some((it) => it.engine === "online");
+      const usedOffline = results.some((it) => it.engine === "offline");
+      const engineLabel = usedOnline
+        ? "📡 オンライン読み取り"
+        : usedOffline
+          ? "💻 オフライン読み取り"
+          : "";
+
+      if (allExact) sfx.correct(state.combo + 1);
+      else if (allCharMatched && hasStrokeMismatch) sfx.reveal();
+      else if (allEmpty) sfx.reveal();
+      else sfx.retry();
+
+      displayAnswerAndExplanation(false, { items: results, allExact, allCharMatched, hasStrokeMismatch, allEmpty, engineLabel });
+    } finally {
+      state.hwRecognizing = false;
+      el.revealBtn.disabled = false;
+      el.revealBtnLabel.textContent = "🔍 こたえあわせ";
+    }
+  }
+
+  // 手書きモードで答え合わせ後に「書きなおす」を押した時（自動記録を取り消して再入力）
+  function rewriteHandwriting() {
+    if (!state.answered || state.transitioning || state.inputMode !== "handwriting") return;
+    if (state.hwAutoJudged && state.history.length > 0) {
+      const entry = state.history.pop();
+      state.results.pop();
+      rollbackStudySolved(entry.solvedLogRecord);
+      setQuestionStatus(entry.question.id, entry.prevStatus);
+      restoreKanjiWeakness(entry.prevWeakness);
+      state.completedCount = entry.prevCompletedCount;
+      state.stars = entry.prevStars;
+      state.combo = entry.prevCombo;
+      state.maxCombo = entry.prevMaxCombo;
+      el.hudStars.textContent = `⭐ ${state.stars}`;
+      updateComboBadge();
+    }
+    sfx.click();
+    state.answered = false;
+    state.hwAutoJudged = false;
+    state.hwCurrentOutcome = null;
+    state.hwCurrentStrokeWarn = false;
+    clearAllConfirmBubbles();
+    el.stageCard.classList.remove("is-revealed");
+    el.answerPanel.classList.add("hidden");
+    el.handwritingArea.classList.remove("hidden");
+    el.beforeAnswerActions.classList.remove("hidden");
+    state.hwPads.forEach((p) => {
+      p.setDisabled(false);
+      p.clear();
+      p.resize();
+    });
+    scheduleHintNudge();
+  }
+
+  // 回答前に「まだ習っていない」を押した時：未習登録して回答と解説を表示（カウントは増やさない）
+  function handleUnlearnedBeforeAnswer() {
+    if (state.answered || state.transitioning || state.hwRecognizing || !state.currentQuestion) return;
+    const q = state.currentQuestion;
+    state.history.push({
+      question: q,
+      prevStatus: getQuestionStatus(q.id),
+      prevWeakness: snapshotKanjiWeakness(q),
+      outcome: "unlearned",
+      prevCompletedCount: state.completedCount,
+      prevStars: state.stars,
+      prevCombo: state.combo,
+      prevMaxCombo: state.maxCombo
+    });
+    setQuestionStatus(q.id, "unlearned");
+    state.results.push({ question: q, outcome: "unlearned" });
+    sfx.unlearned();
+    displayAnswerAndExplanation(true);
+  }
+
+  // 次の問題へ進む共通処理（countIncrement: 通常回答ならtrue、未習ならfalse）
+  function proceedToNext(countIncrement) {
+    if (countIncrement) {
+      state.completedCount += 1;
+    }
+
+    if (state.completedCount >= state.targetCount || state.reserveQueue.length === 0) {
+      state.currentQuestion = null;
+      if (state.isPracticeMode) {
+        returnToPokedexFromPractice();
+        return;
+      }
+      showResult(false);
+      return;
+    }
+
+    state.currentQuestion = state.reserveQueue.shift();
+    renderQuestion();
+  }
+
+  // 回答後の判定ボタン（outcome: "correct" | "retry" | "unlearned"）
+  function recordOutcome(outcome) {
+    if (state.transitioning || !state.currentQuestion) return;
+    state.transitioning = true;
+
+    const q = state.currentQuestion;
+    const prevStatus = getQuestionStatus(q.id);
+    const keepSolved = state.isPracticeMode && prevStatus === "solved";
+    const solvedLogRecord = outcome !== "unlearned"
+      ? recordStudySolved(1, studyTracker.courseKey, new Date(), true)
+      : null;
+
+    state.history.push({
+      question: q,
+      prevStatus,
+      prevWeakness: snapshotKanjiWeakness(q),
+      outcome,
+      solvedLogRecord,
+      prevCompletedCount: state.completedCount,
+      prevStars: state.stars,
+      prevCombo: state.combo,
+      prevMaxCombo: state.maxCombo
+    });
+    state.results.push({ question: q, outcome });
+
+    if (outcome === "correct") {
+      setQuestionStatus(q.id, "solved");
+      state.combo += 1;
+      state.maxCombo = Math.max(state.maxCombo, state.combo);
+      state.stars += state.combo >= 3 ? 2 : 1;
+      el.hudStars.textContent = `⭐ ${state.stars}`;
+      updateComboBadge();
+      el.btnCorrect.classList.add("is-celebrating");
+      el.btnCorrect.querySelector(".judge-main").textContent = "✨ せいかい！";
+      sfx.correct(state.combo);
+      confetti.launch(26);
+    } else if (outcome === "retry") {
+      // クリア済み問題の漢字練習では、間違えてもクリア済みのまま維持する
+      if (!keepSolved) {
+        setQuestionStatus(q.id, "review");
+        bumpKanjiWeakness(q, 1);
+      }
+      state.combo = 0;
+      updateComboBadge();
+      sfx.retry();
+    } else {
+      // 回答後の「まだ習っていないかも」：未習登録し、問題数カウントを増やさず次へ
+      setQuestionStatus(q.id, "unlearned");
+      sfx.unlearned();
+    }
+
+    // かけた！押下後は正解演出が見やすいようにウェイトを長めに確保
+    const waitMs = outcome === "correct" ? 950 : 240;
+    const shouldIncrement = outcome !== "unlearned";
+    setTimeout(() => {
+      proceedToNext(shouldIncrement);
+    }, waitMs);
+  }
+
+  // 前の問題に戻る（直前の判定・記録・コンボ・星を完全に巻き戻す）
+  function goToPreviousQuestion() {
+    if (state.transitioning || state.history.length === 0) return;
+    const prev = state.history.pop();
+    state.results.pop();
+
+    // いま表示していた問題は出題キュー先頭に戻して失われないようにする
+    if (state.currentQuestion) {
+      state.reserveQueue.unshift(state.currentQuestion);
+    }
+
+    // 直前の問題の進捗・にがて度・解いた問題数・スコアを元に戻す
+    rollbackStudySolved(prev.solvedLogRecord);
+    setQuestionStatus(prev.question.id, prev.prevStatus);
+    restoreKanjiWeakness(prev.prevWeakness);
+    state.completedCount = prev.prevCompletedCount;
+    state.stars = prev.prevStars;
+    state.combo = prev.prevCombo;
+    state.maxCombo = prev.prevMaxCombo;
+    state.currentQuestion = prev.question;
+
+    sfx.click();
+    renderQuestion();
+  }
+
+  // 回答前未習の解説確認後に「つぎの問題へ すすむ」を押した時
+  function advanceAfterUnlearned() {
+    if (!state.unlearnedPreview || state.transitioning) return;
+    state.transitioning = true;
+    sfx.click();
+    proceedToNext(false); // カウントを増やさず次の問題へ
+  }
+
+  // 勉強を途中で終了する（通常モードは1回目で吹き出し確認→2回目で終了、練習モードは図鑑へ戻る）
+  function quitStudyMidway() {
+    clearRevealConfirm();
+    if (state.isPracticeMode) {
+      clearQuitConfirm();
+      sfx.click();
+      returnToPokedexFromPractice();
+      return;
+    }
+    if (!state.confirmQuit) {
+      state.confirmQuit = true;
+      if (el.quitConfirmBubble) el.quitConfirmBubble.classList.remove("hidden");
+      el.quitStudyBtn.classList.add("is-confirming");
+      sfx.click();
+      return;
+    }
+    clearQuitConfirm();
+    sfx.click();
+    if (state.results.length === 0) {
+      switchScreen("start");
+      return;
+    }
+    showResult(true);
+  }
+
+  // ---------- リザルト画面 ----------
+  function showResult(isMidwayQuit) {
+    const attempted = state.results.filter((r) => r.outcome !== "unlearned");
+    const correctCount = state.results.filter((r) => r.outcome === "correct").length;
+    const missedQuestions = state.results.filter((r) => r.outcome === "retry").map((r) => r.question);
+    const unlearnedCount = state.results.filter((r) => r.outcome === "unlearned").length;
+    const denom = attempted.length;
+    const rate = denom > 0 ? correctCount / denom : 0;
+
+    el.resultKicker.textContent = isMidwayQuit ? "GOOD WORK!" : "STAGE CLEAR!";
+
+    let rank = isMidwayQuit ? "ここまでよくがんばったね！" : "ナイスチャレンジ！";
+    let starsIcon = "⭐";
+    let summary = `小4漢字クリア状況：${getMasteredKanjiSet().size} / 202字`;
+
+    if (denom === 0) {
+      rank = "チェック完了！";
+      starsIcon = "🌱";
+      summary = `${unlearnedCount}問を「まだ習っていないかも」に登録しました。学校で習ったら図鑑から練習できるよ！`;
+    } else if (!isMidwayQuit && rate === 1) {
+      rank = "パーフェクト！熟語マスター！";
+      starsIcon = "⭐⭐⭐";
+      summary = `挑戦した ${denom}問すべてクリア！小4漢字 ${getMasteredKanjiSet().size} / 202字 達成！`;
+    } else if (rate >= 0.7) {
+      rank = isMidwayQuit ? "途中までバッチリがんばったね！" : "すごいぞ！漢字ナイト！";
+      starsIcon = "⭐⭐";
+      summary = `たくさん書けたね！小4漢字 ${getMasteredKanjiSet().size} / 202字 クリア中！`;
+    }
+
+    el.resultRank.textContent = rank;
+    el.resultStarsDisplay.textContent = starsIcon;
+    el.resultSummary.textContent = summary;
+    el.metricScore.textContent = `${correctCount} / ${denom}`;
+    el.metricCombo.textContent = `${state.maxCombo}れんぞく`;
+    el.metricStars.textContent = `${state.stars}`;
+
+    // ふりかえり一覧
+    el.resultList.innerHTML = "";
+    state.results.forEach(({ question, outcome }) => {
+      const li = document.createElement("li");
+      li.className = "result-item";
+      const fullText = `${question.before}${question.kanji}${question.after}`;
+      const badgeClass = outcome === "correct" ? "is-ok" : outcome === "retry" ? "is-miss" : "is-unlearned";
+      const badgeText = outcome === "correct" ? "⭕ かけた" : outcome === "retry" ? "🔁 まちがえた" : "🌱 まだ習っていないかも";
+      li.innerHTML = `
+        <div class="result-item-left">
+          <span class="result-kanji-pill">${escapeHtml(question.kanji)}</span>
+          <div class="result-item-text">
+            <div class="result-item-reading">${escapeHtml(question.reading)}</div>
+            <div class="result-item-sentence">${escapeHtml(fullText)}</div>
+          </div>
+        </div>
+        <span class="result-status ${badgeClass}">${badgeText}</span>
+      `;
+      el.resultList.appendChild(li);
+    });
+
+    if (missedQuestions.length > 0) {
+      el.missedCount.textContent = String(missedQuestions.length);
+      el.reviewMissedBtn.classList.remove("hidden");
+      el.reviewMissedBtn.onclick = () => startGame(missedQuestions, getCourseLabel("review"), { courseKey: "review" });
+    } else {
+      el.reviewMissedBtn.classList.add("hidden");
+    }
+
+    state.transitioning = false;
+    state.resultShownAt = Date.now();
+    flushStudyTime();
+    const sessionSecSnapshot = studyTracker.sessionElapsedSec;
+    const sessionCourseSnapshot = studyTracker.courseKey;
+    switchScreen("result");
+    if (attempted.length > 0 && sheetSync.autoSend && sheetSync.url) {
+      sendStudyLogToSheet(isMidwayQuit ? "midway" : "session", {
+        courseKey: sessionCourseSnapshot,
+        sessionSolved: attempted.length,
+        sessionCorrect: correctCount,
+        sessionSec: sessionSecSnapshot
+      }, false);
+    }
+    sfx.clear();
+    if (!isMidwayQuit && denom > 0 && rate >= 0.7) {
+      confetti.launch(65);
+    }
+  }
+
+  // ==========================================================================
+  // A4プリント問題集モード（印刷時に問題集Noを登録・一覧から解答確認/印刷）
+  // ==========================================================================
+  function openPrintScreen(tabName) {
+    state.activePrintTab = tabName || "create";
+    // 回答を見るタブを開く際は初期状態で回答を非表示にする
+    state.expandedAnswerNos.clear();
+    switchScreen("print");
+    renderPrintTabs();
+    renderPrintHistory();
+  }
+
+  function renderPrintTabs() {
+    el.printTabButtons.forEach((btn) => {
+      const active = btn.dataset.printTab === state.activePrintTab;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    el.printPaneCreate.classList.toggle("hidden", state.activePrintTab !== "create");
+    el.printPaneLookup.classList.toggle("hidden", state.activePrintTab !== "lookup");
+  }
+
+  function getPrintPool(source) {
+    if (source === "unseen") return getUnseenQuestions("all");
+    if (source === "general") return DATA.questions.filter((q) => q.category === "general");
+    if (source === "prefecture") return DATA.questions.filter((q) => q.category === "prefecture");
+    if (source === "review") return DATA.questions.filter((q) => progress.reviewIds.has(q.id));
+    return DATA.questions.slice();
+  }
+
+  function getPrintSourceLabel(source) {
+    const map = {
+      general: "基本の熟語",
+      unseen: "まだ解いていない熟語",
+      prefecture: "都道府県・地名",
+      review: "にがて問題",
+      all: "全問題"
+    };
+    return map[source] || "基本の熟語";
+  }
+
+  function getNextSheetNoPreview() {
+    return `P-${String(sheetStore.nextSeq).padStart(3, "0")}`;
+  }
+
+  // 下書き問題集を作成（この時点ではまだ問題集Noを登録しない）
+  function generatePrintableSheet() {
+    const source = el.printSourceSelect.value;
+    const count = Number(el.printCountSelect.value);
+    const pool = getPrintPool(source);
+
+    if (pool.length === 0) {
+      el.printCreateNotice.textContent = "選んだ範囲に出題できる問題がありません。別の範囲を選んでください。";
+      el.printCreateNotice.classList.remove("hidden");
+      return;
+    }
+
+    el.printCreateNotice.classList.add("hidden");
+    const picked = shuffle(pool).slice(0, Math.min(count, pool.length));
+
+    state.draftSheet = {
+      sourceLabel: getPrintSourceLabel(source),
+      questionIds: picked.map((q) => q.id),
+      registeredNo: null
+    };
+
+    sfx.click();
+    renderDraftSheetPreview();
+  }
+
+  // 印刷ボタン押下時に初めて問題集Noを確定・登録する
+  function registerDraftIfNeeded() {
+    if (!state.draftSheet) return null;
+    if (state.draftSheet.registeredNo) {
+      return findSheetByNo(state.draftSheet.registeredNo);
+    }
+
+    const sheetNo = getNextSheetNoPreview();
+    sheetStore.nextSeq += 1;
+    const newSheet = {
+      no: sheetNo,
+      createdAt: formatDateTime(new Date()),
+      sourceLabel: state.draftSheet.sourceLabel,
+      questionIds: state.draftSheet.questionIds.slice()
+    };
+    sheetStore.sheets.unshift(newSheet);
+    saveSheets();
+
+    state.draftSheet.registeredNo = sheetNo;
+    renderDraftSheetPreview();
+    renderPrintHistory();
+    return newSheet;
+  }
+
+  function getSheetQuestions(sheet) {
+    return sheet.questionIds.map((id) => QUESTION_MAP.get(id)).filter(Boolean);
+  }
+
+  function renderDraftSheetPreview() {
+    const draft = state.draftSheet;
+    if (!draft) return;
+    const qs = getSheetQuestions(draft);
+
+    if (draft.registeredNo) {
+      el.genSheetNo.textContent = `問題集No：${draft.registeredNo}（登録済み）`;
+    } else {
+      el.genSheetNo.textContent = `未登録（印刷すると ${getNextSheetNoPreview()} で登録されます）`;
+    }
+    el.genSheetMeta.textContent = `${draft.sourceLabel}（${qs.length}問）`;
+
+    const isSingle = qs.length <= 10;
+    el.genSheetPreview.innerHTML = `
+      <div class="preview-q-grid ${isSingle ? "is-single" : ""}">
+        ${qs.map((q, idx) => {
+          const boxes = Array.from(q.kanji).map(() => `<span class="preview-box-cell"></span>`).join("");
+          return `
+            <div class="preview-q-item">
+              <div class="preview-q-text">
+                <span class="preview-q-num">(${idx + 1})</span>
+                ${escapeHtml(q.before)}<span class="preview-q-target">${escapeHtml(q.target)}</span>${escapeHtml(q.after)}
+              </div>
+              <div class="preview-boxes" aria-hidden="true">${boxes}</div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+    el.generatedSheetPanel.classList.remove("hidden");
+  }
+
+  function findSheetByNo(no) {
+    return sheetStore.sheets.find((s) => s.no === no) || null;
+  }
+
+  // こたえを見るタブ：問題集番号の一覧を表示（初期状態ではこたえを表示しない）
+  function renderPrintHistory() {
+    if (sheetStore.sheets.length === 0) {
+      el.printHistoryList.innerHTML = `<p class="modal-empty">まだ印刷した問題集がありません。「新しい問題集を作る」から印刷するとここに問題集Noが登録されます。</p>`;
+      return;
+    }
+
+    el.printHistoryList.innerHTML = sheetStore.sheets
+      .map((s) => {
+        const isOpen = state.expandedAnswerNos.has(s.no);
+        const qs = getSheetQuestions(s);
+        const answersHtml = isOpen
+          ? `
+            <div class="history-answer-drawer">
+              <div class="lookup-answer-list">
+                ${qs.map((q, idx) => {
+                  const isWeak = progress.reviewIds.has(q.id);
+                  return `
+                    <div class="lookup-answer-card ${isWeak ? "is-weak" : ""}">
+                      <span class="lookup-num">(${idx + 1})</span>
+                      <button type="button" class="lookup-kanji" data-zoom-id="${escapeHtml(q.id)}" title="クリックで漢字を拡大">
+                        ${escapeHtml(q.kanji)}
+                      </button>
+                      <div class="lookup-info">
+                        <div class="lookup-reading">${escapeHtml(q.reading)}</div>
+                        <div class="lookup-sentence">${escapeHtml(q.before + q.kanji + q.after)}</div>
+                      </div>
+                      <button type="button" class="weak-toggle-btn ${isWeak ? "is-active" : ""}" data-weak-id="${escapeHtml(q.id)}">
+                        ${isWeak ? "🔥 にがて中" : "🔥 にがて"}
+                      </button>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          `
+          : "";
+
+        return `
+          <div class="history-card">
+            <div class="history-card-top">
+              <div class="history-card-info">
+                <span class="history-no-pill">問題集No：${escapeHtml(s.no)}</span>
+                <span class="history-meta">${escapeHtml(s.createdAt)} ／ ${escapeHtml(s.sourceLabel)}（${qs.length}問）</span>
+              </div>
+            </div>
+            <div class="history-card-actions">
+              <button type="button" class="ghost-btn-inline" data-action="reprint-q" data-sheet-no="${escapeHtml(s.no)}">
+                ${escapeHtml(formatForGrade("🖨️ {問題用紙|もんだいようし}を{再印刷|さいいんさつ}"))}
+              </button>
+              <button type="button" class="secondary-btn-sm toggle-ans-btn" data-action="toggle-ans" data-sheet-no="${escapeHtml(s.no)}" aria-expanded="${isOpen}">
+                <span class="toggle-ans-label ${isOpen ? "is-hidden-keep-size" : ""}" ${isOpen ? 'aria-hidden="true"' : ""}>${escapeHtml(formatForGrade("👀 こたえを{表示|ひょうじ}・にがてチェック"))}</span>
+                <span class="toggle-ans-label ${isOpen ? "" : "is-hidden-keep-size"}" ${isOpen ? "" : 'aria-hidden="true"'}>🙈 こたえをとじる</span>
+              </button>
+              <button type="button" class="primary-btn-sm" data-action="print-ans" data-sheet-no="${escapeHtml(s.no)}">
+                ${escapeHtml(formatForGrade("🖨️ こたえを{印刷|いんさつ}"))}
+              </button>
+            </div>
+            ${answersHtml}
+          </div>
+        `;
+      })
+      .join("");
+
+    el.printHistoryList.querySelectorAll("[data-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sheet = findSheetByNo(btn.dataset.sheetNo);
+        if (!sheet) return;
+        const action = btn.dataset.action;
+        if (action === "print-ans") {
+          executePrintSheet(sheet, "answers");
+        } else if (action === "toggle-ans") {
+          sfx.click();
+          if (state.expandedAnswerNos.has(sheet.no)) {
+            state.expandedAnswerNos.delete(sheet.no);
+          } else {
+            state.expandedAnswerNos.add(sheet.no);
+          }
+          renderPrintHistory();
+        } else if (action === "reprint-q") {
+          executePrintSheet(sheet, "questions");
+        }
+      });
+    });
+
+    // 漢字クリックで拡大モーダルを表示
+    el.printHistoryList.querySelectorAll("[data-zoom-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfx.click();
+        openZoomModal(btn.dataset.zoomId);
+      });
+    });
+
+    // こたえカード内の「にがて」マーク切り替え
+    el.printHistoryList.querySelectorAll("[data-weak-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nowWeak = toggleWeakMarkForQuestion(btn.dataset.weakId);
+        if (nowWeak) sfx.retry();
+        else sfx.click();
+        renderPrintHistory();
+      });
+    });
+  }
+
+  // ---------- 漢字拡大モーダル ----------
+  function openZoomModal(questionId) {
+    const q = QUESTION_MAP.get(questionId);
+    if (!q) return;
+    state.zoomQuestionId = q.id;
+
+    el.zoomReading.textContent = `読み：${q.reading}`;
+    const chars = Array.from(q.kanji);
+    el.zoomKanjiGrid.classList.toggle("is-long", chars.length >= 3);
+    el.zoomKanjiGrid.innerHTML = chars
+      .map((ch) => `<div class="kanji-cell"><span class="kanji-char">${escapeHtml(ch)}</span></div>`)
+      .join("");
+    el.zoomSentence.innerHTML = `${escapeHtml(q.before)}<span class="answer-highlight">${escapeHtml(q.kanji)}</span>${escapeHtml(q.after)}`;
+    el.zoomNote.textContent = q.note;
+
+    updateZoomWeakButton();
+    el.zoomModal.classList.remove("hidden");
+  }
+
+  function updateZoomWeakButton() {
+    if (!state.zoomQuestionId) return;
+    const isWeak = progress.reviewIds.has(state.zoomQuestionId);
+    el.zoomWeakBtn.classList.toggle("is-active", isWeak);
+    el.zoomWeakBtn.textContent = isWeak ? "🔥 にがてマーク中（外す）" : "🔥 にがてマークをつける";
+  }
+
+  function closeZoomModal() {
+    el.zoomModal.classList.add("hidden");
+    state.zoomQuestionId = null;
+  }
+
+  // A4印刷用HTMLを構築して window.print() を実行（印刷当日の日付を自動入力）
+  function executePrintSheet(sheet, mode) {
+    if (!sheet) return;
+    const qs = getSheetQuestions(sheet);
+    const isSingle = qs.length <= 10;
+    const printDateText = formatJapaneseDate(new Date());
+
+    if (mode === "questions") {
+      el.printSheetArea.innerHTML = `
+        <div class="a4-header">
+          <div>
+            <h1 class="a4-title">小学4年生 漢字 熟語プリント</h1>
+            <p class="a4-sub">下線のあるひらがなを、右のマスに漢字で書きましょう。（${escapeHtml(sheet.sourceLabel)}）</p>
+          </div>
+          <div class="a4-sheet-no">問題集No：${escapeHtml(sheet.no)}</div>
+        </div>
+        <div class="a4-meta-bar">
+          <span>日づけ：${escapeHtml(printDateText)}</span>
+          <span class="a4-name-line">なまえ：</span>
+          <span class="a4-score-box">てんすう：　　　 / ${qs.length}</span>
+        </div>
+        <div class="a4-q-grid ${isSingle ? "is-single" : ""}">
+          ${qs.map((q, idx) => {
+            const boxes = Array.from(q.kanji).map(() => `<span class="a4-box"></span>`).join("");
+            return `
+              <div class="a4-q-row">
+                <div class="a4-q-left">
+                  <span class="a4-q-num">(${idx + 1})</span>${escapeHtml(q.before)}<span class="a4-q-target">${escapeHtml(q.target)}</span>${escapeHtml(q.after)}
+                </div>
+                <div class="a4-write-boxes">${boxes}</div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+        <div class="a4-footer">
+          こたえ合わせはアプリの「📋 作った問題集のこたえを見る・印刷する」から「${escapeHtml(sheet.no)}」を選んでね！ ／ 印刷日：${escapeHtml(printDateText)}
+        </div>
+      `;
+    } else {
+      el.printSheetArea.innerHTML = `
+        <div class="a4-header">
+          <div>
+            <h1 class="a4-title">小学4年生 漢字 熟語プリント【こたえ】</h1>
+            <p class="a4-sub">トメ・ハネ・形をしっかり見くらべて丸つけしよう！</p>
+          </div>
+          <div class="a4-sheet-no">問題集No：${escapeHtml(sheet.no)}（こたえ）</div>
+        </div>
+        <div class="a4-ans-grid">
+          ${qs.map((q, idx) => `
+            <div class="a4-ans-row">
+              <span class="a4-ans-num">(${idx + 1})</span>
+              <span class="a4-ans-kanji">${escapeHtml(q.kanji)}</span>
+              <div class="a4-ans-detail">
+                <div class="a4-ans-reading">${escapeHtml(q.reading)}</div>
+                <div>${escapeHtml(q.before + q.kanji + q.after)}</div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+        <div class="a4-footer">
+          漢字クエスト 小4 ／ 問題集No：${escapeHtml(sheet.no)} ／ 印刷日：${escapeHtml(printDateText)}
+        </div>
+      `;
+    }
+
+    window.print();
+  }
+
+  // 図鑑・学習記録から特定の1問をピンポイントで練習し直す
+  function practiceSingleQuestion(questionId) {
+    const q = QUESTION_MAP.get(questionId);
+    if (!q) return;
+    state.practiceReturnTab = state.activeModalTab;
+    state.practiceReturnChar = state.selectedPokedexChar;
+    el.manageModal.classList.add("hidden");
+    startGame([q], "漢字を練習", { isPractice: true });
+  }
+
+  // ---------- 図鑑・学習記録・学習分析モーダル ----------
+  function openManageModal(tabName, keepChar) {
+    flushStudyTime();
+    state.activeModalTab = tabName || "pokedex";
+    state.selectedPokedexChar = keepChar || null;
+    el.manageModal.classList.remove("hidden");
+    renderModal();
+  }
+
+  function closeManageModal() {
+    el.manageModal.classList.add("hidden");
+    updateStartDashboard();
+    resumeStudyClockAnchor();
+  }
+
+  function getStudyCourseMeta(courseKey) {
+    return STUDY_COURSE_META.find((c) => c.key === courseKey) || STUDY_COURSE_META[0];
+  }
+
+  function getHourPeriodClass(hour) {
+    if (hour >= 6 && hour <= 11) return "is-morning";
+    if (hour >= 12 && hour <= 15) return "is-day";
+    if (hour >= 16 && hour <= 18) return "is-evening";
+    return "is-night";
+  }
+
+  function getHourPeriodLabel(hour) {
+    if (hour >= 6 && hour <= 11) return formatForGrade("{朝|あさ}");
+    if (hour >= 12 && hour <= 15) return formatForGrade("{昼|ひる}");
+    if (hour >= 16 && hour <= 18) return formatForGrade("{夕方|ゆうがた}");
+    return formatForGrade("{夜|よる}");
+  }
+
+  // 学習分析タブ（日別縦棒グラフ・時間帯別24時間グラフ・コース別ドーナツ＆横棒・最近の履歴）を描画
+  function renderAnalyticsView() {
+    const now = new Date();
+    const summary = getStudySummary(now);
+    const todayKey = getLocalDateKey(now);
+    const isSolvedMetric = state.analyticsMetric === "solved";
+    const qUnit = formatForGrade("{問|もん}");
+    const weekdays = state.studyGrade <= 1
+      ? ["にち", "げつ", "か", "すい", "もく", "きん", "ど"]
+      : ["日", "月", "火", "水", "木", "金", "土"];
+
+    // 1. 日別グラフのデータ列生成（7日 / 14日 / 今月）
+    const dailyPoints = [];
+    if (state.analyticsRange === "month") {
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      for (let day = 1; day <= daysInMonth; day++) {
+        const d = new Date(year, month, day);
+        const key = getLocalDateKey(d);
+        dailyPoints.push({
+          key,
+          label: `${day}`,
+          fullLabel: `${month + 1}/${day}(${weekdays[d.getDay()]})`,
+          sec: studyLog.daily[key] || 0,
+          solved: studyLog.dailySolved[key] || 0,
+          isToday: key === todayKey
+        });
+      }
+    } else {
+      const span = state.analyticsRange === "14d" ? 14 : 7;
+      for (let offset = span - 1; offset >= 0; offset--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+        const key = getLocalDateKey(d);
+        dailyPoints.push({
+          key,
+          label: span <= 7 ? `${d.getMonth() + 1}/${d.getDate()}(${weekdays[d.getDay()]})` : `${d.getMonth() + 1}/${d.getDate()}`,
+          fullLabel: `${d.getMonth() + 1}/${d.getDate()}(${weekdays[d.getDay()]})`,
+          sec: studyLog.daily[key] || 0,
+          solved: studyLog.dailySolved[key] || 0,
+          isToday: key === todayKey
+        });
+      }
+    }
+
+    const maxDailyVal = isSolvedMetric
+      ? Math.max(5, ...dailyPoints.map((p) => p.solved))
+      : Math.max(60, ...dailyPoints.map((p) => p.sec));
+    const dailyBarsHtml = dailyPoints
+      .map((p) => {
+        const val = isSolvedMetric ? p.solved : p.sec;
+        const pct = val > 0 ? Math.max(6, Math.round((val / maxDailyVal) * 100)) : 0;
+        const valText = val === 0
+          ? ""
+          : isSolvedMetric
+            ? `${p.solved}${qUnit}`
+            : p.sec < 60
+              ? formatForGrade(`${p.sec}{秒|びょう}`)
+              : formatForGrade(`${Math.round(p.sec / 60)}{分|ふん}`);
+        const tip = `${p.fullLabel}：${formatStudyDuration(p.sec, true)}（${p.solved}${qUnit}）`;
+        const showLabel = state.analyticsRange !== "month" || p.isToday || Number(p.label) === 1 || Number(p.label) % 5 === 0;
+        const hideCompactVal = state.analyticsRange === "month" && !p.isToday && (!isSolvedMetric ? p.sec < 60 : p.solved === 0);
+        return `
+          <div class="daily-bar-col ${p.isToday ? "is-today" : ""} ${val === 0 ? "is-empty" : ""}" title="${escapeHtml(tip)}">
+            <span class="daily-bar-val">${hideCompactVal ? "" : escapeHtml(valText)}</span>
+            <div class="daily-bar-track">
+              <div class="daily-bar-fill ${isSolvedMetric ? "is-solved-bar" : ""}" style="height:${pct}%"></div>
+            </div>
+            <span class="daily-bar-label">${showLabel ? escapeHtml(p.label) : ""}</span>
+          </div>
+        `;
+      })
+      .join("");
+
+    // 2. 時間帯別（0時〜23時）データ（時間 or 解いた問題数）
+    const hourSeries = isSolvedMetric ? studyLog.byHourSolved : studyLog.byHour;
+    const maxHourVal = Math.max(1, ...hourSeries);
+    let peakHour = -1;
+    let peakVal = 0;
+    for (let h = 0; h < 24; h++) {
+      if (hourSeries[h] > peakVal) {
+        peakVal = hourSeries[h];
+        peakHour = h;
+      }
+    }
+    const peakBadge = peakHour >= 0
+      ? formatForGrade(`⭐ ${peakHour}{時|じ}だい（${getHourPeriodLabel(peakHour)}）がいちばん{多|おお}いよ！`)
+      : formatForGrade("まだきろくがありません");
+
+    const hourBarsHtml = hourSeries
+      .map((val, h) => {
+        const pct = val > 0 ? Math.max(8, Math.round((val / maxHourVal) * 100)) : 0;
+        const cls = val > 0 ? getHourPeriodClass(h) : "";
+        const tip = formatForGrade(`${h}{時|じ}〜${h + 1}{時|じ}：`)
+          + `${formatStudyDuration(studyLog.byHour[h] || 0, true)}（${studyLog.byHourSolved[h] || 0}${qUnit}）`;
+        return `
+          <div class="hour-bar-col" title="${escapeHtml(tip)}">
+            <div class="hour-bar-fill ${cls}" style="height:${pct}%"></div>
+          </div>
+        `;
+      })
+      .join("");
+
+    // 3. コース別ドーナツ＆横棒グラフ（時間と問題数を両方表示・割合は選択中メトリクス基準）
+    const courseTotalSec = STUDY_COURSE_META.reduce((acc, c) => acc + (studyLog.byCourse[c.key] || 0), 0);
+    const courseTotalSolved = STUDY_COURSE_META.reduce((acc, c) => acc + (studyLog.byCourseSolved[c.key] || 0), 0);
+    const courseTotalMetric = isSolvedMetric ? courseTotalSolved : courseTotalSec;
+    const radius = 50;
+    const circumference = 2 * Math.PI * radius;
+    let offsetAcc = 0;
+    const donutSegments = courseTotalMetric > 0
+      ? STUDY_COURSE_META.map((c) => {
+          const val = isSolvedMetric ? (studyLog.byCourseSolved[c.key] || 0) : (studyLog.byCourse[c.key] || 0);
+          if (val <= 0) return "";
+          const ratio = val / courseTotalMetric;
+          const dash = ratio * circumference;
+          const seg = `<circle cx="64" cy="64" r="${radius}" fill="none" stroke="${c.color}" stroke-width="18" stroke-dasharray="${dash.toFixed(2)} ${circumference.toFixed(2)}" stroke-dashoffset="${(-offsetAcc).toFixed(2)}" />`;
+          offsetAcc += dash;
+          return seg;
+        }).join("")
+      : "";
+
+    const courseRowsHtml = STUDY_COURSE_META.map((c) => {
+      const sec = studyLog.byCourse[c.key] || 0;
+      const solved = studyLog.byCourseSolved[c.key] || 0;
+      const metricVal = isSolvedMetric ? solved : sec;
+      const pct = courseTotalMetric > 0 ? Math.round((metricVal / courseTotalMetric) * 100) : 0;
+      const detailText = isSolvedMetric
+        ? `${solved}${qUnit}・${formatStudyDuration(sec, true)}（${pct}%）`
+        : `${formatStudyDuration(sec, true)}・${solved}${qUnit}（${pct}%）`;
+      return `
+        <div class="course-bar-item">
+          <div class="course-bar-top">
+            <span class="course-bar-name">
+              <span class="course-color-dot" style="background:${c.color};"></span>
+              <span>${escapeHtml(formatForGrade(c.labelTpl))}</span>
+            </span>
+            <span>${escapeHtml(detailText)}</span>
+          </div>
+          <div class="course-bar-track">
+            <div class="course-bar-fill" style="width:${pct}%;background:${c.color};"></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    // 4. 最近の学習セッション履歴（最大20件・問題数と時間の両方を表示）
+    const recentHtml = studyLog.sessions.length > 0
+      ? `<ul class="session-log-list">${studyLog.sessions.slice(0, 20).map((s) => {
+          const meta = getStudyCourseMeta(s.course);
+          const period = getHourPeriodLabel(s.hour);
+          const solvedNum = Math.max(0, Math.floor(Number(s.solved) || 0));
+          return `
+            <li class="session-log-item">
+              <div class="session-log-left">
+                <span class="session-log-date">${escapeHtml(s.startAt)}（${escapeHtml(period)}）</span>
+                <span class="session-log-course" style="border-color:${meta.color};">${escapeHtml(formatForGrade(meta.labelTpl))}</span>
+              </div>
+              <div class="session-log-metrics">
+                <span class="session-log-solved">📝 ${solvedNum}${escapeHtml(qUnit)}</span>
+                <span class="session-log-dur">⏱️ ${escapeHtml(formatStudyDuration(s.sec, true))}</span>
+              </div>
+            </li>
+          `;
+        }).join("")}</ul>`
+      : `<p class="modal-empty">${escapeHtml(formatForGrade("{問題|もんだい}をとくと、ここに{学習|がくしゅう}きろくがたまっていくよ！"))}</p>`;
+
+    el.modalBody.innerHTML = `
+      <div class="analytics-wrap">
+        <div class="analytics-kpi-grid">
+          <div class="analytics-kpi is-today">
+            <span class="analytics-kpi-label">${escapeHtml(formatForGrade("⏱️ {今日|きょう}の{学習|がくしゅう}"))}</span>
+            <strong class="analytics-kpi-val">${escapeHtml(formatStudyDuration(summary.todaySec, true))}</strong>
+            <span class="analytics-kpi-sub">${escapeHtml(`📝 ${summary.todaySolved}${qUnit}`)}</span>
+          </div>
+          <div class="analytics-kpi is-month">
+            <span class="analytics-kpi-label">${escapeHtml(formatForGrade("📅 {今月|こんげつ}の{学習|がくしゅう}"))}</span>
+            <strong class="analytics-kpi-val">${escapeHtml(formatStudyDuration(summary.monthSec, false))}</strong>
+            <span class="analytics-kpi-sub">${escapeHtml(`📝 ${summary.monthSolved}${qUnit}`)}</span>
+          </div>
+          <div class="analytics-kpi is-total">
+            <span class="analytics-kpi-label">${escapeHtml(formatForGrade("🏆 トータル{学習|がくしゅう}"))}</span>
+            <strong class="analytics-kpi-val">${escapeHtml(formatStudyDuration(summary.totalSec, false))}</strong>
+            <span class="analytics-kpi-sub">${escapeHtml(`📝 ${summary.totalSolved}${qUnit}`)}</span>
+          </div>
+          <div class="analytics-kpi is-streak">
+            <span class="analytics-kpi-label">${escapeHtml(formatForGrade("🔥 {連続|れんぞく}{学習|がくしゅう}"))}</span>
+            <strong class="analytics-kpi-val">${escapeHtml(formatForGrade(`${summary.streakDays}{日|にち}`))}</strong>
+            <span class="analytics-kpi-sub">${escapeHtml(formatForGrade(`{合計|ごうけい} ${summary.totalDays}{日|にち}`))}</span>
+          </div>
+        </div>
+
+        <section class="analytics-section">
+          <div class="analytics-section-head">
+            <h3 class="analytics-section-title">${escapeHtml(formatForGrade(isSolvedMetric ? "📈 {日|ひ}ごとの といた{問題数|もんだいすう}" : "📈 {日|ひ}ごとの{学習|がくしゅう}{時間|じかん}"))}</h3>
+            <div class="analytics-controls-row">
+              <div class="pokedex-sort-group" role="group" aria-label="グラフ項目">
+                <button type="button" class="sort-pill-btn ${!isSolvedMetric ? "is-active" : ""}" data-analytics-metric="time">${escapeHtml(formatForGrade("⏱️ {時間|じかん}"))}</button>
+                <button type="button" class="sort-pill-btn ${isSolvedMetric ? "is-active" : ""}" data-analytics-metric="solved">${escapeHtml(formatForGrade("📝 {問題数|もんだいすう}"))}</button>
+              </div>
+              <div class="pokedex-sort-group" role="group" aria-label="グラフ期間">
+                <button type="button" class="sort-pill-btn ${state.analyticsRange === "7d" ? "is-active" : ""}" data-analytics-range="7d">${escapeHtml(formatForGrade("{最近|さいきん}7{日|にち}"))}</button>
+                <button type="button" class="sort-pill-btn ${state.analyticsRange === "14d" ? "is-active" : ""}" data-analytics-range="14d">${escapeHtml(formatForGrade("{最近|さいきん}14{日|にち}"))}</button>
+                <button type="button" class="sort-pill-btn ${state.analyticsRange === "month" ? "is-active" : ""}" data-analytics-range="month">${escapeHtml(formatForGrade("{今月|こんげつ}"))}</button>
+              </div>
+            </div>
+          </div>
+          <div class="daily-chart-scroll">
+            <div class="daily-chart-bars ${state.analyticsRange === "month" ? "is-month" : ""}">
+              ${dailyBarsHtml}
+            </div>
+          </div>
+        </section>
+
+        <section class="analytics-section">
+          <div class="analytics-section-head">
+            <h3 class="analytics-section-title">${escapeHtml(formatForGrade("🕒 {学習|がくしゅう}した{時間帯|じかんたい}"))}</h3>
+            <span class="analytics-section-note">${escapeHtml(peakBadge)}</span>
+          </div>
+          <div>
+            <div class="hour-chart-bars">${hourBarsHtml}</div>
+            <div class="hour-chart-axis">
+              <span>${escapeHtml(formatForGrade("0{時|じ}"))}</span>
+              <span>${escapeHtml(formatForGrade("4{時|じ}"))}</span>
+              <span>${escapeHtml(formatForGrade("8{時|じ}"))}</span>
+              <span>${escapeHtml(formatForGrade("12{時|じ}"))}</span>
+              <span>${escapeHtml(formatForGrade("16{時|じ}"))}</span>
+              <span>${escapeHtml(formatForGrade("20{時|じ}"))}</span>
+            </div>
+          </div>
+          <div class="hour-legend">
+            <span><i class="hour-dot is-morning"></i>${escapeHtml(formatForGrade("{朝|あさ}（6〜11{時|じ}）"))}</span>
+            <span><i class="hour-dot is-day"></i>${escapeHtml(formatForGrade("{昼|ひる}（12〜15{時|じ}）"))}</span>
+            <span><i class="hour-dot is-evening"></i>${escapeHtml(formatForGrade("{夕方|ゆうがた}（16〜18{時|じ}）"))}</span>
+            <span><i class="hour-dot is-night"></i>${escapeHtml(formatForGrade("{夜|よる}（19〜5{時|じ}）"))}</span>
+          </div>
+        </section>
+
+        <section class="analytics-section">
+          <div class="analytics-section-head">
+            <h3 class="analytics-section-title">${escapeHtml(formatForGrade("🎯 コースべつ{学習|がくしゅう}{時間|じかん}・{問題数|もんだいすう}"))}</h3>
+          </div>
+          <div class="course-analytics-layout">
+            <div class="course-donut-wrap">
+              <svg class="course-donut-svg" viewBox="0 0 128 128" aria-hidden="true">
+                <circle cx="64" cy="64" r="${radius}" fill="none" stroke="#ede9da" stroke-width="18" />
+                ${donutSegments}
+              </svg>
+              <div class="course-donut-center">
+                <strong>${escapeHtml(isSolvedMetric ? `${courseTotalSolved}${qUnit}` : formatStudyDuration(courseTotalSec, false))}</strong>
+                <span>${escapeHtml(isSolvedMetric ? formatStudyDuration(courseTotalSec, false) : formatForGrade(`{合計|ごうけい} ${courseTotalSolved}{問|もん}`))}</span>
+              </div>
+            </div>
+            <div class="course-bars-list">${courseRowsHtml}</div>
+          </div>
+        </section>
+
+        <section class="analytics-section">
+          <div class="analytics-section-head">
+            <h3 class="analytics-section-title">${escapeHtml(formatForGrade("📝 {最近|さいきん}の{学習|がくしゅう}{記録|きろく}"))}</h3>
+          </div>
+          ${recentHtml}
+        </section>
+      </div>
+    `;
+
+    el.modalBody.querySelectorAll("[data-analytics-metric]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.analyticsMetric = btn.dataset.analyticsMetric === "solved" ? "solved" : "time";
+        sfx.click();
+        renderModal();
+      });
+    });
+    el.modalBody.querySelectorAll("[data-analytics-range]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.analyticsRange = btn.dataset.analyticsRange;
+        sfx.click();
+        renderModal();
+      });
+    });
+  }
+
+  function renderModal() {
+    el.tabCountUnlearned.textContent = String(progress.unlearnedIds.size);
+    el.tabCountReview.textContent = String(progress.reviewIds.size);
+    el.tabCountSolved.textContent = String(progress.solvedIds.size);
+
+    el.tabButtons.forEach((btn) => {
+      const active = btn.dataset.tab === state.activeModalTab;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+
+    const isAnalytics = state.activeModalTab === "analytics";
+    el.restoreUnlearnedAllBtn.classList.toggle(
+      "hidden",
+      !(state.activeModalTab === "unlearned" && progress.unlearnedIds.size > 0)
+    );
+    if (el.resetStudyTimeBtn) {
+      el.resetStudyTimeBtn.classList.toggle("hidden", !isAnalytics);
+    }
+    el.resetAllBtn.classList.toggle("hidden", isAnalytics);
+
+    if (isAnalytics) {
+      renderAnalyticsView();
+      return;
+    }
+
+    if (state.activeModalTab === "pokedex") {
+      const mastered = getMasteredKanjiSet();
+      const list = DATA.grade4Kanji.map((ch, idx) => ({
+        ch,
+        idx,
+        mastered: mastered.has(ch),
+        weakness: getKanjiWeaknessScore(ch)
+      }));
+
+      if (state.pokedexSort === "weak") {
+        list.sort((a, b) => b.weakness - a.weakness || a.idx - b.idx);
+      }
+
+      const cells = list
+        .map(({ ch, mastered: isM, weakness: w }) => {
+          let cls = "";
+          if (w >= 3) cls = "is-weak-3";
+          else if (w === 2) cls = "is-weak-2";
+          else if (w === 1) cls = "is-weak-1";
+          else if (isM) cls = "is-mastered";
+          if (state.selectedPokedexChar === ch) cls += " is-selected";
+          const badge = w > 0 ? `<span class="weak-badge">🔥${w}</span>` : "";
+          const title = w > 0 ? `${ch}（にがて度 ${w}・クリックで単語の例を見る）` : isM ? `${ch}（クリア済み・クリックで単語の例を見る）` : `${ch}（クリックで単語の例を見る）`;
+          return `<button type="button" class="pokedex-cell ${cls}" data-pokedex-char="${escapeHtml(ch)}" title="${title}"><span class="pokedex-cell-char">${escapeHtml(ch)}</span>${badge}</button>`;
+        })
+        .join("");
+
+      // 漢字クリック時に表示する「この漢字を使った単語の例」パネル
+      let detailHtml = "";
+      if (state.selectedPokedexChar) {
+        const ch = state.selectedPokedexChar;
+        const related = DATA.questions.filter((q) => q.kanji.includes(ch));
+        const w = getKanjiWeaknessScore(ch);
+        const isM = mastered.has(ch);
+        const statusDesc = w > 0 ? `🔥 にがて度 ${w}` : isM ? "⭕ クリア済み" : "まだクリアしていません";
+        const wordRows = related
+          .map((q) => {
+            const solved = progress.solvedIds.has(q.id);
+            const maskStr = "？".repeat(Array.from(q.kanji).length);
+            const kanjiBox = solved
+              ? `<span class="pokedex-word-kanji">${escapeHtml(q.kanji)}</span>`
+              : `<span class="pokedex-word-kanji is-masked" title="クリアすると漢字が表示されます">${maskStr}</span>`;
+            const sentenceHtml = solved
+              ? escapeHtml(q.before + q.kanji + q.after)
+              : `${escapeHtml(q.before)}<span class="masked-target-inline">${escapeHtml(q.target)}</span>${escapeHtml(q.after)}`;
+            return `
+              <li class="pokedex-word-item">
+                <div class="pokedex-word-main">
+                  ${kanjiBox}
+                  <div class="pokedex-word-text">
+                    <div class="pokedex-word-reading">${escapeHtml(q.reading)}${solved ? "" : "（未クリア）"}</div>
+                    <div class="pokedex-word-sentence">${sentenceHtml}</div>
+                  </div>
+                </div>
+                <button type="button" class="practice-btn" data-practice-id="${q.id}">✍️ 漢字を練習する</button>
+              </li>
+            `;
+          })
+          .join("");
+
+        detailHtml = `
+          <div class="pokedex-detail">
+            <div class="pokedex-detail-head">
+              <div class="pokedex-detail-hero">
+                <div class="pokedex-detail-box"><span class="pokedex-detail-char">${escapeHtml(ch)}</span></div>
+                <div class="pokedex-detail-meta">
+                  <div class="pokedex-detail-title">「${escapeHtml(ch)}」を使った単語の例（${related.length}問）</div>
+                  <div class="pokedex-detail-sub">${statusDesc}</div>
+                </div>
+              </div>
+              <button type="button" class="icon-btn pokedex-detail-close-btn">✕ とじる</button>
+            </div>
+            <ul class="pokedex-word-list">${wordRows}</ul>
+          </div>
+        `;
+      }
+
+      el.modalBody.innerHTML = `
+        <div class="pokedex-toolbar">
+          <p class="pokedex-intro">
+            クリア：<strong>${mastered.size} / 202字</strong>（漢字をクリックすると単語の例が見られます）
+          </p>
+          <div class="pokedex-sort-group" role="group" aria-label="並べ替え">
+            <button type="button" class="sort-pill-btn ${state.pokedexSort === "order" ? "is-active" : ""}" data-pokedex-sort="order">あいうえお順</button>
+            <button type="button" class="sort-pill-btn ${state.pokedexSort === "weak" ? "is-active" : ""}" data-pokedex-sort="weak">🔥 にがて順</button>
+          </div>
+        </div>
+        <div class="pokedex-legend">
+          <span class="legend-chip is-mastered">クリア</span>
+          <span class="legend-chip is-weak-1">🔥1 注意</span>
+          <span class="legend-chip is-weak-2">🔥2 にがて</span>
+          <span class="legend-chip is-weak-3">🔥3+ 超にがて</span>
+        </div>
+        ${detailHtml}
+        <div class="pokedex-grid">${cells}</div>
+      `;
+
+      el.modalBody.querySelectorAll("[data-pokedex-sort]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.pokedexSort = btn.dataset.pokedexSort;
+          sfx.click();
+          renderModal();
+        });
+      });
+
+      el.modalBody.querySelectorAll("[data-pokedex-char]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const ch = btn.dataset.pokedexChar;
+          state.selectedPokedexChar = state.selectedPokedexChar === ch ? null : ch;
+          sfx.click();
+          renderModal();
+          if (state.selectedPokedexChar) {
+            el.modalBody.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        });
+      });
+
+      const closeDetailBtn = el.modalBody.querySelector(".pokedex-detail-close-btn");
+      if (closeDetailBtn) {
+        closeDetailBtn.addEventListener("click", () => {
+          state.selectedPokedexChar = null;
+          sfx.click();
+          renderModal();
+        });
+      }
+
+      el.modalBody.querySelectorAll("[data-practice-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          practiceSingleQuestion(btn.dataset.practiceId);
+        });
+      });
+      return;
+    }
+
+    const idSet =
+      state.activeModalTab === "unlearned"
+        ? progress.unlearnedIds
+        : state.activeModalTab === "review"
+          ? progress.reviewIds
+          : progress.solvedIds;
+
+    const items = Array.from(idSet)
+      .map((id) => QUESTION_MAP.get(id))
+      .filter(Boolean);
+
+    // 「にがて」タブはにがて度が高い順に並べる
+    if (state.activeModalTab === "review") {
+      items.sort((a, b) => getQuestionWeaknessScore(b) - getQuestionWeaknessScore(a));
+    }
+
+    if (items.length === 0) {
+      const emptyMsg =
+        state.activeModalTab === "unlearned"
+          ? "「まだ習っていないかも」に登録された問題はありません。"
+          : state.activeModalTab === "review"
+            ? "「にがて」に登録された問題はありません。"
+            : "まだクリア済みの問題はありません。さっそく挑戦してみよう！";
+      el.modalBody.innerHTML = `<p class="modal-empty">${emptyMsg}</p>`;
+      return;
+    }
+
+    const ul = document.createElement("ul");
+    ul.className = "manage-list";
+
+    items.forEach((q) => {
+      const li = document.createElement("li");
+      li.className = "manage-item";
+      const solved = progress.solvedIds.has(q.id);
+      const weakScore = state.activeModalTab === "review" ? getQuestionWeaknessScore(q) : 0;
+      const weakPill = weakScore > 0 ? `<span class="weak-level-pill">🔥 にがて度 ${weakScore}</span>` : "";
+      const maskStr = "？".repeat(Array.from(q.kanji).length);
+      const pillHtml = solved
+        ? `<span class="result-kanji-pill">${escapeHtml(q.kanji)}</span>`
+        : `<span class="result-kanji-pill is-masked" title="クリアすると漢字が表示されます">${maskStr}</span>`;
+      const sentenceHtml = solved
+        ? escapeHtml(q.before + q.kanji + q.after)
+        : `${escapeHtml(q.before)}<span class="masked-target-inline">${escapeHtml(q.target)}</span>${escapeHtml(q.after)}`;
+      li.innerHTML = `
+        <div class="result-item-left">
+          ${pillHtml}
+          <div class="result-item-text">
+            <div class="result-item-reading">${escapeHtml(q.reading)}${weakPill}</div>
+            <div class="result-item-sentence">${sentenceHtml}</div>
+          </div>
+        </div>
+        <div class="manage-item-actions">
+          <button type="button" class="practice-btn" data-practice-id="${q.id}">✍️ 漢字を練習する</button>
+          <button type="button" class="restore-btn" data-restore-id="${q.id}">出題に戻す</button>
+        </div>
+      `;
+      ul.appendChild(li);
+    });
+
+    el.modalBody.innerHTML = "";
+    el.modalBody.appendChild(ul);
+
+    el.modalBody.querySelectorAll("[data-practice-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        practiceSingleQuestion(btn.dataset.practiceId);
+      });
+    });
+
+    el.modalBody.querySelectorAll("[data-restore-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setQuestionStatus(btn.dataset.restoreId, "unseen");
+        sfx.click();
+        renderModal();
+        updateStartDashboard();
+      });
+    });
+  }
+
+  // ---------- イベント登録 ----------
+  function bindEvents() {
+    // チャレンジ方法（紙とえんぴつ / 手書き入力）選択
+    el.modeButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.inputMode = btn.dataset.mode === "handwriting" ? "handwriting" : "paper";
+        try {
+          window.localStorage.setItem(MODE_STORAGE_KEY, state.inputMode);
+        } catch (_) {}
+        btn.blur();
+        sfx.click();
+        syncModeUI();
+      });
+    });
+
+    // 「一度解いた問題も出す」トグルスイッチ（デフォルトOFF）
+    el.includeSolvedSwitch.addEventListener("click", () => {
+      state.includeSolved = !state.includeSolved;
+      el.includeSolvedSwitch.blur();
+      sfx.click();
+      updateStartDashboard();
+    });
+
+    // コース選択（選択後すぐにEnter/Spaceで開始できるようフォーカスを外す）
+    el.courseButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.course = btn.dataset.course;
+        el.courseButtons.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("is-selected", active);
+          b.setAttribute("aria-checked", String(active));
+        });
+        btn.blur();
+        sfx.click();
+        updateStartDashboard();
+      });
+    });
+
+    // 問題数選択（選択後すぐにEnter/Spaceで開始できるようフォーカスを外す）
+    el.countButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.questionCount = Number(btn.dataset.count);
+        el.countButtons.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("is-selected", active);
+          b.setAttribute("aria-checked", String(active));
+        });
+        btn.blur();
+        sfx.click();
+      });
+    });
+
+    // 効果音ON/OFF（設定画面内に統合）
+    el.soundToggle.addEventListener("click", () => {
+      state.soundEnabled = !state.soundEnabled;
+      try {
+        window.localStorage.setItem(SOUND_STORAGE_KEY, state.soundEnabled ? "on" : "off");
+      } catch (_) {}
+      syncSoundUI();
+      if (state.soundEnabled) sfx.click();
+    });
+
+    // トップ画面の各ステータスクリックで漢字図鑑モーダルの対応タブへ遷移
+    el.dashPokedexButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfx.click();
+        closeHeaderMenu();
+        openManageModal(btn.dataset.openPokedex || "pokedex");
+      });
+    });
+
+    // トップ画面の学習時間カードクリックで学習分析グラフを開く
+    if (el.dashAnalyticsBtn) {
+      el.dashAnalyticsBtn.addEventListener("click", () => {
+        sfx.click();
+        closeHeaderMenu();
+        openManageModal("analytics");
+      });
+    }
+
+    // タブ切替・画面スリープ・ページ離脱時に学習時間を安全にフラッシュ保存＆復帰再開
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        flushStudyTime();
+      } else {
+        resumeStudyClockAnchor();
+      }
+    });
+    window.addEventListener("pagehide", flushStudyTime);
+    window.addEventListener("beforeunload", flushStudyTime);
+
+    // スマホ用ハンバーガーメニュー開閉・メニュー外クリックで閉じる
+    if (el.menuToggleBtn && el.headerActions) {
+      el.menuToggleBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        sfx.click();
+        const isOpen = el.headerActions.classList.contains("is-open");
+        setHeaderMenuOpen(!isOpen);
+      });
+      document.addEventListener("click", (e) => {
+        if (!el.headerActions.classList.contains("is-open")) return;
+        if (!el.headerActions.contains(e.target) && !el.menuToggleBtn.contains(e.target)) {
+          closeHeaderMenu();
+        }
+      });
+    }
+
+    // ヘッダー・スタート画面ナビ
+    el.brandHomeBtn.addEventListener("click", () => {
+      sfx.click();
+      closeHeaderMenu();
+      closeZoomModal();
+      closeSettingsModal();
+      closeGradeModal();
+      if (!el.manageModal.classList.contains("hidden")) closeManageModal();
+      switchScreen("start");
+    });
+    if (el.gradeSwitchBtn) {
+      el.gradeSwitchBtn.addEventListener("click", () => {
+        sfx.click();
+        closeHeaderMenu();
+        openGradeModal();
+      });
+    }
+    if (el.gradeCloseBtn) {
+      el.gradeCloseBtn.addEventListener("click", () => {
+        sfx.click();
+        closeGradeModal();
+      });
+    }
+    if (el.gradeModal) {
+      el.gradeModal.addEventListener("click", (e) => {
+        if (e.target === el.gradeModal) closeGradeModal();
+      });
+    }
+    el.topPrintBtn.addEventListener("click", () => {
+      sfx.click();
+      closeHeaderMenu();
+      openPrintScreen("create");
+    });
+    el.homeBtn.addEventListener("click", () => {
+      sfx.click();
+      closeHeaderMenu();
+      switchScreen("start");
+    });
+    el.openPrintModeBtn.addEventListener("click", () => {
+      sfx.click();
+      openPrintScreen("create");
+    });
+    el.printBackHomeBtn.addEventListener("click", () => {
+      sfx.click();
+      switchScreen("start");
+    });
+
+    // クイズ開始
+    el.startBtn.addEventListener("click", () => startGame());
+
+    // 手書き枠内での誤ドラッグによる文字選択（青反転）を完全に防ぐ
+    if (el.handwritingArea) {
+      el.handwritingArea.addEventListener("selectstart", (e) => e.preventDefault());
+      el.handwritingArea.addEventListener("dragstart", (e) => e.preventDefault());
+    }
+
+    // 確認吹き出しの外をクリックしたらキャンセルして閉じる
+    document.addEventListener("click", (e) => {
+      if (state.confirmEmptyReveal) {
+        const inReveal =
+          (el.revealBtn && el.revealBtn.contains(e.target)) ||
+          (el.revealConfirmBubble && el.revealConfirmBubble.contains(e.target));
+        if (!inReveal) clearRevealConfirm();
+      }
+      if (state.confirmQuit) {
+        const inQuit =
+          (el.quitStudyBtn && el.quitStudyBtn.contains(e.target)) ||
+          (el.quitConfirmBubble && el.quitConfirmBubble.contains(e.target));
+        if (!inQuit) clearQuitConfirm();
+      }
+    });
+
+    // ヒントの開閉トグル
+    el.hintBtn.addEventListener("click", () => {
+      sfx.click();
+      clearAllConfirmBubbles();
+      setHintVisibility(!state.hintOpen);
+    });
+    el.hintCloseBtn.addEventListener("click", () => {
+      sfx.click();
+      setHintVisibility(false);
+    });
+
+    // 前の問題に戻る / 回答を見る / 回答前未習 / 手書き一括消去・自動判定後の操作
+    el.prevQuestionBtn.addEventListener("click", goToPreviousQuestion);
+    el.revealBtn.addEventListener("click", revealAnswer);
+    el.unlearnedBeforeBtn.addEventListener("click", handleUnlearnedBeforeAnswer);
+    el.hwClearAllBtn.addEventListener("click", () => {
+      sfx.click();
+      clearAllConfirmBubbles();
+      state.hwPads.forEach((p) => p.clear());
+      // ぜんぶけす後、5秒間書き始めなかったらヒントボタンをふんわり発光させる
+      scheduleHintNudge();
+    });
+    el.btnHwNext.addEventListener("click", advanceAfterHwAuto);
+    el.btnHwOverrideCorrect.addEventListener("click", () => overrideHandwritingOutcome("correct"));
+    el.btnHwOverrideRetry.addEventListener("click", () => overrideHandwritingOutcome("retry"));
+    el.btnHwRewrite.addEventListener("click", rewriteHandwriting);
+    el.btnHwUnlearned.addEventListener("click", markHwAutoAsUnlearned);
+
+    // 画面回転・リサイズ時に手書きCanvasを再調整＆PC/タブレット幅ならハンバーガーメニューを閉じる
+    const handleViewportResize = () => {
+      if (window.innerWidth > 680) {
+        closeHeaderMenu();
+      }
+      if (!el.screenPlay.classList.contains("hidden") && !state.answered) {
+        state.hwPads.forEach((p) => p.resize());
+      }
+    };
+    window.addEventListener("resize", handleViewportResize);
+    window.addEventListener("orientationchange", () => {
+      setTimeout(handleViewportResize, 120);
+    });
+
+    // 回答後3ボタン / 解説確認後の次へ / 途中終了
+    el.btnCorrect.addEventListener("click", () => recordOutcome("correct"));
+    el.btnRetry.addEventListener("click", () => recordOutcome("retry"));
+    el.btnUnlearnedAfter.addEventListener("click", () => recordOutcome("unlearned"));
+    el.btnNextAfterUnlearned.addEventListener("click", advanceAfterUnlearned);
+    el.quitStudyBtn.addEventListener("click", quitStudyMidway);
+
+    // キーボードショートカット（Escapeでモーダルやメニューを閉じる / Enter・Spaceで開始・回答を見る・かけた！・次へ進む）
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (state.confirmEmptyReveal || state.confirmQuit) {
+          clearAllConfirmBubbles();
+          return;
+        }
+        if (el.headerActions && el.headerActions.classList.contains("is-open")) {
+          closeHeaderMenu();
+          return;
+        }
+        if (el.gradeModal && !el.gradeModal.classList.contains("hidden")) {
+          closeGradeModal();
+          return;
+        }
+        if (!el.zoomModal.classList.contains("hidden")) {
+          closeZoomModal();
+          return;
+        }
+        if (!el.settingsModal.classList.contains("hidden")) {
+          closeSettingsModal();
+          return;
+        }
+        if (!el.manageModal.classList.contains("hidden")) {
+          closeManageModal();
+          return;
+        }
+      }
+      if (e.isComposing || e.repeat) return;
+      if (el.gradeModal && !el.gradeModal.classList.contains("hidden")) return;
+      if (!el.manageModal.classList.contains("hidden")) return;
+      if (!el.settingsModal.classList.contains("hidden")) return;
+      if (!el.zoomModal.classList.contains("hidden")) return;
+
+      const isTriggerKey = e.key === "Enter" || e.key === " " || e.code === "Space";
+      if (!isTriggerKey) return;
+
+      const active = document.activeElement;
+      const isInteractive = active && ["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA"].includes(active.tagName);
+
+      // 1. スタート画面：「もんだいを はじめる！」を実行
+      if (!el.screenStart.classList.contains("hidden")) {
+        if (isInteractive && active !== el.startBtn) return;
+        if (!el.startBtn.disabled) {
+          e.preventDefault();
+          startGame();
+        }
+        return;
+      }
+
+      // 2. プレイ画面：「回答を見る / こたえあわせ」／次へ進む／紙モードの「かけた！」
+      if (!el.screenPlay.classList.contains("hidden")) {
+        if (state.transitioning || state.hwRecognizing) return;
+        const isOtherButton =
+          isInteractive &&
+          active !== el.revealBtn &&
+          active !== el.btnCorrect &&
+          active !== el.btnHwNext &&
+          active !== el.btnNextAfterUnlearned;
+        if (isOtherButton) return;
+
+        if (!state.answered) {
+          e.preventDefault();
+          revealAnswer();
+        } else if (state.unlearnedPreview) {
+          e.preventDefault();
+          advanceAfterUnlearned();
+        } else if (state.hwAutoJudged) {
+          e.preventDefault();
+          advanceAfterHwAuto();
+        } else {
+          e.preventDefault();
+          recordOutcome("correct");
+        }
+        return;
+      }
+
+      // 3. リザルト画面（全問題終了後）：「タイトルへ もどる」でいったんタイトルへ戻る
+      if (!el.screenResult.classList.contains("hidden")) {
+        if (Date.now() - state.resultShownAt < 350) return;
+        if (isInteractive && active !== el.backTitleBtn) return;
+
+        e.preventDefault();
+        sfx.click();
+        switchScreen("start");
+      }
+    });
+
+    // リザルトからタイトルへ
+    el.backTitleBtn.addEventListener("click", () => {
+      sfx.click();
+      switchScreen("start");
+    });
+
+    // A4プリント画面のタブ・作成・印刷
+    el.printTabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activePrintTab = btn.dataset.printTab;
+        sfx.click();
+        if (state.activePrintTab === "lookup") {
+          state.expandedAnswerNos.clear();
+          renderPrintHistory();
+        }
+        renderPrintTabs();
+      });
+    });
+
+    el.generatePrintBtn.addEventListener("click", generatePrintableSheet);
+
+    // 印刷ボタンを押した時に初めて問題集Noを登録してからA4印刷する
+    el.printQuestionsBtn.addEventListener("click", () => {
+      const sheet = registerDraftIfNeeded();
+      if (sheet) executePrintSheet(sheet, "questions");
+    });
+
+    // 設定モーダル（見本漢字フォント選択・データ保存/復元・スプレッドシート連携）
+    el.settingsBtn.addEventListener("click", () => {
+      sfx.click();
+      closeHeaderMenu();
+      openSettingsModal();
+    });
+    el.settingsCloseBtn.addEventListener("click", () => {
+      sfx.click();
+      closeSettingsModal();
+    });
+    el.settingsModal.addEventListener("click", (e) => {
+      if (e.target === el.settingsModal) closeSettingsModal();
+    });
+    if (el.backupExportBtn) el.backupExportBtn.addEventListener("click", () => { sfx.click(); exportBackupFile(); });
+    if (el.backupImportBtn) el.backupImportBtn.addEventListener("click", () => { sfx.click(); importBackupFile(); });
+    if (el.backupCopyCodeBtn) el.backupCopyCodeBtn.addEventListener("click", () => { sfx.click(); copyBackupCode(); });
+    if (el.backupPasteCodeBtn) el.backupPasteCodeBtn.addEventListener("click", () => { sfx.click(); pasteBackupCode(); });
+    if (el.sheetAutoToggle) {
+      el.sheetAutoToggle.addEventListener("click", () => {
+        sfx.click();
+        setSheetAutoSend(!sheetSync.autoSend);
+      });
+    }
+    if (el.sheetSetUrlBtn) {
+      el.sheetSetUrlBtn.addEventListener("click", () => {
+        sfx.click();
+        const entered = window.prompt(
+          "Google Apps Script で公開したウェブアプリURL（https://script.google.com/.../exec）を入力してください。\n※空にしてOKを押すと連携を解除します。",
+          sheetSync.url || ""
+        );
+        if (entered === null) return;
+        try {
+          setSheetSyncUrl(entered);
+          showSettingsFeedback(
+            el.sheetSyncMsg,
+            sheetSync.url
+              ? "✅ れんけいURLをほぞんしました！「いまきろくを送る（テスト）」でかくにんできます。"
+              : "スプレッドシートれんけいをかいじょしました。",
+            false
+          );
+        } catch (err) {
+          showSettingsFeedback(el.sheetSyncMsg, err.message || "URLのけいしきがただしくありません。", true);
+        }
+      });
+    }
+    if (el.sheetSendNowBtn) {
+      el.sheetSendNowBtn.addEventListener("click", () => {
+        sfx.click();
+        sendStudyLogToSheet("test", { courseKey: state.course, sessionSolved: 0, sessionCorrect: 0, sessionSec: 0 }, true);
+      });
+    }
+    if (el.sheetCopyGasBtn) {
+      el.sheetCopyGasBtn.addEventListener("click", async () => {
+        sfx.click();
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            await navigator.clipboard.writeText(GAS_TEMPLATE_CODE);
+            showSettingsFeedback(el.sheetSyncMsg, "📋 スプレッドシート用コードをコピーしました！Apps Script にそのままはりつけてください。", false);
+          } else {
+            window.prompt("下のコードをコピーして Apps Script にはりつけてください：", GAS_TEMPLATE_CODE);
+          }
+        } catch (_) {
+          window.prompt("下のコードをコピーして Apps Script にはりつけてください：", GAS_TEMPLATE_CODE);
+        }
+      });
+    }
+    if (el.sheetHelpToggleBtn && el.sheetHelpBox) {
+      el.sheetHelpToggleBtn.addEventListener("click", () => {
+        sfx.click();
+        el.sheetHelpBox.classList.toggle("hidden");
+      });
+    }
+
+    // 漢字拡大モーダル
+    el.zoomCloseBtn.addEventListener("click", () => {
+      sfx.click();
+      closeZoomModal();
+    });
+    el.zoomModal.addEventListener("click", (e) => {
+      if (e.target === el.zoomModal) closeZoomModal();
+    });
+    el.zoomWeakBtn.addEventListener("click", () => {
+      if (!state.zoomQuestionId) return;
+      const nowWeak = toggleWeakMarkForQuestion(state.zoomQuestionId);
+      if (nowWeak) sfx.retry();
+      else sfx.click();
+      updateZoomWeakButton();
+      renderPrintHistory();
+    });
+
+    // 図鑑・管理モーダル
+    el.manageBtn.addEventListener("click", () => {
+      sfx.click();
+      closeHeaderMenu();
+      openManageModal("pokedex");
+    });
+    el.modalCloseBtn.addEventListener("click", () => {
+      sfx.click();
+      closeManageModal();
+    });
+    el.manageModal.addEventListener("click", (e) => {
+      if (e.target === el.manageModal) closeManageModal();
+    });
+    el.tabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeModalTab = btn.dataset.tab;
+        sfx.click();
+        renderModal();
+      });
+    });
+    el.restoreUnlearnedAllBtn.addEventListener("click", () => {
+      progress.unlearnedIds.clear();
+      saveProgress();
+      sfx.click();
+      renderModal();
+      updateStartDashboard();
+    });
+    if (el.resetStudyTimeBtn) {
+      el.resetStudyTimeBtn.addEventListener("click", () => {
+        if (!window.confirm("これまでの学習時間の記録（日別・時間帯・コース別）をすべてリセットしますか？")) {
+          return;
+        }
+        resetStudyLogData();
+        sfx.click();
+        renderModal();
+        updateStartDashboard();
+      });
+    }
+    el.resetAllBtn.addEventListener("click", () => {
+      if (!window.confirm("クリア済み・にがて（にがて度含む）・まだ習っていないかもの記録をすべてリセットして、全400問を最初からやり直しますか？")) {
+        return;
+      }
+      progress.solvedIds.clear();
+      progress.reviewIds.clear();
+      progress.unlearnedIds.clear();
+      progress.kanjiWeakness = {};
+      saveProgress();
+      sfx.click();
+      renderModal();
+      updateStartDashboard();
+    });
+  }
+
+  // 初期化
+  function init() {
+    loadStorage();
+    applyKanjiFont();
+    applyGradeTexts();
+    syncSoundUI();
+    syncModeUI();
+    syncSheetSyncUI();
+    initPwaSupport();
+    bindEvents();
+    updateStartDashboard();
+  }
+
+  // 将来の学年切替機能からも呼び出せる公開API
+  window.KANJI_QUEST_GRADE_API = {
+    setStudyGrade,
+    formatForGrade,
+    getKanjiGrade,
+    getStudyGrade: () => state.studyGrade
+  };
+
+  // 学習時間・といた問題数記録・集計API
+  window.KANJI_QUEST_STUDY_API = {
+    addStudySeconds,
+    recordStudySolved,
+    getStudySummary,
+    getStudyLog: () => studyLog,
+    flushStudyTime,
+    tickStudyTime,
+    resetStudyLogData
+  };
+
+  // バックアップ・引き継ぎAPI
+  window.KANJI_QUEST_BACKUP_API = {
+    buildBackupPayload,
+    applyBackupPayload,
+    encodeTransferCode,
+    decodeTransferCode
+  };
+
+  // Googleスプレッドシート連携API
+  window.KANJI_QUEST_SYNC_API = {
+    getSheetSyncConfig: () => ({ ...sheetSync }),
+    setSheetSyncUrl,
+    setSheetAutoSend,
+    buildSheetPayload,
+    sendStudyLogToSheet,
+    GAS_TEMPLATE_CODE
+  };
+
+  init();
+})();

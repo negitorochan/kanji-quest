@@ -1,0 +1,32 @@
+{
+  "name": "小4漢字 マスターの道（漢字クエスト）",
+  "short_name": "漢字クエスト",
+  "description": "書いておぼえる小学4年生の漢字・熟語学習アプリ（手書き入力・A4印刷・学習分析対応）",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#faf7ef",
+  "theme_color": "#1f8a70",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

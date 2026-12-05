@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#1f8a70" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="漢字クエスト" />
+  <title>小4漢字 マスターの道</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 紙吹雪エフェクト用キャンバス -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="app-header">
+      <button id="brand-home-btn" class="brand brand-btn" type="button" title="ホームへもどる">
+        <span class="brand-badge" aria-hidden="true">漢</span>
+        <div class="brand-text">
+          <h1 class="brand-title"><span class="brand-name" data-grade-tpl="{漢字|かんじ}クエスト">漢字クエスト</span> <span class="grade-tag" data-grade-tpl="{小|しょう}4・{全|ぜん}202{字|じ}">小4・全202字</span></h1>
+          <p class="brand-sub" data-grade-tpl="{書|か}いておぼえる {小学|しょうがく}4{年生|ねんせい}の{熟語|じゅくご}{問題集|もんだいしゅう}">書いておぼえる 小学4年生のじゅくご問題集</p>
+        </div>
+      </button>
+      <div class="header-menu-wrap">
+        <button id="menu-toggle-btn" class="hamburger-btn" type="button" aria-expanded="false" aria-controls="header-actions" aria-label="メニューを開く" title="メニュー">
+          <span class="hamburger-lines" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </span>
+        </button>
+        <div id="header-actions" class="header-actions">
+          <button id="top-print-btn" class="icon-btn" type="button" data-grade-title-tpl="A4プリントを{作|つく}る・こたえを{見|み}る" title="A4プリントを作る・こたえを見る">
+            <span aria-hidden="true">🖨️</span>
+            <span class="icon-btn-label" data-grade-tpl="{印刷|いんさつ}モード">いんさつモード</span>
+          </button>
+          <button id="home-btn" class="icon-btn hidden" type="button" title="タイトルへもどる">
+            <span aria-hidden="true">🏠</span>
+            <span class="icon-btn-label">ホーム</span>
+          </button>
+          <button id="manage-btn" class="icon-btn" type="button" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}・{学習|がくしゅう}{記録|きろく}" title="漢字ずかん・学習きろく">
+            <span aria-hidden="true">📚</span>
+            <span class="icon-btn-label" data-grade-tpl="{図鑑|ずかん}">ずかん</span>
+          </button>
+          <button id="settings-btn" class="icon-btn" type="button" data-grade-title-tpl="{見本|みほん}{漢字|かんじ}のフォント・おとの{設定|せってい}" title="見本漢字のフォント・おとのせってい">
+            <span aria-hidden="true">⚙️</span>
+            <span class="icon-btn-label" data-grade-tpl="{設定|せってい}">せってい</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 1. スタート画面 -->
+    <main id="screen-start" class="screen">
+      <!-- 達成状況カード -->
+      <section class="dashboard-card">
+        <div class="dash-head">
+          <div class="dash-title-group">
+            <button id="grade-switch-btn" class="grade-switch-btn" type="button" data-grade-title-tpl="{学年|がくねん}をかえる" title="学年をかえる">
+              <span aria-hidden="true">🎓</span>
+              <span id="grade-switch-label" data-grade-tpl="{学年|がくねん}をかえる：{小|しょう}4">学年をかえる：小4</span>
+              <span class="grade-switch-caret" aria-hidden="true">▾</span>
+            </button>
+            <h2 class="dash-title" data-grade-tpl="{小|しょう}4{漢字|かんじ} マスターの{道|みち}">小4漢字 マスターの道</h2>
+          </div>
+          <button id="dash-mastery-btn" class="mastery-ring-box dash-link-box" type="button" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{開|ひら}く" title="漢字ずかんを開く">
+            <span class="mastery-num"><strong id="dash-kanji-count">0</strong> / 202<span data-grade-tpl="{字|じ}">字</span></span>
+            <span class="mastery-label" data-grade-tpl="クリアした{小|しょう}4{漢字|かんじ}">クリアした小4漢字</span>
+          </button>
+        </div>
+
+        <div class="progress-track dash-progress">
+          <div id="dash-kanji-bar" class="progress-fill"></div>
+        </div>
+
+        <div class="dash-stats-grid">
+          <button type="button" class="dash-stat is-remain" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{見|み}る" title="漢字ずかんを見る">
+            <span class="dash-stat-label" data-grade-tpl="のこり（{未出題|みしゅつだい}）">のこり（みしゅつだい）</span>
+            <strong id="stat-remain" class="dash-stat-val">400問</strong>
+          </button>
+          <button type="button" class="dash-stat is-solved" data-open-pokedex="solved" data-grade-title-tpl="クリア{済|ず}みの{問題|もんだい}を{見|み}る" title="クリアずみの問題を見る">
+            <span class="dash-stat-label" data-grade-tpl="⭕ クリア{済|ず}み">⭕ クリアずみ</span>
+            <strong id="stat-solved" class="dash-stat-val">0問</strong>
+          </button>
+          <button type="button" class="dash-stat is-review" data-open-pokedex="review" data-grade-title-tpl="にがてな{問題|もんだい}を{見|み}る" title="にがてな問題を見る">
+            <span class="dash-stat-label">🔁 にがて</span>
+            <strong id="stat-review" class="dash-stat-val">0問</strong>
+          </button>
+          <button type="button" class="dash-stat is-unlearned" data-open-pokedex="unlearned" data-grade-title-tpl="まだ{習|なら}っていないかもリストを{見|み}る" title="まだ習っていないかもリストを見る">
+            <span class="dash-stat-label" data-grade-tpl="🌱 まだ{習|なら}っていないかも">🌱 まだ習っていないかも</span>
+            <strong id="stat-unlearned" class="dash-stat-val">0問</strong>
+          </button>
+        </div>
+
+        <!-- 学習時間・といた問題数サマリー（クリックで学習分析グラフを開く） -->
+        <button id="dash-analytics-btn" type="button" class="study-time-card" data-grade-title-tpl="{学習|がくしゅう}ぶんせきグラフを{見|み}る" title="学習ぶんせきグラフを見る">
+          <div class="study-time-head">
+            <span class="study-time-heading" data-grade-tpl="⏱️ {学習|がくしゅう}{時間|じかん}・といた{問題数|もんだいすう}">⏱️ 学習時間・といた問題数</span>
+            <span class="study-time-link" data-grade-tpl="📊 ぶんせきグラフを{見|み}る ▶">📊 ぶんせきグラフを見る ▶</span>
+          </div>
+          <div class="study-time-grid">
+            <div class="study-time-cell is-today">
+              <span class="study-time-label" data-grade-tpl="{今日|きょう}">今日</span>
+              <strong id="stat-time-today" class="study-time-val">0分</strong>
+              <span id="stat-solved-today" class="study-time-sub">0問</span>
+            </div>
+            <div class="study-time-cell is-month">
+              <span class="study-time-label" data-grade-tpl="{今月|こんげつ}">今月</span>
+              <strong id="stat-time-month" class="study-time-val">0分</strong>
+              <span id="stat-solved-month" class="study-time-sub">0問</span>
+            </div>
+            <div class="study-time-cell is-total">
+              <span class="study-time-label">トータル</span>
+              <strong id="stat-time-total" class="study-time-val">0分</strong>
+              <span id="stat-solved-total" class="study-time-sub">0問</span>
+            </div>
+          </div>
+        </button>
+      </section>
+
+      <!-- 出題設定カード -->
+      <section class="config-card">
+        <div class="config-group">
+          <h3 class="config-label" data-grade-tpl="チャレンジ{方法|ほうほう}を えらぶ">チャレンジほうほうを えらぶ</h3>
+          <div class="mode-grid" role="radiogroup" aria-label="チャレンジ方法">
+            <button type="button" class="mode-option is-selected" data-mode="handwriting" aria-checked="true" role="radio">
+              <span class="mode-title" data-grade-tpl="✍️ {手書|てが}き{入力|にゅうりょく}（iPad・マウス）">✍️ 手書き入力（iPad・マウス）</span>
+              <span class="mode-meta" data-grade-tpl="{画面|がめん}に1{文字|もじ}ずつ{書|か}いて{自動|じどう}で{答|こた}え{合|あ}わせ">画面に1文字ずつ書いて自動で答え合わせ</span>
+            </button>
+            <button type="button" class="mode-option" data-mode="paper" aria-checked="false" role="radio">
+              <span class="mode-title" data-grade-tpl="✏️ {紙|かみ}とえんぴつ">✏️ 紙とえんぴつ</span>
+              <span class="mode-meta" data-grade-tpl="{紙|かみ}に{書|か}いて{目|め}でたしかめる">紙に書いて目でたしかめる</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="config-group">
+          <div class="config-label-row">
+            <h3 class="config-label" data-grade-tpl="{出題|しゅつだい}コースを えらぶ">出題コースを えらぶ</h3>
+            <button id="include-solved-switch" class="toggle-switch" type="button" role="switch" aria-checked="false">
+              <span class="toggle-switch-label" data-grade-tpl="クリア{済|ず}みの{問題|もんだい}もだす">クリアずみの問題もだす</span>
+              <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+            </button>
+          </div>
+          <div class="course-grid" role="radiogroup" aria-label="出題コース">
+            <button type="button" class="course-option is-selected" data-course="general" aria-checked="true" role="radio">
+              <span class="course-title" data-grade-tpl="✏️ {基本|きほん}の{熟語|じゅくご}">✏️ きほんのじゅくご</span>
+              <span class="course-meta" id="course-meta-general">のこり 0問</span>
+            </button>
+            <button type="button" class="course-option" data-course="review" aria-checked="false" role="radio">
+              <span class="course-title" data-grade-tpl="🔥 にがて{復習|ふくしゅう}">🔥 にがてふくしゅう</span>
+              <span class="course-meta" id="course-meta-review">0問</span>
+            </button>
+            <button type="button" class="course-option" data-course="prefecture" aria-checked="false" role="radio">
+              <span class="course-title" data-grade-tpl="🗾 {都道府県|とどうふけん}・{地名|ちめい}">🗾 とどうふけん・地名</span>
+              <span class="course-meta" id="course-meta-prefecture">のこり 0問</span>
+            </button>
+            <button type="button" class="course-option" data-course="all" aria-checked="false" role="radio">
+              <span class="course-title" data-grade-tpl="📘 {全|ぜん}{問題|もんだい}ミックス">📘 全問題ミックス</span>
+              <span class="course-meta" id="course-meta-all">のこり 400問</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="config-group">
+          <h3 class="config-label" data-grade-tpl="1{回|かい}の{問題数|もんだいすう}">1回の問題数</h3>
+          <div class="count-grid" role="radiogroup" aria-label="問題数">
+            <button type="button" class="count-option" data-count="5" aria-checked="false" role="radio">
+              <strong data-grade-tpl="5{問|もん}">5問</strong>
+              <span>さくっと</span>
+            </button>
+            <button type="button" class="count-option is-selected" data-count="10" aria-checked="true" role="radio">
+              <strong data-grade-tpl="10{問|もん}">10問</strong>
+              <span>ちょうどいい</span>
+            </button>
+            <button type="button" class="count-option" data-count="20" aria-checked="false" role="radio">
+              <strong data-grade-tpl="20{問|もん}">20問</strong>
+              <span>たっぷり</span>
+            </button>
+          </div>
+        </div>
+
+        <p id="start-empty-notice" class="empty-notice hidden"></p>
+
+        <button id="start-btn" class="primary-btn start-btn has-key-hint" type="button">
+          <span data-grade-tpl="{問題|もんだい}をはじめる！ ▶">問題をはじめる！ ▶</span>
+          <kbd class="key-badge">Enter / Space</kbd>
+        </button>
+
+        <div class="print-entry-bar">
+          <button id="open-print-mode-btn" class="print-entry-btn" type="button">
+            <span data-grade-tpl="🖨️ {問題集|もんだいしゅう}{印刷|いんさつ}モード">🖨️ 問題集いんさつモード</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- 2. プレイ（問題・答え合わせ）画面 -->
+    <main id="screen-play" class="screen hidden">
+      <!-- ステータスHUD -->
+      <section class="hud-bar" aria-label="進みぐあい">
+        <div class="hud-top">
+          <div class="hud-stage">
+            <span id="hud-course-badge" class="hud-badge">全問題</span>
+            <span id="hud-progress-text" class="hud-progress-text">第 1 / 10 問</span>
+          </div>
+          <div class="hud-stats">
+            <span id="hud-timer" class="stat-chip stat-timer" data-grade-title-tpl="こんかいの{学習|がくしゅう}{時間|じかん}" title="こんかいの学習時間">⏱️ 0:00</span>
+            <span id="hud-combo" class="stat-chip stat-combo hidden">🔥 0れんぞく</span>
+            <span id="hud-stars" class="stat-chip stat-star">⭐ 0</span>
+          </div>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-wrap">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </section>
+
+      <!-- 問題＆回答カード（回答後は is-revealed クラスで問題が上部に小さく収まり、正解が中央に大きく表示される） -->
+      <section id="stage-card" class="stage-card">
+        <!-- 問題エリア -->
+        <div id="question-box" class="question-box">
+          <div class="question-meta">
+            <span id="question-tag" class="question-tag">✏️ ひらがな部分を紙に漢字で書こう</span>
+            <button id="hint-btn" class="hint-btn" type="button" aria-expanded="false">💡 ヒントを見る</button>
+          </div>
+
+          <p id="question-sentence" class="question-sentence" aria-live="polite"></p>
+
+          <div id="hint-box" class="hint-box hidden" aria-live="polite">
+            <span class="hint-label">ヒント</span>
+            <span id="hint-text" class="hint-text-body"></span>
+            <button id="hint-close-btn" class="hint-close-btn" type="button" aria-label="ヒントを閉じる">✕</button>
+          </div>
+        </div>
+
+        <!-- 手書き入力スペース（手書き入力モード時のみ表示） -->
+        <div id="handwriting-area" class="hw-area hidden">
+          <div class="hw-toolbar">
+            <span class="hw-guide-text">✍️ 1マスに1文字ずつ 大きく書こう（iPad・マウス対応）</span>
+            <button id="hw-clear-all-btn" class="hw-clear-all-btn" type="button">🧹 ぜんぶけす</button>
+          </div>
+          <div id="hw-pads-grid" class="hw-pads-grid"></div>
+        </div>
+
+        <!-- 回答前の操作ボタン -->
+        <div id="before-answer-actions" class="action-area">
+          <div class="reveal-row">
+            <button id="prev-question-btn" class="prev-btn" type="button" disabled title="ひとつ前の問題にもどる">
+              <span>◀ 前の問題に戻る</span>
+            </button>
+            <div class="confirm-btn-wrap reveal-btn-wrap">
+              <div id="reveal-confirm-bubble" class="confirm-popover hidden" role="status" aria-live="polite">
+                <span id="reveal-confirm-text">未入力のマスがあります。このままこたえあわせをしていいですか？</span>
+                <span class="confirm-popover-sub">もう一度押すと送信します</span>
+              </div>
+              <button id="reveal-btn" class="primary-btn reveal-btn has-key-hint" type="button">
+                <span id="reveal-btn-label">👀 回答を見る</span>
+                <kbd class="key-badge">Enter / Space</kbd>
+              </button>
+            </div>
+            <button id="unlearned-before-btn" class="unlearned-btn" type="button">
+              <span>🌱 まだ習っていないかも</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 回答後の正解表示＆自己採点エリア（中央に大きく表示） -->
+        <div id="answer-panel" class="answer-panel hidden" aria-live="polite">
+          <div class="answer-hero">
+            <div class="answer-header">
+              <span id="answer-badge" class="answer-badge">せいかい</span>
+              <span id="answer-reading" class="answer-reading"></span>
+            </div>
+
+            <!-- 手書きモード用：自動読み取り判定バナー -->
+            <div id="hw-verdict-bar" class="hw-verdict-bar hidden">
+              <div class="hw-verdict-main">
+                <span id="hw-verdict-icon" class="hw-verdict-icon" aria-hidden="true">🎉</span>
+                <div>
+                  <div id="hw-verdict-title" class="hw-verdict-title">ぜんぶ せいかい！</div>
+                  <div id="hw-verdict-sub" class="hw-verdict-sub"></div>
+                </div>
+              </div>
+              <span id="hw-engine-badge" class="hw-engine-badge"></span>
+            </div>
+
+            <!-- 手書きモード用：自分の手書き＆読み取り結果 vs お手本の1文字ずつ比較 -->
+            <div id="hw-compare-grid" class="hw-compare-grid hidden" aria-label="書いた漢字とお手本の比較"></div>
+
+            <!-- 紙に書いた字と見比べやすい、大きな十字リーダー線つき漢字マス -->
+            <div id="kanji-grid" class="kanji-grid" aria-label="正解の漢字"></div>
+
+            <div class="answer-sentence-wrap">
+              <p id="answer-full-sentence" class="answer-full-sentence"></p>
+            </div>
+
+            <p id="answer-note" class="answer-note"></p>
+          </div>
+
+          <!-- 手書きモード用：自動判定結果の確定＆訂正エリア -->
+          <div id="judge-hw-auto" class="judge-area hidden">
+            <p id="hw-auto-status-msg" class="hw-auto-status-msg"></p>
+            <button id="btn-hw-next" class="primary-btn next-unlearned-btn has-key-hint" type="button">
+              <span id="btn-hw-next-label">つぎの問題へ すすむ</span>
+              <kbd class="key-badge">Enter / Space</kbd>
+            </button>
+            <div class="hw-override-row">
+              <button id="btn-hw-override-correct" class="hw-override-btn is-to-correct hidden" type="button">
+                ⭕ 合ってた！「かけた！」に訂正
+              </button>
+              <button id="btn-hw-override-retry" class="hw-override-btn is-to-retry hidden" type="button">
+                🔁 「まちがえた」に訂正
+              </button>
+              <button id="btn-hw-rewrite" class="hw-override-btn is-rewrite" type="button">
+                ✍️ 書きなおす
+              </button>
+              <button id="btn-hw-unlearned" class="hw-override-btn is-unlearned" type="button">
+                🌱 まだ習っていないかも
+              </button>
+            </div>
+          </div>
+
+          <!-- 紙とえんぴつモード用：自己採点3ボタン -->
+          <div id="judge-normal" class="judge-area">
+            <p id="judge-prompt" class="judge-prompt">紙に書いた漢字と 見くらべてえらんでね</p>
+            <div class="judge-buttons">
+              <button id="btn-correct" class="judge-btn judge-correct" type="button">
+                <span class="judge-mark" aria-hidden="true">⭕</span>
+                <span class="judge-main">かけた！</span>
+                <span class="judge-sub"><kbd class="key-badge-dark">Enter / Space</kbd></span>
+              </button>
+              <button id="btn-retry" class="judge-btn judge-retry" type="button">
+                <span class="judge-mark" aria-hidden="true">🔁</span>
+                <span class="judge-main">まちがえた</span>
+                <span class="judge-sub">にがてで復習する</span>
+              </button>
+              <button id="btn-unlearned-after" class="judge-btn judge-unlearned" type="button">
+                <span class="judge-mark" aria-hidden="true">🌱</span>
+                <span class="judge-main">まだ習っていないかも</span>
+                <span class="judge-sub">カウントせず次へ</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 回答前に「まだ習っていないかも」を押した時の解説確認＆次へ進むエリア -->
+          <div id="judge-unlearned-done" class="judge-area hidden">
+            <p class="unlearned-notice-banner">
+              🌱 「まだ習っていないかも」に登録しました（問題数カウントは増えません）
+            </p>
+            <button id="btn-next-after-unlearned" class="primary-btn next-unlearned-btn has-key-hint" type="button">
+              <span id="btn-next-unlearned-label">つぎの問題へ すすむ</span>
+              <kbd class="key-badge">Enter / Space</kbd>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 勉強を途中で終了するボタン（下部に配置） -->
+      <div class="quit-bar">
+        <div class="confirm-btn-wrap quit-btn-wrap">
+          <div id="quit-confirm-bubble" class="confirm-popover is-danger hidden" role="status" aria-live="polite">
+            <span>本当に途中で終了してもいいですか？</span>
+            <span class="confirm-popover-sub">もう一度押すと終了します</span>
+          </div>
+          <button id="quit-study-btn" class="quit-btn" type="button">
+            🏁 勉強を途中で終了する
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 3. リザルト画面 -->
+    <main id="screen-result" class="screen hidden">
+      <section class="result-card">
+        <div class="result-banner">
+          <p id="result-kicker" class="result-kicker">STAGE CLEAR!</p>
+          <h2 id="result-rank" class="result-rank">漢字マスター！</h2>
+          <div id="result-stars-display" class="result-stars-display" aria-label="星の評価"></div>
+          <p id="result-summary" class="result-summary"></p>
+        </div>
+
+        <div class="result-metrics">
+          <div class="metric-box">
+            <span class="metric-label">⭕ かけた</span>
+            <strong id="metric-score" class="metric-value">0 / 10</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">🔥 最大コンボ</span>
+            <strong id="metric-combo" class="metric-value">0れんぞく</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">⭐ ゲット</span>
+            <strong id="metric-stars" class="metric-value">0</strong>
+          </div>
+        </div>
+
+        <div class="result-list-wrap">
+          <h3 class="result-list-title">今回のふりかえり</h3>
+          <ul id="result-list" class="result-list"></ul>
+        </div>
+
+        <div class="result-actions">
+          <button id="review-missed-btn" class="secondary-btn hidden" type="button">
+            🔥 今回のにがてを もう一回！（<span id="missed-count">0</span>問）
+          </button>
+          <button id="back-title-btn" class="primary-btn has-key-hint" type="button">
+            <span>🏠 タイトルへ もどる</span>
+            <kbd class="key-badge">Enter / Space</kbd>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- 4. A4プリント問題集＆問題集一覧画面 -->
+    <main id="screen-print" class="screen hidden">
+      <section class="print-card">
+        <div class="print-tabs" role="tablist">
+          <button type="button" class="print-tab-btn is-active" data-print-tab="create" role="tab" aria-selected="true" data-grade-tpl="🖨️ {新|あたら}しい{問題集|もんだいしゅう}を{作|つく}る">
+            🖨️ 新しい問題集を作る
+          </button>
+          <button type="button" class="print-tab-btn" data-print-tab="lookup" role="tab" aria-selected="false" data-grade-tpl="📋 {作|つく}った{問題集|もんだいしゅう}のこたえを{見|み}る・{印刷|いんさつ}する">
+            📋 作った問題集のこたえを見る・いんさつする
+          </button>
+        </div>
+
+        <!-- タブA：A4プリント作成（印刷ボタンを押した時に初めて問題集Noを登録） -->
+        <div id="print-pane-create" class="print-pane">
+          <div class="print-controls">
+            <div class="print-control-group">
+              <label class="config-label" for="print-source-select" data-grade-tpl="{出題|しゅつだい}する{問題|もんだい}の{範囲|はんい}">出題する問題のはんい</label>
+              <select id="print-source-select" class="select-field">
+                <option value="general" selected data-grade-tpl="{基本|きほん}の{熟語|じゅくご}">きほんのじゅくご</option>
+                <option value="unseen" data-grade-tpl="まだ{解|と}いていない{熟語|じゅくご}">まだといていないじゅくご</option>
+                <option value="prefecture" data-grade-tpl="{都道府県|とどうふけん}・{地名|ちめい}">とどうふけん・地名</option>
+                <option value="review" data-grade-tpl="にがて{問題|もんだい}">にがて問題</option>
+                <option value="all" data-grade-tpl="{全|ぜん}{問題|もんだい}（{小|しょう}4{全|ぜん}202{字|じ}・400{問|もん}）">全問題（小4全202字・400問）</option>
+              </select>
+            </div>
+            <div class="print-control-group">
+              <label class="config-label" for="print-count-select" data-grade-tpl="1{枚|まい}の{問題数|もんだいすう}（A4{縦|たて}）">1まいの問題数（A4たて）</label>
+              <select id="print-count-select" class="select-field">
+                <option value="10" data-grade-tpl="10{問|もん}（1{列|れつ}・{大|おお}きめ）">10問（1列・大きめ）</option>
+                <option value="15" data-grade-tpl="15{問|もん}（2{列|れつ}・ゆったり）">15問（2列・ゆったり）</option>
+                <option value="20" selected data-grade-tpl="20{問|もん}（2{列|れつ}×10{問|もん}・A4ぴったり）">20問（2列×10問・A4ぴったり）</option>
+              </select>
+            </div>
+          </div>
+
+          <p id="print-create-notice" class="empty-notice hidden"></p>
+
+          <button id="generate-print-btn" class="primary-btn" type="button">
+            <span data-grade-tpl="🎲 この{内容|ないよう}でランダムに{問題集|もんだいしゅう}をつくる">🎲 このないようでランダムに問題集をつくる</span>
+          </button>
+
+          <!-- 作成された問題集のプレビュー＆問題印刷バー -->
+          <div id="generated-sheet-panel" class="generated-panel hidden">
+            <div class="generated-head">
+              <div>
+                <span id="gen-sheet-badge" class="sheet-no-badge">
+                  <strong id="gen-sheet-no" data-grade-tpl="{印刷|いんさつ}すると{登録|とうろく}されます">いんさつするととうろくされます</strong>
+                </span>
+                <p id="gen-sheet-meta" class="gen-sheet-meta"></p>
+              </div>
+              <div class="generated-actions">
+                <button id="print-questions-btn" class="primary-btn-sm" type="button" data-grade-tpl="🖨️ {問題用紙|もんだいようし}をA4{印刷|いんさつ}する">
+                  🖨️ 問題用紙をA4いんさつする
+                </button>
+              </div>
+            </div>
+
+            <div id="gen-sheet-preview" class="sheet-preview-box"></div>
+          </div>
+        </div>
+
+        <!-- タブB：こたえを見る・印刷（問題集番号の一覧を表示し、初期状態ではこたえ非表示） -->
+        <div id="print-pane-lookup" class="print-pane hidden">
+          <div class="history-section is-top">
+            <h3 class="config-label" data-grade-tpl="{印刷|いんさつ}した{問題集|もんだいしゅう}の{一覧|いちらん}（{漢字|かんじ}をクリックで{拡大|かくだい}・にがてマークも{付|つ}けられます）">いんさつした問題集のいちらん（漢字をクリックでかくだい・にがてマークもつけられます）</h3>
+            <div id="print-history-list" class="history-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 印刷ページ下部のホームに戻るボタン -->
+      <div class="print-bottom-bar">
+        <button id="print-back-home-btn" class="ghost-btn print-home-btn" type="button">
+          🏠 ホームへ もどる
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- A4印刷専用エリア（通常画面では非表示、印刷時のみA4レイアウトで出力） -->
+  <section id="print-sheet-area" class="print-only" aria-hidden="true"></section>
+
+  <!-- 設定モーダル（効果音・見本漢字フォントの選択） -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="settings-dialog">
+      <div class="modal-head">
+        <h2 id="settings-modal-title" class="modal-title" data-grade-tpl="⚙️ {設定|せってい}">⚙️ せってい</h2>
+        <button id="settings-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
+      </div>
+      <div class="settings-body">
+        <div class="font-preview-stage">
+          <p class="font-preview-caption" data-grade-tpl="いまの{見本|みほん}{漢字|かんじ}プレビュー（トメ・ハネ・しんにょうを{確認|かくにん}しよう）">いまの見本漢字プレビュー（トメ・ハネ・しんにょうをかくにんしよう）</p>
+          <div class="font-preview-cells">
+            <div class="font-preview-cell"><span>愛</span></div>
+            <div class="font-preview-cell"><span>令</span></div>
+            <div class="font-preview-cell"><span>道</span></div>
+            <div class="font-preview-cell"><span>飛</span></div>
+          </div>
+        </div>
+        <div class="config-group">
+          <h3 class="config-label" data-grade-tpl="{見本|みほん}の{漢字|かんじ}フォントを えらぶ">見本の漢字フォントを えらぶ</h3>
+          <div id="font-option-list" class="font-option-list" role="radiogroup" aria-label="見本の漢字フォント"></div>
+        </div>
+        <p class="settings-note" data-grade-tpl="※{選|えら}んだフォントは、{正解|せいかい}の{見本|みほん}・{手書|てが}きのお{手本|てほん}・{拡大|かくだい}{表示|ひょうじ}・{図鑑|ずかん}・A4こたえ{印刷|いんさつ}に{自動|じどう}で{反映|はんえい}され、この{端末|たんまつ}に{保存|ほぞん}されます。">
+          ※えらんだフォントは、せいかいの見本・手書きのお手本・かくだいひょうじ・ずかん・A4こたえいんさつに自動ではんえいされ、このたんまつにほぞんされます。
+        </p>
+
+        <!-- データ保存・引き継ぎ＆PWA状態（iPad/iPhone の7日データ保護＆機種変更対策） -->
+        <div class="config-group settings-section-box">
+          <div class="settings-section-head">
+            <h3 class="config-label" data-grade-tpl="💾 {学習|がくしゅう}データの{保存|ほぞん}・ひきつぎ">💾 学習データのほぞん・ひきつぎ</h3>
+            <span id="pwa-status-pill" class="settings-status-pill">🌐 ブラウザ</span>
+          </div>
+          <p id="pwa-guide-text" class="settings-sound-desc" data-grade-tpl="iPad・iPhoneの「ホーム{画面|がめん}に{追加|ついか}」からひらくと、{全画面|ぜんがめん}でつかえてデータが{消|き}えにくくなります。">
+            iPad・iPhoneの「ホーム画面についか」からひらくと、全画面でつかえてデータが消えにくくなります。
+          </p>
+          <div class="settings-btn-grid">
+            <button id="backup-export-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📤 ファイルに{保存|ほぞん}（{書|か}き{出|だ}し）">📤 ファイルにほぞん（書き出し）</button>
+            <button id="backup-import-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📥 ファイルからもどす（{復元|ふくげん}）">📥 ファイルからもどす（ふくげん）</button>
+            <button id="backup-copy-code-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📋 ひきつぎコードをコピー">📋 ひきつぎコードをコピー</button>
+            <button id="backup-paste-code-btn" class="ghost-btn-inline" type="button" data-grade-tpl="🔑 ひきつぎコードからもどす">🔑 ひきつぎコードからもどす</button>
+          </div>
+          <p id="backup-status-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
+        </div>
+
+        <!-- 保護者向け：Googleスプレッドシートへの学習ログ自動連携 -->
+        <div class="config-group settings-section-box">
+          <div class="settings-section-head">
+            <h3 class="config-label" data-grade-tpl="📊 {保護者|ほごしゃ}むけ：Googleスプレッドシートれんけい">📊 ほごしゃむけ：Googleスプレッドシートれんけい</h3>
+            <span id="sheet-sync-status-pill" class="settings-status-pill">みせってい</span>
+          </div>
+          <p class="settings-sound-desc" data-grade-tpl="{勉強|べんきょう}がおわったときに、{学習|がくしゅう}{時間|じかん}やといた{問題数|もんだいすう}をGoogleスプレッドシートへ{自動|じどう}で{送|おく}れます。">
+            勉強がおわったときに、学習時間やといた問題数をGoogleスプレッドシートへ自動で送れます。
+          </p>
+          <div class="settings-sound-row settings-sync-toggle-row">
+            <span class="settings-sync-label" data-grade-tpl="おわったときに{自動|じどう}で{送|おく}る">おわったときに自動で送る</span>
+            <button id="sheet-auto-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true">
+              <span class="toggle-switch-label" id="sheet-auto-label">ON</span>
+              <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+            </button>
+          </div>
+          <div class="settings-btn-grid">
+            <button id="sheet-set-url-btn" class="ghost-btn-inline" type="button" data-grade-tpl="🔗 れんけいURLをせってい">🔗 れんけいURLをせってい</button>
+            <button id="sheet-send-now-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📤 いま{記録|きろく}を{送|おく}る（テスト）">📤 いまきろくを送る（テスト）</button>
+            <button id="sheet-copy-gas-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📋 スプレッドシート{用|よう}コードをコピー">📋 スプレッドシート用コードをコピー</button>
+            <button id="sheet-help-toggle-btn" class="ghost-btn-inline" type="button" data-grade-tpl="❓ つなぎかたを{見|み}る">❓ つなぎかたを見る</button>
+          </div>
+          <div id="sheet-help-box" class="sheet-help-box hidden">
+            <ol class="sheet-help-steps">
+              <li data-grade-tpl="Googleスプレッドシートを{新|あたら}しくひらき、メニューの「かくちょうきのう」→「Apps Script」をひらきます。">Googleスプレッドシートを新しくひらき、メニューの「かくちょうきのう」→「Apps Script」をひらきます。</li>
+              <li data-grade-tpl="うえの「スプレッドシート{用|よう}コードをコピー」をおして、コードをはって{保存|ほぞん}します。">うえの「スプレッドシート用コードをコピー」をおして、コードをはってほぞんします。</li>
+              <li data-grade-tpl="みぎうえの「デプロイ」→「あたらしいデプロイ」→「ウェブアプリ」をえらび、アクセスできるユーザーを「{全員|ぜんいん}」にしてデプロイします。">みぎうえの「デプロイ」→「あたらしいデプロイ」→「ウェブアプリ」をえらび、アクセスできるユーザーを「全員」にしてデプロイします。</li>
+              <li data-grade-tpl="でたURL（https://script.google.com/.../exec）を「れんけいURLをせってい」にはりつけてかんりょうです！">でたURL（https://script.google.com/.../exec）を「れんけいURLをせってい」にはりつけてかんりょうです！</li>
+            </ol>
+          </div>
+          <p id="sheet-sync-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="config-group settings-sound-group">
+          <h3 class="config-label" data-grade-tpl="{効果音|こうかおん}（おと）">こうかおん（おと）</h3>
+          <div class="settings-sound-row">
+            <div class="settings-sound-info">
+              <div class="settings-sound-title">
+                <span id="sound-icon" aria-hidden="true">🔊</span>
+                <span id="sound-state-title">おと ON</span>
+              </div>
+              <p class="settings-sound-desc" data-grade-tpl="ボタンをおしたときや、{正解|せいかい}のときにおとをならします">ボタンをおしたときや、せいかいのときにおとをならします</p>
+            </div>
+            <button id="sound-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true" aria-pressed="true">
+              <span class="toggle-switch-label" id="sound-toggle-label">ON</span>
+              <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 学年変更モーダル（将来小1〜小6へ拡張予定・現在は小4のみ対応） -->
+  <div id="grade-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="grade-modal-title">
+    <div class="grade-dialog">
+      <div class="modal-head">
+        <h2 id="grade-modal-title" class="modal-title" data-grade-tpl="🎓 {学年|がくねん}をかえる">🎓 学年をかえる</h2>
+        <button id="grade-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
+      </div>
+      <div class="grade-modal-body">
+        <p class="grade-modal-intro" data-grade-tpl="{勉強|べんきょう}したい{学年|がくねん}をえらんでね（いまは{小|しょう}4の{問題集|もんだいしゅう}であそべます）">勉強したい学年をえらんでね（いまは小4の問題集であそべます）</p>
+        <div id="grade-option-grid" class="grade-option-grid" role="radiogroup" aria-label="学年をえらぶ"></div>
+        <p id="grade-soon-notice" class="empty-notice hidden" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 漢字拡大モーダル（こたえ一覧の漢字クリックで表示） -->
+  <div id="zoom-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="zoom-reading">
+    <div class="zoom-dialog">
+      <div class="zoom-head">
+        <span id="zoom-reading" class="zoom-reading"></span>
+        <button id="zoom-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
+      </div>
+      <div id="zoom-kanji-grid" class="kanji-grid"></div>
+      <div class="answer-sentence-wrap">
+        <p id="zoom-sentence" class="answer-full-sentence"></p>
+      </div>
+      <p id="zoom-note" class="answer-note"></p>
+      <div class="zoom-actions">
+        <button id="zoom-weak-btn" class="weak-toggle-btn" type="button">🔥 にがてマークをつける</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 図鑑・学習記録・未習管理モーダル -->
+  <div id="manage-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h2 id="modal-title" class="modal-title" data-grade-tpl="📚 {漢字|かんじ}{図鑑|ずかん}・{学習|がくしゅう}{記録|きろく}">📚 漢字ずかん・学習きろく</h2>
+        <button id="modal-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
+      </div>
+
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="tab-btn is-active" data-tab="pokedex" role="tab" aria-selected="true" data-grade-tpl="{小|しょう}4{全|ぜん}202{字|じ}{図鑑|ずかん}">
+          小4全202字ずかん
+        </button>
+        <button type="button" class="tab-btn" data-tab="unlearned" role="tab" aria-selected="false">
+          <span data-grade-tpl="🌱 まだ{習|なら}っていないかも">🌱 まだ習っていないかも</span> (<span id="tab-count-unlearned">0</span>)
+        </button>
+        <button type="button" class="tab-btn" data-tab="review" role="tab" aria-selected="false">
+          🔁 にがて (<span id="tab-count-review">0</span>)
+        </button>
+        <button type="button" class="tab-btn" data-tab="solved" role="tab" aria-selected="false">
+          <span data-grade-tpl="⭕ クリア{済|ず}み">⭕ クリアずみ</span> (<span id="tab-count-solved">0</span>)
+        </button>
+        <button type="button" class="tab-btn" data-tab="analytics" role="tab" aria-selected="false" data-grade-tpl="📊 {学習|がくしゅう}ぶんせき">
+          📊 学習ぶんせき
+        </button>
+      </div>
+
+      <div id="modal-body" class="modal-body"></div>
+
+      <div class="modal-foot">
+        <button id="restore-unlearned-all-btn" class="ghost-btn-sm hidden" type="button">
+          🌱 「まだ習っていないかも」をすべて出題に戻す
+        </button>
+        <button id="reset-study-time-btn" class="danger-link-btn hidden" type="button" data-grade-tpl="🗑️ {学習|がくしゅう}{時間|じかん}をリセット">
+          🗑️ 学習時間をリセット
+        </button>
+        <button id="reset-all-btn" class="danger-link-btn" type="button">
+          🗑️ すべての記録をリセット
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="handwriting.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
