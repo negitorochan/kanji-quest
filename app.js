@@ -5,11 +5,21 @@
   const DATA = window.KANJI_QUEST_DATA;
   const EXTRA_GRADE_DATA = window.KANJI_QUEST_GRADE_DATA || {};
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v2.3.0";
+  const APP_VERSION = "v2.3.1";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.3.1",
+      date: "2026.12.06",
+      title: "スマホ学習画面の追従ヘッダー・HUD・問題エリアのスリムデザイン化",
+      items: [
+        "iPhone 13 などのスマホ画面で問題を解く際、上部追従ヘッダー・ステータスHUD・問題ボックスの縦幅をコンパクト化し、手書きスペースを広く使えるようにしました。",
+        "ステータスHUDのコース名・問題数・タイマー・コンボ・星や「ヒントを見る」ボタンが狭い幅で2行折り返し（縦割れ）しないよう完全1行レイアウトへ改善しました。",
+        "問題ボックス内の重複ガイド文をスマホ時は非表示にし、手書きエリア上部のガイドと「ぜんぶけす」ボタンも横1列へスッキリ整理しました。"
+      ]
+    },
     {
       version: "v2.3.0",
       date: "2026.12.06",

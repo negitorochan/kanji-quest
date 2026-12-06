@@ -1192,11 +1192,13 @@ body.is-play-screen .judge-area {
   border-radius: 999px;
   background: var(--indigo-soft);
   color: var(--indigo);
+  white-space: nowrap;
 }
 
 .hud-progress-text {
   font-size: 15px;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .hud-stats {
@@ -1210,6 +1212,7 @@ body.is-play-screen .judge-area {
   font-weight: 800;
   padding: 4px 10px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .stat-combo {
@@ -1287,6 +1290,8 @@ body.is-play-screen .judge-area {
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
@@ -6698,73 +6703,172 @@ body.is-play-screen .judge-area {
     align-self: flex-end;
   }
 
-  /* スマホ学習中（手入力時）：ヘッダー〜問題文を画面上部に追従固定（スクロールしても常に見える） */
+  /* スマホ学習中（小画面専用スリム設計）：ヘッダー・HUD・問題文をコンパクトに1行化して上部追従の圧迫を解消 */
   body.is-play-screen .app-shell {
-    padding-top: 0;
+    padding: 0 10px 24px;
   }
   body.is-play-screen .app-header {
     position: sticky;
     top: 0;
     z-index: 46;
-    margin: 0 -12px 6px;
-    padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 6px;
+    margin: 0 -10px 4px;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 10px 4px;
+    gap: 6px;
     background: rgba(246, 243, 232, 0.97);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border-bottom: 1px solid rgba(226, 220, 198, 0.65);
   }
+  body.is-play-screen .brand {
+    gap: 6px;
+  }
   body.is-play-screen .brand-badge {
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
   }
   body.is-play-screen .brand-title {
-    font-size: 18px;
+    font-size: 15px;
+    gap: 5px;
+    line-height: 1.15;
+  }
+  body.is-play-screen .grade-tag {
+    font-size: 10px;
+    padding: 1px 6px;
   }
   body.is-play-screen .brand-sub {
     display: none;
   }
+  body.is-play-screen .hamburger-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    box-shadow: none;
+  }
+  body.is-play-screen .hamburger-lines {
+    width: 15px;
+    height: 11px;
+  }
+  body.is-play-screen .hamburger-lines span {
+    height: 2px;
+  }
+  body.is-play-screen .hamburger-lines span:nth-child(2) { top: 4.5px; }
+  body.is-play-screen .hamburger-lines span:nth-child(3) { top: 9px; }
+  body.is-play-screen .hamburger-btn.is-open .hamburger-lines span:nth-child(1),
+  body.is-play-screen .hamburger-btn.is-open .hamburger-lines span:nth-child(3) {
+    top: 4.5px;
+  }
   body.is-play-screen #screen-play {
-    gap: 6px;
+    gap: 5px;
   }
   body.is-play-screen .hud-bar {
     position: sticky;
-    top: var(--mobile-hud-top, 50px);
+    top: var(--mobile-hud-top, 38px);
     z-index: 45;
-    padding: 6px 10px;
-    border-radius: 12px;
+    padding: 4px 9px 5px;
+    border-radius: 10px;
+    border-width: 1px;
     background: rgba(255, 255, 255, 0.98);
-    box-shadow: 0 -8px 0 4px var(--bg-page), 0 3px 10px rgba(32, 39, 54, 0.06);
+    box-shadow: 0 -6px 0 4px var(--bg-page), 0 2px 8px rgba(32, 39, 54, 0.05);
   }
   body.is-play-screen .hud-top {
-    margin-bottom: 4px;
+    gap: 5px;
+    margin-bottom: 3px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  body.is-play-screen .hud-stage {
+    gap: 5px;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+  body.is-play-screen .hud-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    line-height: 1.25;
+    max-width: 84px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex-shrink: 1;
+  }
+  body.is-play-screen .hud-progress-text {
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  body.is-play-screen .hud-stats {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  body.is-play-screen .stat-chip {
+    font-size: 11px;
+    padding: 2px 6px;
+    line-height: 1.25;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  body.is-play-screen .hud-bar .progress-track {
+    height: 5px;
   }
   body.is-play-screen .stage-card.is-hw-mode:not(.is-revealed) {
-    padding: 8px 10px 14px;
-    gap: 10px;
+    padding: 6px 8px 12px;
+    gap: 8px;
+  }
+  body.is-play-screen .question-box {
+    padding: 6px 10px 7px;
+    border-width: 1.5px;
+    border-radius: 11px;
   }
   body.is-play-screen .stage-card.is-hw-mode:not(.is-revealed) .question-box {
     position: sticky;
-    top: var(--mobile-qbox-top, 96px);
+    top: var(--mobile-qbox-top, 76px);
     z-index: 44;
-    padding: 8px 11px;
+    padding: 6px 10px 7px;
     background: #fffef9;
-    box-shadow: 0 -10px 0 8px var(--bg-card), 0 6px 14px rgba(32, 39, 54, 0.09);
+    box-shadow: 0 -8px 0 6px var(--bg-card), 0 4px 10px rgba(32, 39, 54, 0.08);
   }
-  body.is-play-screen .stage-card.is-hw-mode:not(.is-revealed) .question-meta {
-    margin-bottom: 4px;
+  body.is-play-screen .question-meta {
+    justify-content: flex-end;
+    margin-bottom: 1px;
+    gap: 6px;
   }
-  body.is-play-screen .stage-card.is-hw-mode:not(.is-revealed) .question-tag {
+  body.is-play-screen .question-tag {
+    display: none;
+  }
+  body.is-play-screen .hint-btn {
     font-size: 11px;
-    padding: 2px 8px;
+    padding: 2px 9px;
+    line-height: 1.3;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
+  body.is-play-screen .question-sentence,
   body.is-play-screen .stage-card.is-hw-mode:not(.is-revealed) .question-sentence {
-    font-size: 17px;
+    font-size: 16.5px;
     line-height: 1.45;
-    padding: 2px 0;
+    padding: 1px 0;
   }
-  /* スマホ学習中：左右にスクロール用つまみ余白を残す手書き枠サイズ＆下配置の入れ替えボタン */
-  .hw-area { padding: 10px 10px 14px; gap: 10px; touch-action: pan-y; }
+  body.is-play-screen .target-hiragana {
+    margin: 0 2px;
+    padding: 1px 8px 2px;
+    border-width: 2px;
+    border-radius: 8px;
+    box-shadow: 0 2px 0 rgba(245, 158, 11, 0.24);
+  }
+  body.is-play-screen .hint-box {
+    margin-top: 6px;
+    padding: 6px 8px 6px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  /* スマホ学習中：ツールバー1行化＆左右にスクロール用つまみ余白を残す手書き枠サイズ＆下配置の入れ替えボタン */
+  .hw-area { padding: 8px 10px 12px; gap: 8px; touch-action: pan-y; }
+  .hw-toolbar { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 6px; }
+  .hw-guide-text { font-size: 11px; line-height: 1.3; min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hw-clear-all-btn { padding: 4px 10px; font-size: 11.5px; white-space: nowrap; flex-shrink: 0; }
   .hw-pads-grid,
   .hw-pads-grid.is-long { flex-direction: column; align-items: center; flex-wrap: nowrap; gap: 10px; width: 100%; touch-action: pan-y; }
   .hw-pad-card { width: 100%; align-items: center; gap: 8px; touch-action: pan-y; }
@@ -6827,6 +6931,13 @@ body.is-play-screen .judge-area {
   .kanji-grid.is-long .kanji-char { font-size: 68px; }
   .key-badge,
   .key-badge-dark { display: none; }
+}
+
+/* 極小幅スマホ（380px以下・iPhone SE等）：2桁コンボ時でもHUDが絶対に折り返さない微調整 */
+@media (max-width: 380px) {
+  body.is-play-screen .hud-badge { max-width: 64px; font-size: 9.5px; padding: 1.5px 5px; }
+  body.is-play-screen .hud-progress-text { font-size: 11px; }
+  body.is-play-screen .stat-chip { font-size: 10px; padding: 1.5px 5px; }
 }
 
 /* ==========================================================================
