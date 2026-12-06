@@ -71,19 +71,15 @@
 
     <!-- 1. スタート画面（3層ダッシュボード：冒険サマリー・3モード学習・コレクションドック） -->
     <main id="screen-start" class="screen">
-      <!-- 層1：きょうの冒険サマリー -->
-      <section class="dashboard-card home-hero-card" aria-label="きょうの冒険サマリー">
-        <div class="dash-top-row">
-          <button id="grade-switch-btn" class="grade-switch-btn" type="button" data-grade-title-tpl="{学年|がくねん}をかえる" title="学年をかえる">
-            <span aria-hidden="true">🎓</span>
-            <span id="grade-switch-label" data-grade-tpl="{学年|がくねん}をかえる：{小|しょう}4">学年をかえる：小4</span>
-            <span class="grade-switch-caret" aria-hidden="true">▾</span>
-          </button>
-          <span id="home-title-badge" class="home-title-badge" data-grade-tpl="🌱 {漢字|かんじ}みならい">🌱 漢字みならい</span>
-        </div>
-
+      <!-- 層1：きょうの学習サマリー -->
+      <section class="dashboard-card home-hero-card" aria-label="きょうの学習サマリー">
         <div class="dash-head">
           <div class="dash-title-group">
+            <button id="grade-switch-btn" class="grade-switch-btn" type="button" data-grade-title-tpl="{学年|がくねん}をかえる" title="学年をかえる">
+              <span aria-hidden="true">🎓</span>
+              <span id="grade-switch-label" data-grade-tpl="{学年|がくねん}をかえる：{小|しょう}4">学年をかえる：小4</span>
+              <span class="grade-switch-caret" aria-hidden="true">▾</span>
+            </button>
             <h2 id="dash-title" class="dash-title" data-grade-tpl="{小|しょう}4{漢字|かんじ} マスターの{道|みち}">小4漢字 マスターの道</h2>
           </div>
           <button id="dash-mastery-btn" class="mastery-ring-box dash-link-box" type="button" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{開|ひら}く" title="漢字ずかんを開く">
@@ -99,19 +95,23 @@
           <span id="dash-kanji-pct" class="dash-progress-pct">0%</span>
         </div>
 
-        <!-- 連続コンボ＆きょうの5問スタンプ目標（1回の問題数やコースをまたいで継続） -->
-        <div class="dash-combo-grid" aria-label="連続コンボと連続学習記録">
-          <div class="dash-combo-cell is-current">
-            <span class="dash-combo-label" data-grade-tpl="🔥 {現在|げんざい}のコンボ">🔥 げんざいのコンボ</span>
-            <strong id="stat-combo-current" class="dash-combo-val">0れんぞく</strong>
+        <!-- 連続コンボ＆連続学習日数（1枚の落ち着いた統合カード） -->
+        <div class="dash-streak-card" aria-label="連続コンボと連続学習記録">
+          <div class="dash-combo-row">
+            <div class="dash-combo-item">
+              <span class="dash-combo-label" data-grade-tpl="🔥 {現在|げんざい}のコンボ">🔥 げんざいのコンボ</span>
+              <strong id="stat-combo-current" class="dash-combo-val">0れんぞく</strong>
+            </div>
+            <div class="dash-combo-item is-best">
+              <span class="dash-combo-label" data-grade-tpl="🏆 {過去|かこ}{最高|さいこう}コンボ">🏆 かこさいこうコンボ</span>
+              <strong id="stat-combo-best" class="dash-combo-val">0れんぞく</strong>
+            </div>
           </div>
-          <div class="dash-combo-cell is-best">
-            <span class="dash-combo-label" data-grade-tpl="🏆 {過去|かこ}{最高|さいこう}コンボ">🏆 かこさいこうコンボ</span>
-            <strong id="stat-combo-best" class="dash-combo-val">0れんぞく</strong>
-          </div>
-          <div class="dash-combo-cell is-streak">
-            <span class="dash-combo-label" data-grade-tpl="📅 {連続|れんぞく}{学習|がくしゅう}">📅 れんぞくがくしゅう</span>
-            <strong id="stat-streak-days" class="dash-combo-val">0日れんぞく</strong>
+          <div class="dash-streak-row">
+            <div class="dash-streak-info">
+              <span class="dash-combo-label" data-grade-tpl="📅 {連続|れんぞく}{学習|がくしゅう}">📅 れんぞくがくしゅう</span>
+              <strong id="stat-streak-days" class="dash-streak-val">0日れんぞく</strong>
+            </div>
             <div id="home-daily-dots" class="daily-goal-dots" aria-label="きょうの5問もくひょう">
               <span class="daily-goal-dot" data-goal-step="1" aria-hidden="true"></span>
               <span class="daily-goal-dot" data-goal-step="2" aria-hidden="true"></span>
@@ -122,7 +122,7 @@
           </div>
         </div>
 
-        <!-- 学習時間・といた問題数サマリー（クリックで学習分析グラフを開く） -->
+        <!-- 学習時間・といた問題数サマリー（今日・トータル、クリックで学習分析グラフを開く） -->
         <button id="dash-analytics-btn" type="button" class="study-time-card" data-grade-title-tpl="{学習|がくしゅう}ぶんせきグラフを{見|み}る" title="学習ぶんせきグラフを見る">
           <div class="study-time-head">
             <span class="study-time-heading" data-grade-tpl="⏱️ {学習|がくしゅう}{時間|じかん}・といた{問題数|もんだいすう}">⏱️ 学習時間・といた問題数</span>
@@ -132,11 +132,6 @@
               <span class="study-time-label" data-grade-tpl="{今日|きょう}">今日</span>
               <strong id="stat-time-today" class="study-time-val">0分</strong>
               <span id="stat-solved-today" class="study-time-sub">0問</span>
-            </div>
-            <div class="study-time-cell is-month">
-              <span class="study-time-label" data-grade-tpl="{今月|こんげつ}">今月</span>
-              <strong id="stat-time-month" class="study-time-val">0分</strong>
-              <span id="stat-solved-month" class="study-time-sub">0問</span>
             </div>
             <div class="study-time-cell is-total">
               <span class="study-time-label">トータル</span>

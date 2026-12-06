@@ -282,25 +282,17 @@
     KQ.el.dashKanjiBar.style.width = `${pct}%`;
     if (KQ.el.dashKanjiPct) KQ.el.dashKanjiPct.textContent = `${pct}%`;
 
-    // ランク称号ピルの更新
-    const rank = getKanjiRankTitle(mastered.size, pack.kanjiList.length);
-    if (KQ.el.homeTitleBadge) {
-      KQ.el.homeTitleBadge.textContent = KQ.formatForGrade(rank.titleTpl);
-    }
-
     const qUnit = KQ.formatForGrade("{問|もん}");
     KQ.el.statRemain.textContent = `${unseenAll}${qUnit}`;
     KQ.el.statSolved.textContent = `${solvedCount}${qUnit}`;
     KQ.el.statReview.textContent = `${reviewCount}${qUnit}`;
     KQ.el.statUnlearned.textContent = `${unlearnedCount}${qUnit}`;
 
-    // トップ画面の学習時間＆解いた問題数（今日・今月・トータル）を更新
+    // トップ画面の学習時間＆解いた問題数（今日・トータル）を更新
     const timeSummary = KQ.getStudySummary();
     if (KQ.el.statTimeToday) KQ.el.statTimeToday.textContent = KQ.formatStudyDuration(timeSummary.todaySec, false);
-    if (KQ.el.statTimeMonth) KQ.el.statTimeMonth.textContent = KQ.formatStudyDuration(timeSummary.monthSec, false);
     if (KQ.el.statTimeTotal) KQ.el.statTimeTotal.textContent = KQ.formatStudyDuration(timeSummary.totalSec, false);
     if (KQ.el.statSolvedToday) KQ.el.statSolvedToday.textContent = `${timeSummary.todaySolved}${qUnit}`;
-    if (KQ.el.statSolvedMonth) KQ.el.statSolvedMonth.textContent = `${timeSummary.monthSolved}${qUnit}`;
     if (KQ.el.statSolvedTotal) KQ.el.statSolvedTotal.textContent = `${timeSummary.totalSolved}${qUnit}`;
 
     // ホーム画面の現在のコンボ数＆過去最高コンボ数＆連続学習日数を更新

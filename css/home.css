@@ -4,10 +4,10 @@
 /* ---------- スタート画面：ダッシュボード ---------- */
 .dashboard-card {
   padding: 20px 22px;
-  background: linear-gradient(135deg, #ffffff 0%, #f3fbf8 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbf9 100%);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .dash-head {
@@ -75,9 +75,9 @@
 
 .mastery-ring-box {
   background: #ffffff;
-  border: 2px solid #bce4d7;
+  border: 1.5px solid #e3ded0;
   border-radius: var(--radius-md);
-  padding: 10px 16px;
+  padding: 9px 14px;
   text-align: center;
   flex-shrink: 0;
   font-family: inherit;
@@ -126,15 +126,15 @@
 .dash-stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .dash-stat {
   width: 100%;
   background: #ffffff;
-  border: 1.5px solid var(--border);
+  border: 1.5px solid #e3ded0;
   border-radius: var(--radius-sm);
-  padding: 10px;
+  padding: 9px 8px;
   text-align: center;
   font-family: inherit;
   color: inherit;
@@ -167,7 +167,7 @@
 .dash-stat-val {
   display: block;
   margin-top: 2px;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 900;
 }
 
@@ -175,26 +175,27 @@
 .dash-stat.is-review .dash-stat-val { color: var(--danger); }
 .dash-stat.is-unlearned .dash-stat-val { color: var(--leaf); }
 
-/* スタート画面：学習時間サマリーカード（クリックで学習分析グラフへ） */
+/* スタート画面：学習時間サマリーカード（白地・和紙枠で統一、クリックで学習分析グラフへ） */
 .study-time-card {
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 11px 13px;
+  padding: 11px 12px;
   border-radius: var(--radius-md);
-  border: 1.5px solid #cbd9f6;
-  background: linear-gradient(135deg, #ffffff 0%, #f3f6ff 100%);
+  border: 1.5px solid #e3ded0;
+  background: #ffffff;
   color: inherit;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .study-time-card:hover {
   transform: translateY(-2px);
-  border-color: var(--indigo);
+  border-color: var(--primary);
+  background: #fdfdfb;
   box-shadow: var(--shadow-sm);
 }
 
@@ -216,32 +217,23 @@
   color: var(--ink);
 }
 
-.study-time-link {
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--indigo);
-  background: var(--indigo-soft);
-  padding: 2px 9px;
-  border-radius: 999px;
-}
-
 .study-time-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
 .study-time-cell {
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid #dbe4f8;
-  border-radius: 9px;
-  padding: 6px 8px;
+  background: #faf8f2;
+  border: 1px solid #ece8dc;
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
   text-align: center;
 }
 
 .study-time-label {
   display: block;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--ink-muted);
 }
@@ -249,67 +241,92 @@
 .study-time-val {
   display: block;
   margin-top: 1px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 900;
   color: var(--ink);
   white-space: nowrap;
 }
 
 .study-time-cell.is-today .study-time-val { color: var(--primary-dark); }
-.study-time-cell.is-month .study-time-val { color: var(--indigo); }
-.study-time-cell.is-total .study-time-val { color: #b45309; }
+.study-time-cell.is-total .study-time-val { color: var(--ink); }
 
 .study-time-sub {
   display: block;
   margin-top: 1px;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink-muted);
   white-space: nowrap;
 }
 
-/* スタート画面：連続コンボ記録カード（現在のコンボ・過去最高コンボ） */
-.dash-combo-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+/* スタート画面：コンボ＆連続学習統合カード（色数を抑えた白地カード） */
+.dash-streak-card {
+  background: #ffffff;
+  border: 1.5px solid #e3ded0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
 }
 
-.dash-combo-cell {
+.dash-combo-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dash-combo-item {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
   padding: 9px 10px;
-  border-radius: var(--radius-md);
-  border: 1.5px solid #fbd3a6;
-  background: linear-gradient(135deg, #ffffff 0%, #fff7ed 100%);
   text-align: center;
 }
 
-.dash-combo-cell.is-best {
-  border-color: #f3d57a;
-  background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
+.dash-combo-item:first-child {
+  border-right: 1px solid #ece8dc;
 }
 
 .dash-combo-label {
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink-muted);
   white-space: nowrap;
 }
 
 .dash-combo-val {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 900;
-  color: #c2410c;
-  line-height: 1.2;
+  color: #b45309;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
-.dash-combo-cell.is-best .dash-combo-val {
-  color: #b45309;
+.dash-combo-item.is-best .dash-combo-val {
+  color: var(--ink);
+}
+
+.dash-streak-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid #ece8dc;
+  background: #faf8f2;
+}
+
+.dash-streak-info {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dash-streak-val {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--primary-dark);
+  white-space: nowrap;
 }
 
 /* ---------- スタート画面：設定 ---------- */
@@ -541,29 +558,7 @@
   border-color: #cfc6aa;
 }
 
-/* ---------- ホーム3層ダッシュボード拡張スタイル（v2.6.0） ---------- */
-.dash-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.home-title-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-  border: 1.5px solid #f3d57a;
-  color: #92400e;
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
+/* ---------- ホーム画面ダッシュボード拡張スタイル（v2.6.0） ---------- */
 .dash-progress-row {
   display: flex;
   align-items: center;
@@ -578,48 +573,34 @@
   font-size: 13px;
   font-weight: 900;
   color: var(--primary-dark);
-  min-width: 38px;
+  min-width: 36px;
   text-align: right;
   white-space: nowrap;
-}
-
-.dash-combo-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.dash-combo-cell.is-streak {
-  border-color: #c7d9f8;
-  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
-}
-
-.dash-combo-cell.is-streak .dash-combo-val {
-  color: var(--indigo);
 }
 
 .daily-goal-dots {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-top: 3px;
+  gap: 5px;
 }
 
 .daily-goal-dot {
   width: 9px;
   height: 9px;
   border-radius: 999px;
-  background: #dce5f5;
-  border: 1px solid #bfcfe8;
+  background: #e6e2d5;
+  border: 1px solid #d5cfc0;
   transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
 .daily-goal-dot.is-filled {
-  background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
-  border-color: #d97706;
-  transform: scale(1.08);
+  background: var(--primary);
+  border-color: var(--primary-dark);
+  transform: scale(1.06);
 }
 
 .daily-goal-dots.is-goal-clear .daily-goal-dot.is-filled {
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+  box-shadow: 0 0 0 2px rgba(31, 138, 112, 0.22);
 }
 
 .home-play-card {
@@ -765,20 +746,17 @@
     gap: 10px;
   }
 
+  #screen-start .mastery-ring-box {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 14px;
+    text-align: left;
+  }
+
   #screen-start .dash-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  #screen-start .dash-combo-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  #screen-start .dash-combo-cell.is-streak {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    justify-content: space-between;
-    padding: 8px 12px;
-    gap: 8px;
   }
 
   .home-dock-card {
@@ -803,14 +781,6 @@
 
 @media (max-width: 640px) {
   .dash-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dash-combo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dash-combo-cell.is-streak {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    justify-content: space-between;
-    padding: 8px 12px;
-    gap: 8px;
-  }
   .mode-grid,
   .course-grid { grid-template-columns: 1fr; }
 
