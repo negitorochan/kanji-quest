@@ -5,11 +5,20 @@
   const DATA = window.KANJI_QUEST_DATA;
   const EXTRA_GRADE_DATA = window.KANJI_QUEST_GRADE_DATA || {};
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v2.2.0";
+  const APP_VERSION = "v2.3.0";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.3.0",
+      date: "2026.12.06",
+      title: "効果音・筆の独立音量調整（ON/OFF＋5段階スライダー）＆オンライン環境でのフォント変更不具合修正",
+      items: [
+        "設定画面で「効果音」と「筆のおと（手書き中の筆記音）」をそれぞれ独立してON/OFFおよび5段階（1〜5、最小値も無音ではなく低音量）のボリュームスライダーで音量調整できるようにしました。",
+        "UDデジタル教科書体・毛筆HG教科書体について、端末に本物フォントが搭載されている場合は @font-face のローカル解決補強で確実に適用しつつ、iPad・スマホやオンライン制限ブラウザなど非搭載環境でも専用の無料Webフォント（UDデジタル代替：Kiwi Maru、毛筆代替：Yuji Syuku、明朝体：BIZ UDPMincho）へ自動切替され全5書体の違いが反映されるように修正しました。"
+      ]
+    },
     {
       version: "v2.2.0",
       date: "2026.12.06",
@@ -216,6 +225,14 @@
   const MODE_STORAGE_KEY = "kanji_quest_g4_mode_v2";
   const FONT_STORAGE_KEY = "kanji_quest_g4_font_v2";
   const SOUND_STORAGE_KEY = "kanji_quest_g4_sound_v1";
+  const SFX_VOLUME_STORAGE_KEY = "kanji_quest_g4_sfx_vol_v1";
+  const PENCIL_SOUND_STORAGE_KEY = "kanji_quest_g4_pencil_sound_v1";
+  const PENCIL_VOLUME_STORAGE_KEY = "kanji_quest_g4_pencil_vol_v1";
+  const VOLUME_LEVEL_MIN = 1;
+  const VOLUME_LEVEL_MAX = 5;
+  const VOLUME_LEVEL_DEFAULT = 3;
+  // 5段階の聴感音量倍率（1=最小・低音量、3=標準1.0、5=最大）※最小値は無音(0)にしない
+  const VOLUME_LEVEL_SCALES = [0.24, 0.48, 1.0, 1.38, 1.78];
   const STUDY_TIME_STORAGE_KEY = "kanji_quest_g4_study_time_v1";
   const COMBO_STORAGE_KEY = "kanji_quest_g4_combo_v1";
   const COMBO_RECENT_WINDOW = 30; // 過去30問以内に同じ漢字が出題された場合はコンボ加算を抑止
@@ -400,29 +417,33 @@
       id: "ud-kyokasho",
       name: "📘 UDデジタル{教科書体|きょうかしょたい}",
       badge: "",
-      desc: "{学校|がっこう}の{教科書|きょうかしょ}と{同|おな}じトメ・ハネ・ハライ（iPadなどは{自動|じどう}で{硬筆|こうひつ}{教科書|きょうかしょ}{風|ふう}）",
-      family: '"UD Digi Kyokasho N", "UD Digi Kyokasho NK", "UD Digi Kyokasho NP", "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "UD デジタル 教科書体 N-R", "UD デジタル 教科書体 NK-R", "YuKyokasho", "游教科書体", "Klee One", serif',
+      desc: "{学校|がっこう}の{教科書|きょうかしょ}と{同|おな}じトメ・ハネ・ハライ（{入|はい}っていない{端末|たんまつ}は{丸|まる}み{教科書|きょうかしょ}{風|ふう}のKiwi Maru）",
+      family: '"KQ-UD-Kyokasho", "UD Digi Kyokasho N", "UD Digi Kyokasho NK", "UD Digi Kyokasho NP", "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "UD デジタル 教科書体 N-R", "UD デジタル 教科書体 NK-R", "Kiwi Maru", "YuKyokasho", "游教科書体", "Klee One", serif',
       weight: "400",
       detectLocal: ["UD Digi Kyokasho N", "UD Digi Kyokasho NK", "UD Digi Kyokasho NP", "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "UD デジタル 教科書体 N-R", "UD デジタル 教科書体 NK-R"],
+      webFallbackFont: "Kiwi Maru",
       offsetY: "0.055em",
-      fallbackOffsetY: "-0.11em",
+      fallbackOffsetY: "-0.06em",
       scale: 1.08,
-      fallbackScale: 1.07,
+      fallbackScale: 1.04,
       tracking: "0em",
-      sampleTracking: "0.05em"
+      fallbackTracking: "0em",
+      sampleTracking: "0.05em",
+      fallbackSampleTracking: "0.06em"
     },
     {
       id: "hg-kyokasho",
       name: "📖 {毛筆|もうひつ}・HG{教科書体|きょうかしょたい}",
       badge: "",
-      desc: "{筆|ふで}の{強弱|きょうじゃく}やハライが{見|み}やすい{伝統的|でんとうてき}な{教科書体|きょうかしょたい}（{入|はい}っていない{端末|たんまつ}はKlee One）",
-      family: '"HGKyokashotai", "HG教科書体", "HGP教科書体", "HGS教科書体", "YuKyokasho", "游教科書体", "Klee One", serif',
+      desc: "{筆|ふで}の{強弱|きょうじゃく}やハライが{見|み}やすい{伝統的|でんとうてき}な{教科書体|きょうかしょたい}（{入|はい}っていない{端末|たんまつ}は{毛筆|もうひつ}WebフォントのYuji Syuku）",
+      family: '"KQ-HG-Kyokasho", "HGKyokashotai", "HG教科書体", "HGP教科書体", "HGS教科書体", "YuKyokasho", "游教科書体", "Yuji Syuku", "Klee One", serif',
       weight: "400",
       detectLocal: ["HGKyokashotai", "HG教科書体", "HGP教科書体", "HGS教科書体", "YuKyokasho", "游教科書体"],
+      webFallbackFont: "Yuji Syuku",
       offsetY: "-0.01em",
-      fallbackOffsetY: "-0.11em",
+      fallbackOffsetY: "-0.04em",
       scale: 1.24,
-      fallbackScale: 1.07,
+      fallbackScale: 1.08,
       tracking: "-0.08em",
       fallbackTracking: "0em",
       sampleTracking: "-0.10em",
@@ -475,9 +496,11 @@
         for (let i = 3; i < d.length; i += 16) hash = (hash * 31 + d[i]) | 0;
         return hash;
       };
-      const base = drawSig("serif");
-      const tested = drawSig(`"${fontName}", serif`);
-      available = base !== tested;
+      const baseSerif = drawSig("serif");
+      const testedSerif = drawSig(`"${fontName}", serif`);
+      const baseSans = drawSig("sans-serif");
+      const testedSans = drawSig(`"${fontName}", sans-serif`);
+      available = baseSerif !== testedSerif || baseSans !== testedSans;
     } catch (_) {
       available = true;
     }
@@ -640,6 +663,9 @@
     includeSolved: false, // 一度解いた問題も出題するスイッチ（デフォルトOFF）
     questionCount: 10,
     soundEnabled: true,
+    sfxVolumeLevel: VOLUME_LEVEL_DEFAULT,
+    pencilSoundEnabled: true,
+    pencilVolumeLevel: VOLUME_LEVEL_DEFAULT,
     targetCount: 10,
     completedCount: 0, // 実際に挑戦した問題数（「まだ習っていないかも」は増えない）
     currentQuestion: null,
@@ -724,6 +750,21 @@
     soundIcon: document.getElementById("sound-icon"),
     soundStateTitle: document.getElementById("sound-state-title"),
     soundToggleLabel: document.getElementById("sound-toggle-label"),
+    sfxVolumeRow: document.getElementById("sfx-volume-row"),
+    sfxVolumeSlider: document.getElementById("sfx-volume-slider"),
+    sfxVolumeFill: document.getElementById("sfx-volume-fill"),
+    sfxVolumeThumb: document.getElementById("sfx-volume-thumb"),
+    sfxVolumeLabel: document.getElementById("sfx-volume-label"),
+    pencilSoundToggle: document.getElementById("pencil-sound-toggle"),
+    pencilSoundIcon: document.getElementById("pencil-sound-icon"),
+    pencilSoundStateTitle: document.getElementById("pencil-sound-state-title"),
+    pencilSoundToggleLabel: document.getElementById("pencil-sound-toggle-label"),
+    pencilVolumeRow: document.getElementById("pencil-volume-row"),
+    pencilVolumeSlider: document.getElementById("pencil-volume-slider"),
+    pencilVolumeFill: document.getElementById("pencil-volume-fill"),
+    pencilVolumeThumb: document.getElementById("pencil-volume-thumb"),
+    pencilVolumeLabel: document.getElementById("pencil-volume-label"),
+    volumeStepDots: document.querySelectorAll(".vol-step-dot"),
     homeBtn: document.getElementById("home-btn"),
     dashPokedexButtons: document.querySelectorAll("[data-open-pokedex]"),
 
@@ -1044,6 +1085,18 @@
       const savedSound = window.localStorage.getItem(SOUND_STORAGE_KEY);
       if (savedSound === "on" || savedSound === "off") {
         state.soundEnabled = savedSound === "on";
+      }
+      const savedSfxVol = window.localStorage.getItem(SFX_VOLUME_STORAGE_KEY);
+      if (savedSfxVol !== null) {
+        state.sfxVolumeLevel = clampVolumeLevel(savedSfxVol);
+      }
+      const savedPencilSound = window.localStorage.getItem(PENCIL_SOUND_STORAGE_KEY);
+      if (savedPencilSound === "on" || savedPencilSound === "off") {
+        state.pencilSoundEnabled = savedPencilSound === "on";
+      }
+      const savedPencilVol = window.localStorage.getItem(PENCIL_VOLUME_STORAGE_KEY);
+      if (savedPencilVol !== null) {
+        state.pencilVolumeLevel = clampVolumeLevel(savedPencilVol);
       }
       const savedGrade = Number(window.localStorage.getItem(GRADE_STORAGE_KEY));
       if (Number.isInteger(savedGrade) && GRADE_PACKS[savedGrade]) {
@@ -1652,6 +1705,9 @@
       MODE_STORAGE_KEY,
       FONT_STORAGE_KEY,
       SOUND_STORAGE_KEY,
+      SFX_VOLUME_STORAGE_KEY,
+      PENCIL_SOUND_STORAGE_KEY,
+      PENCIL_VOLUME_STORAGE_KEY,
       STUDY_TIME_STORAGE_KEY,
       COMBO_STORAGE_KEY,
       SHEET_SYNC_STORAGE_KEY,
@@ -1995,6 +2051,9 @@
         inputMode: state.inputMode,
         kanjiFontId: state.kanjiFontId,
         soundEnabled: state.soundEnabled,
+        sfxVolumeLevel: state.sfxVolumeLevel,
+        pencilSoundEnabled: state.pencilSoundEnabled,
+        pencilVolumeLevel: state.pencilVolumeLevel,
         studyGrade: state.studyGrade
       }
     };
@@ -2091,6 +2150,18 @@
       if (typeof data.prefs.soundEnabled === "boolean") {
         state.soundEnabled = data.prefs.soundEnabled;
         try { window.localStorage.setItem(SOUND_STORAGE_KEY, state.soundEnabled ? "on" : "off"); } catch (_) {}
+      }
+      if (typeof data.prefs.sfxVolumeLevel === "number") {
+        state.sfxVolumeLevel = clampVolumeLevel(data.prefs.sfxVolumeLevel);
+        try { window.localStorage.setItem(SFX_VOLUME_STORAGE_KEY, String(state.sfxVolumeLevel)); } catch (_) {}
+      }
+      if (typeof data.prefs.pencilSoundEnabled === "boolean") {
+        state.pencilSoundEnabled = data.prefs.pencilSoundEnabled;
+        try { window.localStorage.setItem(PENCIL_SOUND_STORAGE_KEY, state.pencilSoundEnabled ? "on" : "off"); } catch (_) {}
+      }
+      if (typeof data.prefs.pencilVolumeLevel === "number") {
+        state.pencilVolumeLevel = clampVolumeLevel(data.prefs.pencilVolumeLevel);
+        try { window.localStorage.setItem(PENCIL_VOLUME_STORAGE_KEY, String(state.pencilVolumeLevel)); } catch (_) {}
       }
       if (typeof data.prefs.studyGrade === "number") {
         state.studyGrade = Math.max(1, Math.min(6, Math.floor(data.prefs.studyGrade)));
@@ -2857,17 +2928,127 @@
     }
   }
 
-  // 設定画面内の効果音スイッチ表示を同期
-  function syncSoundUI() {
-    const on = Boolean(state.soundEnabled);
-    if (el.soundToggle) {
-      el.soundToggle.classList.toggle("is-on", on);
-      el.soundToggle.setAttribute("aria-checked", String(on));
-      el.soundToggle.setAttribute("aria-pressed", String(on));
+  function clampVolumeLevel(val) {
+    const n = Math.round(Number(val));
+    if (!Number.isFinite(n)) return VOLUME_LEVEL_DEFAULT;
+    return Math.max(VOLUME_LEVEL_MIN, Math.min(VOLUME_LEVEL_MAX, n));
+  }
+
+  function getVolumeScale(level) {
+    const lv = clampVolumeLevel(level);
+    return VOLUME_LEVEL_SCALES[lv - 1] || 1.0;
+  }
+
+  function syncVolumeSliderUI(target, enabled, level) {
+    const lv = clampVolumeLevel(level);
+    const pct = ((lv - VOLUME_LEVEL_MIN) / (VOLUME_LEVEL_MAX - VOLUME_LEVEL_MIN)) * 100;
+    const row = target === "sfx" ? el.sfxVolumeRow : el.pencilVolumeRow;
+    const slider = target === "sfx" ? el.sfxVolumeSlider : el.pencilVolumeSlider;
+    const fill = target === "sfx" ? el.sfxVolumeFill : el.pencilVolumeFill;
+    const thumb = target === "sfx" ? el.sfxVolumeThumb : el.pencilVolumeThumb;
+    const label = target === "sfx" ? el.sfxVolumeLabel : el.pencilVolumeLabel;
+    if (row) row.classList.toggle("is-disabled", !enabled);
+    if (slider) {
+      slider.setAttribute("aria-valuenow", String(lv));
+      slider.setAttribute("aria-disabled", String(!enabled));
+      slider.setAttribute("tabindex", enabled ? "0" : "-1");
     }
-    if (el.soundIcon) el.soundIcon.textContent = on ? "🔊" : "🔇";
-    if (el.soundStateTitle) el.soundStateTitle.textContent = on ? "おと ON" : "おと OFF";
-    if (el.soundToggleLabel) el.soundToggleLabel.textContent = on ? "ON" : "OFF";
+    if (fill) fill.style.width = `${pct}%`;
+    if (thumb) thumb.style.left = `${pct}%`;
+    if (label) label.textContent = `${lv} / ${VOLUME_LEVEL_MAX}`;
+    if (el.volumeStepDots) {
+      el.volumeStepDots.forEach((dot) => {
+        if (dot.dataset.volTarget === target) {
+          const step = Number(dot.dataset.step);
+          dot.classList.toggle("is-passed", step <= lv);
+          dot.classList.toggle("is-current", step === lv);
+          dot.disabled = !enabled;
+        }
+      });
+    }
+  }
+
+  // 設定画面内の効果音・筆（筆記音）スイッチおよび5段階ボリュームスライダー表示を同期
+  function syncSoundUI() {
+    const sfxOn = Boolean(state.soundEnabled);
+    if (el.soundToggle) {
+      el.soundToggle.classList.toggle("is-on", sfxOn);
+      el.soundToggle.setAttribute("aria-checked", String(sfxOn));
+      el.soundToggle.setAttribute("aria-pressed", String(sfxOn));
+    }
+    if (el.soundIcon) el.soundIcon.textContent = sfxOn ? "🔊" : "🔇";
+    if (el.soundStateTitle) {
+      el.soundStateTitle.textContent = formatForGrade(sfxOn ? "{効果音|こうかおん} ON" : "{効果音|こうかおん} OFF");
+    }
+    if (el.soundToggleLabel) el.soundToggleLabel.textContent = sfxOn ? "ON" : "OFF";
+    syncVolumeSliderUI("sfx", sfxOn, state.sfxVolumeLevel);
+
+    const pencilOn = Boolean(state.pencilSoundEnabled);
+    if (el.pencilSoundToggle) {
+      el.pencilSoundToggle.classList.toggle("is-on", pencilOn);
+      el.pencilSoundToggle.setAttribute("aria-checked", String(pencilOn));
+      el.pencilSoundToggle.setAttribute("aria-pressed", String(pencilOn));
+    }
+    if (el.pencilSoundIcon) el.pencilSoundIcon.textContent = pencilOn ? "✏️" : "🔇";
+    if (el.pencilSoundStateTitle) {
+      el.pencilSoundStateTitle.textContent = formatForGrade(pencilOn ? "{筆|ふで}のおと ON" : "{筆|ふで}のおと OFF");
+    }
+    if (el.pencilSoundToggleLabel) el.pencilSoundToggleLabel.textContent = pencilOn ? "ON" : "OFF";
+    syncVolumeSliderUI("pencil", pencilOn, state.pencilVolumeLevel);
+  }
+
+  function setSfxEnabled(nextOn, opts) {
+    state.soundEnabled = Boolean(nextOn);
+    try {
+      window.localStorage.setItem(SOUND_STORAGE_KEY, state.soundEnabled ? "on" : "off");
+    } catch (_) {}
+    syncSoundUI();
+    if (!(opts && opts.silent) && state.soundEnabled) {
+      sfx.modalOpen();
+    }
+  }
+
+  function setSfxVolumeLevel(nextLevel, opts) {
+    const lv = clampVolumeLevel(nextLevel);
+    state.sfxVolumeLevel = lv;
+    try {
+      window.localStorage.setItem(SFX_VOLUME_STORAGE_KEY, String(lv));
+    } catch (_) {}
+    syncSoundUI();
+    if (!(opts && opts.silent) && state.soundEnabled) {
+      sfx.click();
+    }
+  }
+
+  function setPencilSoundEnabled(nextOn, opts) {
+    state.pencilSoundEnabled = Boolean(nextOn);
+    try {
+      window.localStorage.setItem(PENCIL_SOUND_STORAGE_KEY, state.pencilSoundEnabled ? "on" : "off");
+    } catch (_) {}
+    if (!state.pencilSoundEnabled) {
+      pencilSfx.stop();
+    }
+    syncSoundUI();
+    if (!(opts && opts.silent)) {
+      if (state.soundEnabled) {
+        if (state.pencilSoundEnabled) sfx.modalOpen();
+        else sfx.modalClose();
+      } else if (state.pencilSoundEnabled) {
+        pencilSfx.preview();
+      }
+    }
+  }
+
+  function setPencilVolumeLevel(nextLevel, opts) {
+    const lv = clampVolumeLevel(nextLevel);
+    state.pencilVolumeLevel = lv;
+    try {
+      window.localStorage.setItem(PENCIL_VOLUME_STORAGE_KEY, String(lv));
+    } catch (_) {}
+    syncSoundUI();
+    if (!(opts && opts.silent) && state.pencilSoundEnabled) {
+      pencilSfx.preview();
+    }
   }
 
   // 見本漢字フォントをCSSカスタムプロパティに即時適用（フォントごとの縦位置・サイズ拡大・字間補正も同時適用）
@@ -2878,6 +3059,12 @@
     document.documentElement.style.setProperty("--font-kanji-offset-y", resolveFontOffsetY(font));
     document.documentElement.style.setProperty("--font-kanji-scale", String(resolveFontScale(font)));
     document.documentElement.style.setProperty("--font-kanji-tracking", resolveFontTracking(font, false));
+    // オンライン端末向けの代替Webフォントが選択された場合は先読みを促して切替を高速化
+    if (font.webFallbackFont && document.fonts && typeof document.fonts.load === "function") {
+      try {
+        document.fonts.load(`400 48px "${font.webFallbackFont}"`, "愛令道飛").catch(() => {});
+      } catch (_) {}
+    }
   }
 
   function renderFontOptions() {
@@ -3759,13 +3946,14 @@
     return audioCtx;
   }
 
-  // 波形と周波数ごとの聴感補正（前の丸く優しい音色を保ちつつ、全効果音の体感音量を均一化）
-  function calcLoudnessGain(freq, relVolume, type) {
+  // 波形と周波数ごとの聴感補正（前の丸く優しい音色を保ちつつ、全効果音の体感音量を均一化＋5段階ボリューム反映）
+  function calcLoudnessGain(freq, relVolume, type, volumeLevelOverride) {
     const f = Math.max(180, Number(freq) || 520);
     const waveComp = type === "triangle" ? 0.72 : 1.0;
     const freqComp = f < 420 ? 1.15 : f > 880 ? 0.90 : 1.0;
     const rel = typeof relVolume === "number" && relVolume > 0 ? relVolume : 1.0;
-    return Math.min(0.26, SFX_BASE_GAIN * waveComp * freqComp * rel);
+    const volScale = getVolumeScale(volumeLevelOverride !== undefined ? volumeLevelOverride : state.sfxVolumeLevel);
+    return Math.min(0.42, SFX_BASE_GAIN * waveComp * freqComp * rel * volScale);
   }
 
   function scheduleTone(ctx, freq, duration, type, startOffset, relVolume) {
@@ -3915,7 +4103,7 @@
     }
 
     function start() {
-      if (!state.soundEnabled) return;
+      if (!state.pencilSoundEnabled) return;
       const ctx = getAudioContext();
       if (!ctx) return;
       if (ctx.state === "suspended" && typeof ctx.resume === "function") {
@@ -3926,8 +4114,9 @@
       active = true;
       clearIdle();
       const now = ctx.currentTime;
+      const volScale = getVolumeScale(state.pencilVolumeLevel);
       lastFreq = 2050;
-      lastGain = 0.03;
+      lastGain = Math.min(0.36, 0.03 * volScale);
       setParamSmooth(n.bp.frequency, lastFreq, now, 0.015);
       setParamSmooth(n.gain.gain, lastGain, now, 0.012);
       // ペン先を着けたまま動かない場合は45ms後にすぐ無音へ落とす
@@ -3935,7 +4124,7 @@
     }
 
     function move(info) {
-      if (!state.soundEnabled) {
+      if (!state.pencilSoundEnabled) {
         if (active) silenceNow(0.012);
         return;
       }
@@ -3948,8 +4137,9 @@
 
       const normSpeed = Math.max(0, Number(info && info.normSpeed) || 0);
       const intensity = Math.min(1, Math.pow(normSpeed / 3.2, 0.72));
+      const volScale = getVolumeScale(state.pencilVolumeLevel);
       const targetFreq = Math.round(1900 + intensity * 1600); // 1900Hz(ゆっくり)〜3500Hz(素早い払い)
-      const targetGain = 0.032 + intensity * 0.135;           // 上品で心地よい紙擦れ音量
+      const targetGain = Math.min(0.36, (0.032 + intensity * 0.135) * volScale); // 上品で心地よい紙擦れ音量（5段階調整反映）
       const now = ctx.currentTime;
 
       lastFreq = targetFreq;
@@ -3961,6 +4151,27 @@
       idleTimer = setTimeout(() => silenceNow(0.024), 65);
     }
 
+    // 設定画面で筆の音量スライダーを動かした時の短い試聴音（1画さっと書いたような摩擦音）
+    function preview() {
+      if (!state.pencilSoundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+        try { ctx.resume(); } catch (_) {}
+      }
+      const n = ensureNodes(ctx);
+      if (!n) return;
+      active = true;
+      clearIdle();
+      const now = ctx.currentTime;
+      const volScale = getVolumeScale(state.pencilVolumeLevel);
+      lastFreq = 2550;
+      lastGain = Math.min(0.36, 0.115 * volScale);
+      setParamSmooth(n.bp.frequency, lastFreq, now, 0.015);
+      setParamSmooth(n.gain.gain, lastGain, now, 0.014);
+      idleTimer = setTimeout(() => silenceNow(0.03), 170);
+    }
+
     function stop() {
       silenceNow(0.018);
     }
@@ -3968,6 +4179,7 @@
     return {
       start,
       move,
+      preview,
       stop,
       getState: () => ({ active, hasNodes: Boolean(nodes), lastGain, lastFreq })
     };
@@ -6866,16 +7078,89 @@
       });
     });
 
-    // 効果音ON/OFF（設定画面内に統合・ON時=se03、OFF時は筆記音も即停止）
+    // 効果音ON/OFF（独立切替・ON時=se03）
     el.soundToggle.addEventListener("click", () => {
-      state.soundEnabled = !state.soundEnabled;
-      try {
-        window.localStorage.setItem(SOUND_STORAGE_KEY, state.soundEnabled ? "on" : "off");
-      } catch (_) {}
-      syncSoundUI();
-      if (state.soundEnabled) sfx.modalOpen();
-      else pencilSfx.stop();
+      setSfxEnabled(!state.soundEnabled);
     });
+
+    // 筆（筆記音）ON/OFF（独立切替）
+    if (el.pencilSoundToggle) {
+      el.pencilSoundToggle.addEventListener("click", () => {
+        setPencilSoundEnabled(!state.pencilSoundEnabled);
+      });
+    }
+
+    // 効果音・筆の5段階ボリュームスライダー（ドラッグ・クリック・目盛りタップ・キーボード矢印キー対応）
+    function bindVolumeSlider(sliderEl, target) {
+      if (!sliderEl) return;
+      const isSfx = target === "sfx";
+      const isEnabled = () => (isSfx ? state.soundEnabled : state.pencilSoundEnabled);
+      const getLevel = () => (isSfx ? state.sfxVolumeLevel : state.pencilVolumeLevel);
+      const applyLevel = (lv, silent) => (isSfx ? setSfxVolumeLevel(lv, { silent }) : setPencilVolumeLevel(lv, { silent }));
+
+      const clientXToStep = (clientX) => {
+        const rect = sliderEl.getBoundingClientRect();
+        if (!rect || rect.width <= 0) return getLevel();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        return Math.round(ratio * (VOLUME_LEVEL_MAX - VOLUME_LEVEL_MIN)) + VOLUME_LEVEL_MIN;
+      };
+
+      let draggingPointerId = null;
+      sliderEl.addEventListener("pointerdown", (e) => {
+        if (!isEnabled()) return;
+        if (e.target && e.target.dataset && e.target.dataset.step) return;
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        draggingPointerId = e.pointerId !== undefined ? e.pointerId : 0;
+        if (typeof sliderEl.setPointerCapture === "function" && e.pointerId !== undefined) {
+          try { sliderEl.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        applyLevel(clientXToStep(e.clientX), false);
+      });
+      sliderEl.addEventListener("pointermove", (e) => {
+        if (draggingPointerId === null || !isEnabled()) return;
+        const pid = e.pointerId !== undefined ? e.pointerId : 0;
+        if (pid !== draggingPointerId) return;
+        const nextStep = clientXToStep(e.clientX);
+        if (nextStep !== getLevel()) {
+          applyLevel(nextStep, false);
+        }
+      });
+      const endDrag = (e) => {
+        if (draggingPointerId === null) return;
+        if (typeof sliderEl.releasePointerCapture === "function" && e && e.pointerId !== undefined) {
+          try { sliderEl.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+        draggingPointerId = null;
+      };
+      sliderEl.addEventListener("pointerup", endDrag);
+      sliderEl.addEventListener("pointercancel", endDrag);
+
+      sliderEl.addEventListener("keydown", (e) => {
+        if (!isEnabled()) return;
+        const cur = getLevel();
+        let next = cur;
+        if (e.key === "ArrowLeft" || e.key === "ArrowDown") next = Math.max(VOLUME_LEVEL_MIN, cur - 1);
+        else if (e.key === "ArrowRight" || e.key === "ArrowUp") next = Math.min(VOLUME_LEVEL_MAX, cur + 1);
+        else if (e.key === "Home") next = VOLUME_LEVEL_MIN;
+        else if (e.key === "End") next = VOLUME_LEVEL_MAX;
+        else return;
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        if (next !== cur) applyLevel(next, false);
+      });
+    }
+    bindVolumeSlider(el.sfxVolumeSlider, "sfx");
+    bindVolumeSlider(el.pencilVolumeSlider, "pencil");
+
+    if (el.volumeStepDots) {
+      el.volumeStepDots.forEach((dot) => {
+        dot.addEventListener("click", () => {
+          const target = dot.dataset.volTarget;
+          const step = clampVolumeLevel(dot.dataset.step);
+          if (target === "sfx" && state.soundEnabled) setSfxVolumeLevel(step);
+          else if (target === "pencil" && state.pencilSoundEnabled) setPencilVolumeLevel(step);
+        });
+      });
+    }
 
     // トップ画面の各ステータスクリックで漢字図鑑モーダルの対応タブへ遷移
     el.dashPokedexButtons.forEach((btn) => {
@@ -7675,6 +7960,16 @@
     initPwaSupport();
     bindEvents();
     updateStartDashboard();
+    // オンラインWebフォント（Klee One / Kiwi Maru / Yuji Syuku / BIZ UDPGothic / BIZ UDPMincho）読み込み完了後に再同期
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === "function") {
+      document.fonts.ready.then(() => {
+        fontAvailabilityCache.clear();
+        applyKanjiFont();
+        if (el.settingsModal && !el.settingsModal.classList.contains("hidden")) {
+          renderFontOptions();
+        }
+      }).catch(() => {});
+    }
   }
 
   // 学年切替＆問題集パック公開API
@@ -7818,16 +8113,32 @@
     isPlayHistoryGuardPushed: () => state.playHistoryGuardPushed
   };
 
-  // サウンド公開API（se01〜se08＆紙の筆記音の検証・音量確認用）
+  // サウンド公開API（se01〜se08＆紙の筆記音の検証・独立ON/OFF・5段階音量調整）
   window.KANJI_QUEST_SOUND_API = {
     baseGain: SFX_BASE_GAIN,
+    volumeMin: VOLUME_LEVEL_MIN,
+    volumeMax: VOLUME_LEVEL_MAX,
+    volumeScales: VOLUME_LEVEL_SCALES.slice(),
     calcLoudnessGain,
+    getState: () => ({
+      sfxEnabled: state.soundEnabled,
+      sfxVolumeLevel: state.sfxVolumeLevel,
+      sfxVolumeScale: getVolumeScale(state.sfxVolumeLevel),
+      pencilEnabled: state.pencilSoundEnabled,
+      pencilVolumeLevel: state.pencilVolumeLevel,
+      pencilVolumeScale: getVolumeScale(state.pencilVolumeLevel)
+    }),
+    setSfxEnabled,
+    setSfxVolume: setSfxVolumeLevel,
+    setPencilEnabled: setPencilSoundEnabled,
+    setPencilVolume: setPencilVolumeLevel,
     playSe: (code, arg) => {
       if (typeof sfx[code] === "function") sfx[code](arg);
     },
     pencil: {
       start: pencilSfx.start,
       move: pencilSfx.move,
+      preview: pencilSfx.preview,
       stop: pencilSfx.stop,
       getState: pencilSfx.getState
     },
@@ -7841,6 +8152,19 @@
       se07: "不正解音（ペ↑ポポ↓）",
       se08: "問題終了音・途中終了含む（ピポパポ）"
     }
+  };
+
+  // フォント公開API（ローカル本物フォント検出・オンライン代替Webフォント検証用）
+  window.KANJI_QUEST_FONT_API = {
+    getFonts: () => KANJI_FONTS.map((f) => ({ ...f })),
+    getCurrentFontId: () => state.kanjiFontId,
+    isLocalFontAvailable,
+    isAnyLocalFontAvailable,
+    resolveFontOffsetY,
+    resolveFontScale,
+    resolveFontTracking,
+    clearAvailabilityCache: () => fontAvailabilityCache.clear(),
+    applyKanjiFont
   };
 
   init();
