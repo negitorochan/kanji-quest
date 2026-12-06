@@ -5,11 +5,23 @@
   const DATA = window.KANJI_QUEST_DATA;
   const EXTRA_GRADE_DATA = window.KANJI_QUEST_GRADE_DATA || {};
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v2.1.3";
+  const APP_VERSION = "v2.2.0";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.2.0",
+      date: "2026.12.06",
+      title: "連続コンボの永続記録＆ホーム表示・学習記録の秒数表記・UDフォント位置とボタン動作の改善",
+      items: [
+        "1回の問題数やコース・学年をまたいでも継続する「連続コンボ記録」と「過去最高コンボ数」を保存し、ホーム画面に表示するようにしました（過去30問以内に同じ漢字が出題された場合はコンボを増やさず据え置きにします）。",
+        "学習記録（学習分析）画面に表示される学習時間（今日・今月・トータル・日別グラフ・時間帯別・コース別・最近の学習記録）をすべて正確に秒数まで表示するようにしました。",
+        "問題の最終問題に回答した後の「つぎの問題へ すすむ」ボタンが「結果を見る」に表示変更されるようにしました。",
+        "1問目の「前の問題に戻る」ボタンを「ホームに戻る」へ変更し、押すとそのままホーム画面へ戻れるようにしました。",
+        "UDデジタル教科書体の見本がわずかに上寄りだった縦位置を中央へ微調整し、ホーム画面右下のバージョン表記を下詰め配置へ変更しました。"
+      ]
+    },
     {
       version: "v2.1.3",
       date: "2026.12.06",
@@ -205,6 +217,8 @@
   const FONT_STORAGE_KEY = "kanji_quest_g4_font_v2";
   const SOUND_STORAGE_KEY = "kanji_quest_g4_sound_v1";
   const STUDY_TIME_STORAGE_KEY = "kanji_quest_g4_study_time_v1";
+  const COMBO_STORAGE_KEY = "kanji_quest_g4_combo_v1";
+  const COMBO_RECENT_WINDOW = 30; // 過去30問以内に同じ漢字が出題された場合はコンボ加算を抑止
   const SHEET_SYNC_STORAGE_KEY = "kanji_quest_g4_sheet_sync_v1";
   const PARENT_AUTH_STORAGE_KEY = "kanji_quest_g4_parent_auth_v1";
   const MISTAKE_STORAGE_KEY = "kanji_quest_g4_mistakes_v1"; // 旧キー（自動移行用）
@@ -390,7 +404,7 @@
       family: '"UD Digi Kyokasho N", "UD Digi Kyokasho NK", "UD Digi Kyokasho NP", "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "UD デジタル 教科書体 N-R", "UD デジタル 教科書体 NK-R", "YuKyokasho", "游教科書体", "Klee One", serif',
       weight: "400",
       detectLocal: ["UD Digi Kyokasho N", "UD Digi Kyokasho NK", "UD Digi Kyokasho NP", "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "UD デジタル 教科書体 N-R", "UD デジタル 教科書体 NK-R"],
-      offsetY: "0em",
+      offsetY: "0.055em",
       fallbackOffsetY: "-0.11em",
       scale: 1.08,
       fallbackScale: 1.07,
@@ -593,6 +607,13 @@
     sessions: [] // 最新順 [{ date, month, startAt, hour, course, sec, solved }]
   };
 
+  // 永続化する連続コンボ記録（1回の問題数・コース・学年をまたいで継続＋過去30問の重複抑止履歴）
+  const comboStore = {
+    currentCombo: 0,
+    bestCombo: 0,
+    recentKanji: [] // 解答済み直近最大30問の熟語（古い順→末尾が最新）
+  };
+
   // 学習時間常時カウント用トラッカー（問題画面・練習・こたえあわせ表示中は常にカウント）
   const studyTracker = {
     timerId: null,
@@ -629,6 +650,7 @@
     stars: 0,
     combo: 0,
     maxCombo: 0,
+    lastComboSuppressed: false, // 過去30問以内の同一漢字重複によりコンボ加算が据え置きになったか
     hintOpen: false,
     hintNudgeTimer: null, // 5秒間書き始めなかった時のヒントぴくぴく用タイマー
     answered: false,
@@ -721,6 +743,8 @@
     statSolvedToday: document.getElementById("stat-solved-today"),
     statSolvedMonth: document.getElementById("stat-solved-month"),
     statSolvedTotal: document.getElementById("stat-solved-total"),
+    statComboCurrent: document.getElementById("stat-combo-current"),
+    statComboBest: document.getElementById("stat-combo-best"),
 
     modeButtons: document.querySelectorAll(".mode-option"),
     includeSolvedSwitch: document.getElementById("include-solved-switch"),
@@ -755,6 +779,7 @@
     hwClearAllBtn: document.getElementById("hw-clear-all-btn"),
     beforeAnswerActions: document.getElementById("before-answer-actions"),
     prevQuestionBtn: document.getElementById("prev-question-btn"),
+    prevQuestionBtnLabel: document.getElementById("prev-question-btn-label"),
     revealBtn: document.getElementById("reveal-btn"),
     revealBtnLabel: document.getElementById("reveal-btn-label"),
     revealConfirmBubble: document.getElementById("reveal-confirm-bubble"),
@@ -1027,10 +1052,120 @@
     } catch (_) {}
 
     loadStudyLog();
+    loadComboStore();
     loadSheetSync();
     loadParentAuth();
     loadHandwritingPrefs();
     loadHandwritingHistory();
+  }
+
+  // ---------- 永続連続コンボ記録＆過去30問以内の同一漢字重複抑止 ----------
+  function saveComboStore() {
+    try {
+      window.localStorage.setItem(COMBO_STORAGE_KEY, JSON.stringify({
+        currentCombo: comboStore.currentCombo,
+        bestCombo: comboStore.bestCombo,
+        recentKanji: comboStore.recentKanji.slice(-COMBO_RECENT_WINDOW)
+      }));
+    } catch (_) {}
+  }
+
+  function loadComboStore() {
+    comboStore.currentCombo = 0;
+    comboStore.bestCombo = 0;
+    comboStore.recentKanji = [];
+    try {
+      const raw = window.localStorage.getItem(COMBO_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        const cur = Math.max(0, Math.floor(Number(parsed.currentCombo) || 0));
+        const best = Math.max(cur, Math.floor(Number(parsed.bestCombo) || 0));
+        comboStore.currentCombo = cur;
+        comboStore.bestCombo = best;
+        comboStore.recentKanji = Array.isArray(parsed.recentKanji)
+          ? parsed.recentKanji.filter((k) => typeof k === "string" && k.length > 0).slice(-COMBO_RECENT_WINDOW)
+          : [];
+      }
+    } catch (_) {}
+  }
+
+  function resetComboStore() {
+    comboStore.currentCombo = 0;
+    comboStore.bestCombo = 0;
+    comboStore.recentKanji = [];
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.lastComboSuppressed = false;
+    saveComboStore();
+  }
+
+  function isKanjiInRecentComboWindow(kanji) {
+    if (!kanji) return false;
+    return comboStore.recentKanji.slice(-COMBO_RECENT_WINDOW).includes(kanji);
+  }
+
+  function pushRecentComboKanji(kanji) {
+    if (!kanji) return;
+    comboStore.recentKanji.push(kanji);
+    if (comboStore.recentKanji.length > COMBO_RECENT_WINDOW) {
+      comboStore.recentKanji = comboStore.recentKanji.slice(-COMBO_RECENT_WINDOW);
+    }
+  }
+
+  function snapshotComboState() {
+    return {
+      currentCombo: comboStore.currentCombo,
+      bestCombo: comboStore.bestCombo,
+      recentKanji: comboStore.recentKanji.slice(),
+      sessionCombo: state.combo,
+      sessionMaxCombo: state.maxCombo,
+      lastComboSuppressed: state.lastComboSuppressed
+    };
+  }
+
+  function restoreComboState(snap) {
+    if (!snap) return;
+    comboStore.currentCombo = Math.max(0, Math.floor(Number(snap.currentCombo) || 0));
+    comboStore.bestCombo = Math.max(comboStore.currentCombo, Math.floor(Number(snap.bestCombo) || 0));
+    comboStore.recentKanji = Array.isArray(snap.recentKanji)
+      ? snap.recentKanji.filter((k) => typeof k === "string" && k.length > 0).slice(-COMBO_RECENT_WINDOW)
+      : [];
+    state.combo = Math.max(0, Math.floor(Number(snap.sessionCombo) || 0));
+    state.maxCombo = Math.max(0, Math.floor(Number(snap.sessionMaxCombo) || 0));
+    state.lastComboSuppressed = Boolean(snap.lastComboSuppressed);
+    saveComboStore();
+  }
+
+  // 正解・不正解時の連続コンボ更新（過去30問以内に同じ漢字が出題された場合はコンボ加算せず維持）
+  function applyComboOutcome(question, outcome) {
+    const kanji = question ? String(question.kanji || "") : "";
+    if (outcome === "correct") {
+      const duplicated = isKanjiInRecentComboWindow(kanji);
+      if (!duplicated) {
+        comboStore.currentCombo += 1;
+        if (comboStore.currentCombo > comboStore.bestCombo) {
+          comboStore.bestCombo = comboStore.currentCombo;
+        }
+      }
+      pushRecentComboKanji(kanji);
+      state.combo = comboStore.currentCombo;
+      state.maxCombo = Math.max(state.maxCombo, state.combo);
+      state.lastComboSuppressed = duplicated;
+      saveComboStore();
+      return { combo: comboStore.currentCombo, bestCombo: comboStore.bestCombo, suppressed: duplicated };
+    }
+    if (outcome === "retry") {
+      comboStore.currentCombo = 0;
+      pushRecentComboKanji(kanji);
+      state.combo = 0;
+      state.lastComboSuppressed = false;
+      saveComboStore();
+      return { combo: 0, bestCombo: comboStore.bestCombo, suppressed: false };
+    }
+    // 未習（unlearned）はコンボ維持（増やさず・切らず・30問履歴も押し出さない）
+    state.lastComboSuppressed = false;
+    return { combo: comboStore.currentCombo, bestCombo: comboStore.bestCombo, suppressed: false };
   }
 
   // ---------- 全手書き文字データの軽量SVG保存・自動削除・ストレージ容量計測 ----------
@@ -1518,6 +1653,7 @@
       FONT_STORAGE_KEY,
       SOUND_STORAGE_KEY,
       STUDY_TIME_STORAGE_KEY,
+      COMBO_STORAGE_KEY,
       SHEET_SYNC_STORAGE_KEY,
       PARENT_AUTH_STORAGE_KEY,
       HW_LOG_STORAGE_KEY,
@@ -1846,6 +1982,11 @@
         byCourseSolved: { ...studyLog.byCourseSolved },
         sessions: studyLog.sessions.slice(0, 300).map((s) => ({ ...s }))
       },
+      comboStore: {
+        currentCombo: comboStore.currentCombo,
+        bestCombo: comboStore.bestCombo,
+        recentKanji: comboStore.recentKanji.slice(-COMBO_RECENT_WINDOW)
+      },
       sheetStore: {
         nextSeq: sheetStore.nextSeq,
         sheets: sheetStore.sheets.map((s) => ({ ...s, questionIds: (s.questionIds || []).slice() }))
@@ -1911,6 +2052,19 @@
       } catch (_) {}
       loadStudyLog();
       saveStudyLog();
+    }
+
+    // 連続コンボ記録復元
+    resetComboStore();
+    if (data.comboStore && typeof data.comboStore === "object") {
+      const cur = Math.max(0, Math.floor(Number(data.comboStore.currentCombo) || 0));
+      const best = Math.max(cur, Math.floor(Number(data.comboStore.bestCombo) || 0));
+      comboStore.currentCombo = cur;
+      comboStore.bestCombo = best;
+      comboStore.recentKanji = Array.isArray(data.comboStore.recentKanji)
+        ? data.comboStore.recentKanji.filter((k) => typeof k === "string" && k.length > 0).slice(-COMBO_RECENT_WINDOW)
+        : [];
+      saveComboStore();
     }
 
     // 印刷問題集履歴復元
@@ -2507,21 +2661,26 @@
     };
   }
 
-  // 学習時間を学年ルール準拠で読みやすく表示（0分 / 45秒 / 12分 / 1時間25分 等）
+  // 学習時間を学年ルール準拠で表示（detailed=true は学習記録画面向けに0秒〜時間含め常に秒数まで正確に表示）
   function formatStudyDuration(sec, detailed) {
     const s = Math.max(0, Math.floor(Number(sec) || 0));
-    if (s === 0) return formatForGrade("0{分|ふん}");
-    if (s < 60) return formatForGrade(`${s}{秒|びょう}`);
     const hours = Math.floor(s / 3600);
     const mins = Math.floor((s % 3600) / 60);
     const remSec = s % 60;
+    if (detailed) {
+      if (s === 0) return formatForGrade("0{秒|びょう}");
+      if (s < 60) return formatForGrade(`${s}{秒|びょう}`);
+      if (hours > 0) {
+        return formatForGrade(`${hours}{時間|じかん}${mins}{分|ふん}${remSec}{秒|びょう}`);
+      }
+      return formatForGrade(`${mins}{分|ふん}${remSec}{秒|びょう}`);
+    }
+    if (s === 0) return formatForGrade("0{分|ふん}");
+    if (s < 60) return formatForGrade(`${s}{秒|びょう}`);
     if (hours > 0) {
       return mins > 0
         ? formatForGrade(`${hours}{時間|じかん}${mins}{分|ふん}`)
         : formatForGrade(`${hours}{時間|じかん}`);
-    }
-    if (detailed && remSec > 0) {
-      return formatForGrade(`${mins}{分|ふん}${remSec}{秒|びょう}`);
     }
     return formatForGrade(`${mins}{分|ふん}`);
   }
@@ -4138,6 +4297,11 @@
     if (el.statSolvedMonth) el.statSolvedMonth.textContent = `${timeSummary.monthSolved}${qUnit}`;
     if (el.statSolvedTotal) el.statSolvedTotal.textContent = `${timeSummary.totalSolved}${qUnit}`;
 
+    // ホーム画面の現在のコンボ数＆過去最高コンボ数を更新
+    const comboUnit = formatForGrade("{連続|れんぞく}");
+    if (el.statComboCurrent) el.statComboCurrent.textContent = `${comboStore.currentCombo}${comboUnit}`;
+    if (el.statComboBest) el.statComboBest.textContent = `${comboStore.bestCombo}${comboUnit}`;
+
     const prefix = state.includeSolved ? formatForGrade("{対象|たいしょう} ") : "のこり ";
     el.courseMetaAll.textContent = `${prefix}${availAll}${qUnit}`;
     el.courseMetaGeneral.textContent = `${prefix}${availGeneral}${qUnit}`;
@@ -4188,15 +4352,16 @@
       return;
     }
 
-    const shuffled = shuffle(pool);
+    const shuffled = options && options.noShuffle ? pool.slice() : shuffle(pool);
     state.isPracticeMode = Boolean(options && options.isPractice);
     state.targetCount = customDeck && customDeck.length > 0 ? shuffled.length : Math.min(state.questionCount, shuffled.length);
     state.completedCount = 0;
     state.currentQuestion = shuffled.shift();
     state.reserveQueue = shuffled; // 未習でスキップされた時の補充用キュー
     state.stars = 0;
-    state.combo = 0;
+    state.combo = comboStore.currentCombo; // 問題数やコースをまたいでも連続コンボを継続
     state.maxCombo = 0;
+    state.lastComboSuppressed = false;
     state.results = [];
     state.history = [];
     state.hintOpen = false;
@@ -4417,6 +4582,38 @@
     });
   }
 
+  // 1問目は「🏠 ホームに戻る」、2問目以降は「◀ 前の問題に戻る」へ切替（常に押下可能）
+  function syncPrevQuestionButton() {
+    if (!el.prevQuestionBtn) return;
+    const isFirst = state.history.length === 0;
+    el.prevQuestionBtn.disabled = false;
+    el.prevQuestionBtn.dataset.action = isFirst ? "home" : "prev";
+    el.prevQuestionBtn.title = isFirst ? "ホームに戻る" : "ひとつ前の問題にもどる";
+    const labelText = isFirst ? "🏠 ホームに戻る" : "◀ 前の問題に戻る";
+    if (el.prevQuestionBtnLabel) {
+      el.prevQuestionBtnLabel.textContent = labelText;
+    } else {
+      el.prevQuestionBtn.textContent = labelText;
+    }
+  }
+
+  // 最終問題の回答後ボタンラベルを「結果を見る」へ切替（練習モードは従来ラベル維持）
+  function updateNextActionLabels() {
+    if (state.isPracticeMode) {
+      if (el.btnHwNextLabel) el.btnHwNextLabel.textContent = "📚 他の漢字も練習する";
+      if (el.btnNextUnlearnedLabel) el.btnNextUnlearnedLabel.textContent = "📚 他の漢字も練習する";
+      return;
+    }
+    const isLastByAnswer = state.completedCount + 1 >= state.targetCount || state.reserveQueue.length === 0;
+    const isLastByUnlearned = state.reserveQueue.length === 0;
+    if (el.btnHwNextLabel) {
+      el.btnHwNextLabel.textContent = isLastByAnswer ? "🏁 結果を見る" : "つぎの問題へ すすむ";
+    }
+    if (el.btnNextUnlearnedLabel) {
+      el.btnNextUnlearnedLabel.textContent = isLastByUnlearned ? "🏁 結果を見る" : "つぎの問題へ すすむ";
+    }
+  }
+
   function renderQuestion() {
     const q = state.currentQuestion;
     if (!q) {
@@ -4436,17 +4633,17 @@
     state.hwAutoJudged = false;
     state.hwCurrentOutcome = null;
     state.hwCurrentStrokeWarn = false;
+    state.lastComboSuppressed = false;
     clearAllConfirmBubbles();
 
     // 回答前レイアウトに戻す
     el.stageCard.classList.remove("is-revealed");
     el.stageCard.classList.toggle("is-hw-mode", isHw);
     el.beforeAnswerActions.classList.remove("hidden");
-    el.prevQuestionBtn.disabled = state.history.length === 0;
+    syncPrevQuestionButton();
     el.revealBtn.disabled = false;
     el.revealBtnLabel.textContent = isHw ? "🔍 こたえあわせ" : "👀 回答を見る";
-    el.btnHwNextLabel.textContent = state.isPracticeMode ? "📚 他の漢字も練習する" : "つぎの問題へ すすむ";
-    el.btnNextUnlearnedLabel.textContent = state.isPracticeMode ? "📚 他の漢字も練習する" : "つぎの問題へ すすむ";
+    updateNextActionLabels();
     el.answerPanel.classList.add("hidden");
     el.hwVerdictBar.classList.add("hidden");
     el.hwCompareGrid.classList.add("hidden");
@@ -4656,6 +4853,7 @@
     el.judgeHwAuto.classList.toggle("hidden", !isHwAutoMode);
     el.judgeNormal.classList.toggle("hidden", isHwAutoMode || Boolean(isFromUnlearned));
     el.judgeUnlearnedDone.classList.toggle("hidden", !isFromUnlearned);
+    updateNextActionLabels();
     if (document.activeElement && document.activeElement.tagName === "BUTTON") {
       document.activeElement.blur();
     }
@@ -4667,21 +4865,22 @@
     const isStrokeWarn = isCorrect && state.hwCurrentStrokeWarn && !isOverridden;
     const entry = state.history.length > 0 ? state.history[state.history.length - 1] : null;
     const keptSolved = Boolean(state.isPracticeMode && entry && entry.prevStatus === "solved");
+    const comboNote = isCorrect && state.lastComboSuppressed ? "（30問以内に同じ漢字が出たためコンボ据え置き）" : "";
 
     el.hwAutoStatusMsg.classList.remove("is-correct", "is-warn", "is-retry");
     el.hwAutoStatusMsg.classList.add(isStrokeWarn ? "is-warn" : isCorrect ? "is-correct" : "is-retry");
 
     if (isOverridden) {
       el.hwAutoStatusMsg.textContent = isCorrect
-        ? "⭕ 「かけた！」（クリア）に訂正しました！"
+        ? `⭕ 「かけた！」（クリア）に訂正しました！${comboNote}`
         : keptSolved
           ? "🔁 「まちがえた」に訂正しました（クリア済みのまま維持します）"
           : "🔁 「まちがえた」（にがて復習）に訂正しました";
     } else if (isStrokeWarn) {
-      el.hwAutoStatusMsg.textContent = "△ 自動判定：「かけた！」（⚠️ 画数ちがいあり）で記録しました";
+      el.hwAutoStatusMsg.textContent = `△ 自動判定：「かけた！」（⚠️ 画数ちがいあり）で記録しました${comboNote}`;
     } else {
       el.hwAutoStatusMsg.textContent = isCorrect
-        ? "⭕ 自動判定：「かけた！」（クリア）で記録しました"
+        ? `⭕ 自動判定：「かけた！」（クリア）で記録しました${comboNote}`
         : keptSolved
           ? "🔁 自動判定：「まちがえた」（クリア済みのまま維持します）"
           : "🔁 自動判定：「まちがえた」（にがて）で記録しました";
@@ -4699,6 +4898,7 @@
 
     const prevStatus = getQuestionStatus(q.id);
     const prevInPastReview = progress.pastReviewIds.has(q.id);
+    const prevComboSnap = snapshotComboState();
     const keepSolved = state.isPracticeMode && prevStatus === "solved";
     const strokeMismatch = Boolean(opts && opts.strokeMismatch);
     const hwItems = Array.isArray(opts && opts.hwItems) ? opts.hwItems : [];
@@ -4718,14 +4918,14 @@
       prevCompletedCount: state.completedCount,
       prevStars: state.stars,
       prevCombo: state.combo,
-      prevMaxCombo: state.maxCombo
+      prevMaxCombo: state.maxCombo,
+      prevComboSnap
     });
     state.results.push({ question: q, outcome, strokeWarn: strokeMismatch, mistakeEntry: hwLogEntry });
 
     if (outcome === "correct") {
       setQuestionStatus(q.id, "solved");
-      state.combo += 1;
-      state.maxCombo = Math.max(state.maxCombo, state.combo);
+      applyComboOutcome(q, "correct");
       state.stars += state.combo >= 3 ? 2 : 1;
       el.hudStars.textContent = `⭐ ${state.stars}`;
       updateComboBadge();
@@ -4739,7 +4939,7 @@
         progress.pastReviewIds.add(q.id);
         saveProgress();
       }
-      state.combo = 0;
+      applyComboOutcome(q, "retry");
       updateComboBadge();
     }
 
@@ -4763,14 +4963,12 @@
     restorePastReviewFlag(q.id, entry.prevInPastReview);
     restoreKanjiWeakness(entry.prevWeakness);
     state.stars = entry.prevStars;
-    state.combo = entry.prevCombo;
-    state.maxCombo = entry.prevMaxCombo;
+    restoreComboState(entry.prevComboSnap);
 
     // 訂正後の結果を再適用する
     if (newOutcome === "correct") {
       setQuestionStatus(q.id, "solved");
-      state.combo += 1;
-      state.maxCombo = Math.max(state.maxCombo, state.combo);
+      applyComboOutcome(q, "correct");
       state.stars += state.combo >= 3 ? 2 : 1;
       sfx.correct(state.combo);
       confetti.launch(24);
@@ -4782,7 +4980,7 @@
         progress.pastReviewIds.add(q.id);
         saveProgress();
       }
-      state.combo = 0;
+      applyComboOutcome(q, "retry");
       sfx.retry();
     }
 
@@ -4837,8 +5035,7 @@
     restorePastReviewFlag(q.id, entry.prevInPastReview);
     restoreKanjiWeakness(entry.prevWeakness);
     state.stars = entry.prevStars;
-    state.combo = entry.prevCombo;
-    state.maxCombo = entry.prevMaxCombo;
+    restoreComboState(entry.prevComboSnap);
 
     setQuestionStatus(q.id, "unlearned");
     entry.outcome = "unlearned";
@@ -4955,7 +5152,7 @@
           ? "💻 オフライン読み取り"
           : "";
 
-      if (allExact) sfx.correct(state.combo + 1);
+      if (allExact) sfx.correct(isKanjiInRecentComboWindow(q.kanji) ? state.combo : state.combo + 1);
       else if (allCharMatched && hasStrokeMismatch) sfx.reveal();
       else sfx.retry();
 
@@ -4980,8 +5177,7 @@
       restoreKanjiWeakness(entry.prevWeakness);
       state.completedCount = entry.prevCompletedCount;
       state.stars = entry.prevStars;
-      state.combo = entry.prevCombo;
-      state.maxCombo = entry.prevMaxCombo;
+      restoreComboState(entry.prevComboSnap);
       el.hudStars.textContent = `⭐ ${state.stars}`;
       updateComboBadge();
     }
@@ -4991,6 +5187,7 @@
     state.hwCurrentOutcome = null;
     state.hwCurrentStrokeWarn = false;
     clearAllConfirmBubbles();
+    syncPrevQuestionButton();
     el.stageCard.classList.remove("is-revealed");
     el.answerPanel.classList.add("hidden");
     el.handwritingArea.classList.remove("hidden");
@@ -5015,7 +5212,8 @@
       prevCompletedCount: state.completedCount,
       prevStars: state.stars,
       prevCombo: state.combo,
-      prevMaxCombo: state.maxCombo
+      prevMaxCombo: state.maxCombo,
+      prevComboSnap: snapshotComboState()
     });
     setQuestionStatus(q.id, "unlearned");
     state.results.push({ question: q, outcome: "unlearned" });
@@ -5051,6 +5249,7 @@
     const q = state.currentQuestion;
     const prevStatus = getQuestionStatus(q.id);
     const prevInPastReview = progress.pastReviewIds.has(q.id);
+    const prevComboSnap = snapshotComboState();
     const keepSolved = state.isPracticeMode && prevStatus === "solved";
     const solvedLogRecord = outcome !== "unlearned"
       ? recordStudySolved(1, studyTracker.courseKey, new Date(), true)
@@ -5068,14 +5267,14 @@
       prevCompletedCount: state.completedCount,
       prevStars: state.stars,
       prevCombo: state.combo,
-      prevMaxCombo: state.maxCombo
+      prevMaxCombo: state.maxCombo,
+      prevComboSnap
     });
     state.results.push({ question: q, outcome, mistakeEntry });
 
     if (outcome === "correct") {
       setQuestionStatus(q.id, "solved");
-      state.combo += 1;
-      state.maxCombo = Math.max(state.maxCombo, state.combo);
+      applyComboOutcome(q, "correct");
       state.stars += state.combo >= 3 ? 2 : 1;
       el.hudStars.textContent = `⭐ ${state.stars}`;
       updateComboBadge();
@@ -5092,12 +5291,13 @@
         progress.pastReviewIds.add(q.id);
         saveProgress();
       }
-      state.combo = 0;
+      applyComboOutcome(q, "retry");
       updateComboBadge();
       sfx.retry();
     } else {
       // 回答後の「まだ習っていないかも」：未習登録し、問題数カウントを増やさず次へ
       setQuestionStatus(q.id, "unlearned");
+      applyComboOutcome(q, "unlearned");
       sfx.unlearned();
     }
 
@@ -5109,9 +5309,17 @@
     }, waitMs);
   }
 
-  // 前の問題に戻る（直前の判定・記録・コンボ・星を完全に巻き戻す）
+  // 1問目は「ホームに戻る」、2問目以降は「前の問題に戻る」（直前の判定・記録・コンボ・星を完全に巻き戻す）
   function goToPreviousQuestion() {
-    if (state.transitioning || state.history.length === 0) return;
+    if (state.transitioning) return;
+    if (state.history.length === 0) {
+      clearAllConfirmBubbles();
+      state.isPracticeMode = false;
+      state.currentQuestion = null;
+      sfx.home();
+      switchScreen("start");
+      return;
+    }
     const prev = state.history.pop();
     state.results.pop();
 
@@ -5120,7 +5328,7 @@
       state.reserveQueue.unshift(state.currentQuestion);
     }
 
-    // 直前の問題の進捗・にがて度・解いた問題数・間違え記録・スコアを元に戻す
+    // 直前の問題の進捗・にがて度・解いた問題数・間違え記録・コンボ・スコアを元に戻す
     if (prev.mistakeId) removeHandwritingEntry(prev.mistakeId);
     rollbackStudySolved(prev.solvedLogRecord);
     setQuestionStatus(prev.question.id, prev.prevStatus);
@@ -5130,8 +5338,7 @@
     restoreKanjiWeakness(prev.prevWeakness);
     state.completedCount = prev.prevCompletedCount;
     state.stars = prev.prevStars;
-    state.combo = prev.prevCombo;
-    state.maxCombo = prev.prevMaxCombo;
+    restoreComboState(prev.prevComboSnap);
     state.currentQuestion = prev.question;
 
     sfx.click();
@@ -5921,12 +6128,10 @@
           ? ""
           : isSolvedMetric
             ? `${p.solved}${qUnit}`
-            : p.sec < 60
-              ? formatForGrade(`${p.sec}{秒|びょう}`)
-              : formatForGrade(`${Math.round(p.sec / 60)}{分|ふん}`);
+            : formatStudyDuration(p.sec, true);
         const tip = `${p.fullLabel}：${formatStudyDuration(p.sec, true)}（${p.solved}${qUnit}）`;
         const showLabel = state.analyticsRange !== "month" || p.isToday || Number(p.label) === 1 || Number(p.label) % 5 === 0;
-        const hideCompactVal = state.analyticsRange === "month" && !p.isToday && (!isSolvedMetric ? p.sec < 60 : p.solved === 0);
+        const hideCompactVal = val === 0;
         return `
           <div class="daily-bar-col ${p.isToday ? "is-today" : ""} ${val === 0 ? "is-empty" : ""}" title="${escapeHtml(tip)}">
             <span class="daily-bar-val">${hideCompactVal ? "" : escapeHtml(valText)}</span>
@@ -6049,12 +6254,12 @@
           </div>
           <div class="analytics-kpi is-month">
             <span class="analytics-kpi-label">${escapeHtml(formatForGrade("📅 {今月|こんげつ}の{学習|がくしゅう}"))}</span>
-            <strong class="analytics-kpi-val">${escapeHtml(formatStudyDuration(summary.monthSec, false))}</strong>
+            <strong class="analytics-kpi-val">${escapeHtml(formatStudyDuration(summary.monthSec, true))}</strong>
             <span class="analytics-kpi-sub">${escapeHtml(`📝 ${summary.monthSolved}${qUnit}`)}</span>
           </div>
           <div class="analytics-kpi is-total">
             <span class="analytics-kpi-label">${escapeHtml(formatForGrade("🏆 トータル{学習|がくしゅう}"))}</span>
-            <strong class="analytics-kpi-val">${escapeHtml(formatStudyDuration(summary.totalSec, false))}</strong>
+            <strong class="analytics-kpi-val">${escapeHtml(formatStudyDuration(summary.totalSec, true))}</strong>
             <span class="analytics-kpi-sub">${escapeHtml(`📝 ${summary.totalSolved}${qUnit}`)}</span>
           </div>
           <div class="analytics-kpi is-streak">
@@ -6121,8 +6326,8 @@
                 ${donutSegments}
               </svg>
               <div class="course-donut-center">
-                <strong>${escapeHtml(isSolvedMetric ? `${courseTotalSolved}${qUnit}` : formatStudyDuration(courseTotalSec, false))}</strong>
-                <span>${escapeHtml(isSolvedMetric ? formatStudyDuration(courseTotalSec, false) : formatForGrade(`{合計|ごうけい} ${courseTotalSolved}{問|もん}`))}</span>
+                <strong>${escapeHtml(isSolvedMetric ? `${courseTotalSolved}${qUnit}` : formatStudyDuration(courseTotalSec, true))}</strong>
+                <span>${escapeHtml(isSolvedMetric ? formatStudyDuration(courseTotalSec, true) : formatForGrade(`{合計|ごうけい} ${courseTotalSolved}{問|もん}`))}</span>
               </div>
             </div>
             <div class="course-bars-list">${courseRowsHtml}</div>
@@ -7436,7 +7641,7 @@
     }
     if (el.resetAllBtn) {
       el.resetAllBtn.addEventListener("click", () => {
-        if (!window.confirm("クリア済み・にがて（にがて度・過去履歴含む）・手書き記録・まだ習っていないかもの記録をすべてリセットして、全学年の問題集を最初からやり直しますか？")) {
+        if (!window.confirm("クリア済み・にがて（にがて度・過去履歴含む）・手書き記録・コンボ記録・まだ習っていないかもの記録をすべてリセットして、全学年の問題集を最初からやり直しますか？")) {
           return;
         }
         progress.solvedIds.clear();
@@ -7445,13 +7650,14 @@
         progress.unlearnedIds.clear();
         progress.kanjiWeakness = {};
         saveProgress();
+        resetComboStore();
         handwritingHistory = [];
         saveHandwritingHistory();
         syncHandwritingPrefsUI();
         sfx.click();
         if (el.manageModal && !el.manageModal.classList.contains("hidden")) renderModal();
         updateStartDashboard();
-        showSettingsFeedback(el.parentResetMsg, "✅ 図鑑・進捗の記録をすべてリセットしました。", false);
+        showSettingsFeedback(el.parentResetMsg, "✅ 図鑑・進捗・コンボの記録をすべてリセットしました。", false);
       });
     }
   }
@@ -7488,9 +7694,30 @@
     recordStudySolved,
     getStudySummary,
     getStudyLog: () => studyLog,
+    formatStudyDuration,
     flushStudyTime,
     tickStudyTime,
     resetStudyLogData
+  };
+
+  // 永続連続コンボ記録＆過去30問重複抑止API
+  window.KANJI_QUEST_COMBO_API = {
+    getState: () => ({
+      currentCombo: comboStore.currentCombo,
+      bestCombo: comboStore.bestCombo,
+      recentKanji: comboStore.recentKanji.slice(),
+      lastComboSuppressed: state.lastComboSuppressed,
+      windowSize: COMBO_RECENT_WINDOW
+    }),
+    isInRecentWindow: isKanjiInRecentComboWindow,
+    reset: () => {
+      resetComboStore();
+      updateStartDashboard();
+    },
+    startCustomGameForTest: (qIds, label, opts) => {
+      const deck = (qIds || []).map((id) => QUESTION_MAP.get(id)).filter(Boolean);
+      if (deck.length > 0) startGame(deck, label, opts);
+    }
   };
 
   // バックアップ・引き継ぎAPI

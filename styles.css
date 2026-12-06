@@ -857,6 +857,50 @@ body.is-play-screen .judge-area {
   white-space: nowrap;
 }
 
+/* スタート画面：連続コンボ記録カード（現在のコンボ・過去最高コンボ） */
+.dash-combo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dash-combo-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 10px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #fbd3a6;
+  background: linear-gradient(135deg, #ffffff 0%, #fff7ed 100%);
+  text-align: center;
+}
+
+.dash-combo-cell.is-best {
+  border-color: #f3d57a;
+  background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
+}
+
+.dash-combo-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.dash-combo-val {
+  font-size: 17px;
+  font-weight: 900;
+  color: #c2410c;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.dash-combo-cell.is-best .dash-combo-val {
+  color: #b45309;
+}
+
 /* ---------- スタート画面：設定 ---------- */
 .config-card {
   padding: 22px;
@@ -1036,13 +1080,14 @@ body.is-play-screen .judge-area {
   border-top: 1.5px dashed var(--border);
 }
 
-/* トップ画面右下（印刷モードボタンの右端スペース）のテキストバージョン表記（枠・アイコン無し・クリックで履歴表示） */
+/* トップ画面右下（印刷モードボタンの右端スペース・下詰め）のテキストバージョン表記（枠・アイコン無し・クリックで履歴表示） */
 .app-version-text {
   position: absolute;
   right: 0;
-  top: calc(50% + 5px);
-  transform: translateY(-50%);
-  padding: 2px 4px;
+  top: auto;
+  bottom: 0;
+  transform: none;
+  padding: 0 2px;
   border: none;
   background: transparent;
   color: var(--ink-muted);
@@ -1050,7 +1095,7 @@ body.is-play-screen .judge-area {
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.02em;
-  line-height: 1.25;
+  line-height: 1.2;
   cursor: pointer;
   white-space: nowrap;
   transition: color 0.15s ease;
@@ -5177,9 +5222,10 @@ body.is-play-screen .judge-area {
 .analytics-kpi-val {
   display: block;
   margin-top: 3px;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 900;
   color: var(--ink);
+  line-height: 1.25;
 }
 
 .analytics-kpi-sub {
@@ -5254,8 +5300,8 @@ body.is-play-screen .judge-area {
 }
 
 .daily-bar-col {
-  flex: 1 0 32px;
-  min-width: 28px;
+  flex: 1 0 54px;
+  min-width: 48px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -5263,12 +5309,12 @@ body.is-play-screen .judge-area {
 }
 
 .daily-chart-bars.is-month .daily-bar-col {
-  flex: 1 0 18px;
-  min-width: 16px;
+  flex: 1 0 42px;
+  min-width: 38px;
 }
 
 .daily-bar-val {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
   color: var(--ink-muted);
   min-height: 14px;
@@ -5414,10 +5460,12 @@ body.is-play-screen .judge-area {
 }
 
 .course-donut-center strong {
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 900;
   color: var(--ink);
   line-height: 1.2;
+  padding: 0 12px;
+  word-break: keep-all;
 }
 
 .course-donut-center span {
