@@ -9,11 +9,12 @@
 - **オンライン共通フォント＆サウンド**: 通常UI「Noto Sans JP」＋見本5書体（Klee One / Yuji Syuku / Yomogi / Yusei Magic / BIZ UDPGothic・自動中央揃え＆同サイズ調整）、効果音＆筆音の独立ON/OFF・5段階音量調整
 - **学年別漢字自動変換＆保護者向け機能**: 学習中レベルの1学年下までの漢字へUI表記を自動調整、4桁暗証番号ロック、バックアップ書き出し/復元＆引き継ぎコード、Googleスプレッドシート連携
 
-## ファイル構成（`v2.5.1`）
+## ファイル構成（`v2.5.2`）
 - `index.html` / `styles.css` / `sw.js` / `manifest.webmanifest`
 - `questions_g4.js` / `questions_g5.js` / `questions_g6.js`（学年別統一フォーマット問題データ）
 - `handwriting.js`（ハイブリッド手書き認識＆全1,026字画数辞書）
 - `js/`（機能別9モジュール：`config.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `print.js`, `pokedex.js`, `app.js`）
+- `scripts/build-preview.mjs`（`npm run build:preview` で単一HTMLプレビュー版を自動結合生成）
 
 ## デプロイ構成（Cloudflare Workers Static Assets + GitHub）
 - GitHub への Push 時に Cloudflare Workers Builds が `npm run deploy`（`npm run build && npx cf deploy dist`）を実行します。

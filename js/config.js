@@ -5,7 +5,7 @@
 
   const HW = window.KANJI_HANDWRITING;
 
-  const APP_VERSION = "v2.5.1";
+  const APP_VERSION = "v2.5.2";
 
   const APP_UPDATED_AT = "2026.12.06";
 
@@ -13,6 +13,15 @@
 
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.5.2",
+      date: "2026.12.06",
+      title: "単一HTMLプレビュー版の自動結合ビルド導入（ワークスペース本体と100%完全統一）",
+      items: [
+        "プレビュー用単一HTMLをワークスペース本体（HTML・CSS・9分割JS・アイコン画像）から自動結合生成するビルドスクリプト（npm run build:preview）を導入しました。",
+        "手動の二重管理を解消し、プレビュー版と本番公開版で見た目・操作感・全機能が常に100%一致するようにしました。"
+      ]
+    },
     {
       version: "v2.5.1",
       date: "2026.12.06",

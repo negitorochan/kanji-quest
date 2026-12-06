@@ -1,6 +1,7 @@
 # Cloudflare Workers Static Assets の配信対象から除外するファイル
 backup_*
 node_modules
+scripts
 .git
 .github
 .cf

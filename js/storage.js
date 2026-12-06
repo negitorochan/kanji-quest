@@ -957,6 +957,7 @@
         navigator.storage.persist().catch(() => {});
       }
       if (
+        !window.__KANJI_QUEST_SINGLE_HTML__ &&
         typeof navigator !== "undefined" &&
         "serviceWorker" in navigator &&
         typeof window.location === "object" &&

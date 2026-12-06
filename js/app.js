@@ -1440,6 +1440,12 @@
     applyKanjiFont: KQ.applyKanjiFont
   };
 
+  // 手書き認識＆画数辞書公開API（単一HTMLプレビュー版・テスト互換用）
+  window.KANJI_QUEST_HW_API = {
+    getStrokeCount: (ch) => KQ.HW.getStandardStrokeCount(ch),
+    evalChar: KQ.HW.evalChar
+  };
+
   init();
 
   Object.assign(KQ, {
