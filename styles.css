@@ -2,37 +2,7 @@
    漢字クエスト 小4 スタイルシート（熟語メイン・全202字網羅・A4印刷対応版）
    ========================================================================== */
 
-/* Windows/macOSに搭載済みの本物教科書体をPostScript名・フルネーム経由でも確実に解決するエイリアス */
-@font-face {
-  font-family: "KQ-UD-Kyokasho";
-  src: local("UD Digi Kyokasho N-R"),
-       local("UD Digi Kyokasho NK-R"),
-       local("UD Digi Kyokasho NP-R"),
-       local("UD Digi Kyokasho N"),
-       local("UD Digi Kyokasho NK"),
-       local("UD Digi Kyokasho NP"),
-       local("UD デジタル 教科書体 N-R"),
-       local("UD デジタル 教科書体 NK-R"),
-       local("UD デジタル 教科書体 NP-R"),
-       local("UDデジタル教科書体 N-R"),
-       local("UDデジタル教科書体 NK-R");
-  font-weight: 400;
-  font-style: normal;
-}
-
-@font-face {
-  font-family: "KQ-HG-Kyokasho";
-  src: local("HGKyokashotai"),
-       local("HG教科書体"),
-       local("HGP教科書体"),
-       local("HGS教科書体"),
-       local("HG正楷書体-PRO"),
-       local("YuKyokasho"),
-       local("YuKyokasho Medium"),
-       local("游教科書体");
-  font-weight: 400;
-  font-style: normal;
-}
+/* Google Fonts のオンライン共通5書体（Klee One / Yuji Syuku / Yomogi / Yusei Magic / BIZ UDPGothic）を使用 */
 
 :root {
   --bg-page: #f6f3e8;
@@ -62,9 +32,9 @@
   --radius-md: 14px;
   --radius-sm: 10px;
   --font-ui: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
-  --font-kanji: "Klee One", "UD Digi Kyokasho N", "UD Digi Kyokasho NK", "YuKyokasho", serif;
+  --font-kanji: "Klee One", serif;
   --font-kanji-weight: 600;
-  --font-kanji-offset-y: -0.11em;
+  --font-kanji-offset-y: -0.105em;
   --font-kanji-scale: 1.07;
   --font-kanji-tracking: 0em;
 }
@@ -2159,7 +2129,7 @@ body.is-play-screen .judge-area {
   line-height: 1;
   color: #111827;
   font-weight: var(--font-kanji-weight);
-  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform: scale(var(--font-kanji-scale, 1)) translateY(var(--font-kanji-offset-y, 0em));
   transform-origin: center center;
 }
 
@@ -2431,7 +2401,7 @@ body.is-play-screen .judge-area {
   line-height: 1;
   color: #111827;
   font-weight: var(--font-kanji-weight);
-  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform: scale(var(--font-kanji-scale, 1)) translateY(var(--font-kanji-offset-y, 0em));
   transform-origin: center center;
 }
 
@@ -3581,7 +3551,7 @@ body.is-play-screen .judge-area {
   font-size: 54px;
   line-height: 1;
   color: #111827;
-  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform: scale(var(--font-kanji-scale, 1)) translateY(var(--font-kanji-offset-y, 0em));
   transform-origin: center center;
 }
 
@@ -4138,7 +4108,7 @@ body.is-play-screen .judge-area {
 .pokedex-cell-char {
   display: inline-block;
   line-height: 1;
-  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform: scale(var(--font-kanji-scale, 1)) translateY(var(--font-kanji-offset-y, 0em));
   transform-origin: center center;
 }
 
@@ -4210,7 +4180,7 @@ body.is-play-screen .judge-area {
   font-size: 44px;
   line-height: 1;
   color: #111827;
-  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform: scale(var(--font-kanji-scale, 1)) translateY(var(--font-kanji-offset-y, 0em));
   transform-origin: center center;
 }
 
@@ -4719,7 +4689,7 @@ body.is-play-screen .judge-area {
   font-size: 44px;
   line-height: 1;
   color: #111827;
-  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform: scale(var(--font-kanji-scale, 1)) translateY(var(--font-kanji-offset-y, 0em));
   transform-origin: center center;
 }
 

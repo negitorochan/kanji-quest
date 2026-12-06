@@ -5,11 +5,21 @@
   const DATA = window.KANJI_QUEST_DATA;
   const EXTRA_GRADE_DATA = window.KANJI_QUEST_GRADE_DATA || {};
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v2.3.1";
+  const APP_VERSION = "v2.4.0";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.4.0",
+      date: "2026.12.06",
+      title: "見本漢字フォントをオンライン共通5書体へ刷新＆全書体のマス中央・同サイズ自動調整",
+      items: [
+        "ローカル環境でもオンライン環境（PC・iPad・iPhone）でも完全に同じ書体で見本が表示されるよう、Google Fonts の漢字見本向け5書体（手書き教科書風 Klee One／毛筆風 Yuji Syuku／かわいい手書き風 Yomogi／スーパーPOP油性マジック風 Yusei Magic／UDゴシック BIZ UDPGothic）へ刷新しました。",
+        "5書体すべての実際の文字外形を自動計測して拡大率・縦中央位置・文字間をリアルタイムに最適化する仕組みを導入し、どの書体・端末でもマスの中央に同じ見やすいサイズでおさまるように調整しました。",
+        "以前のバージョンで旧フォント（UDデジタル教科書体・毛筆HG教科書体・明朝体）を選択していた保存データ・バックアップも、新しい5書体へ自動で安全に引き継がれるようにしました。"
+      ]
+    },
     {
       version: "v2.3.1",
       date: "2026.12.06",
@@ -409,146 +419,287 @@
     };
   });
 
-  // 設定画面で選べる見本漢字フォント一覧（手書き教科書風をデフォルト・最上段、最下段に明朝体の5種類）
+  // 設定画面で選べる見本漢字フォント一覧（ローカル・オンライン完全統一のGoogle Fonts 5書体）
   const KANJI_FONTS = [
     {
       id: "klee",
       name: "✒️ {手書|てが}き{教科書|きょうかしょ}{風|ふう}（Klee One）",
       badge: "おすすめ",
-      desc: "えんぴつ・{硬筆|こうひつ}で{丁寧|ていねい}に{書|か}いたような{楷書|かいしょ}{風|ふう}（iPad・PC{共通|きょうつう}で{同|おな}じ{見本|みほん}）",
-      family: '"Klee One", "UD Digi Kyokasho N", "UD Digi Kyokasho NK", "YuKyokasho", serif',
+      desc: "えんぴつ・{硬筆|こうひつ}で{丁寧|ていねい}に{書|か}いたような{楷書|かいしょ}{風|ふう}（どの{端末|たんまつ}でも{同|おな}じ{見本|みほん}）",
+      webFont: "Klee One",
+      family: '"Klee One", serif',
       weight: "600",
-      offsetY: "-0.11em",
+      offsetY: "-0.105em",
       scale: 1.07,
       tracking: "0em",
-      sampleTracking: "0.05em"
+      sampleTracking: "-0.02em"
     },
     {
-      id: "ud-kyokasho",
-      name: "📘 UDデジタル{教科書体|きょうかしょたい}",
+      id: "yuji-syuku",
+      name: "🖌️ {毛筆|もうひつ}{風|ふう}（Yuji Syuku）",
       badge: "",
-      desc: "{学校|がっこう}の{教科書|きょうかしょ}と{同|おな}じトメ・ハネ・ハライ（{入|はい}っていない{端末|たんまつ}は{丸|まる}み{教科書|きょうかしょ}{風|ふう}のKiwi Maru）",
-      family: '"KQ-UD-Kyokasho", "UD Digi Kyokasho N", "UD Digi Kyokasho NK", "UD Digi Kyokasho NP", "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "UD デジタル 教科書体 N-R", "UD デジタル 教科書体 NK-R", "Kiwi Maru", "YuKyokasho", "游教科書体", "Klee One", serif',
+      desc: "{筆|ふで}の{強弱|きょうじゃく}やハライが{美|うつく}しい{本格的|ほんかくてき}な{毛筆|もうひつ}{書体|しょたい}",
+      webFont: "Yuji Syuku",
+      family: '"Yuji Syuku", serif',
       weight: "400",
-      detectLocal: ["UD Digi Kyokasho N", "UD Digi Kyokasho NK", "UD Digi Kyokasho NP", "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "UD デジタル 教科書体 N-R", "UD デジタル 教科書体 NK-R"],
-      webFallbackFont: "Kiwi Maru",
-      offsetY: "0.055em",
-      fallbackOffsetY: "-0.06em",
+      offsetY: "-0.05em",
       scale: 1.08,
-      fallbackScale: 1.04,
       tracking: "0em",
-      fallbackTracking: "0em",
-      sampleTracking: "0.05em",
-      fallbackSampleTracking: "0.06em"
+      sampleTracking: "-0.02em"
     },
     {
-      id: "hg-kyokasho",
-      name: "📖 {毛筆|もうひつ}・HG{教科書体|きょうかしょたい}",
+      id: "yomogi",
+      name: "🖍️ かわいい{手書|てが}き{風|ふう}（Yomogi）",
       badge: "",
-      desc: "{筆|ふで}の{強弱|きょうじゃく}やハライが{見|み}やすい{伝統的|でんとうてき}な{教科書体|きょうかしょたい}（{入|はい}っていない{端末|たんまつ}は{毛筆|もうひつ}WebフォントのYuji Syuku）",
-      family: '"KQ-HG-Kyokasho", "HGKyokashotai", "HG教科書体", "HGP教科書体", "HGS教科書体", "YuKyokasho", "游教科書体", "Yuji Syuku", "Klee One", serif',
+      desc: "ノートにペンで{書|か}いたような、やさしくてかわいい{手書|てが}き{文字|もじ}",
+      webFont: "Yomogi",
+      family: '"Yomogi", sans-serif',
       weight: "400",
-      detectLocal: ["HGKyokashotai", "HG教科書体", "HGP教科書体", "HGS教科書体", "YuKyokasho", "游教科書体"],
-      webFallbackFont: "Yuji Syuku",
-      offsetY: "-0.01em",
-      fallbackOffsetY: "-0.04em",
-      scale: 1.24,
-      fallbackScale: 1.08,
-      tracking: "-0.08em",
-      fallbackTracking: "0em",
-      sampleTracking: "-0.10em",
-      fallbackSampleTracking: "0.05em"
+      offsetY: "-0.06em",
+      scale: 1.06,
+      tracking: "0em",
+      sampleTracking: "0em"
+    },
+    {
+      id: "yusei-magic",
+      name: "🖊️ スーパーPOP{油性|ゆせい}マジック{風|ふう}（Yusei Magic）",
+      badge: "",
+      desc: "{太|ふと}いマジックで{元気|げんき}よく{書|か}いたような、はっきり{見|み}やすいPOP{書体|しょたい}",
+      webFont: "Yusei Magic",
+      family: '"Yusei Magic", sans-serif',
+      weight: "400",
+      offsetY: "-0.05em",
+      scale: 1.02,
+      tracking: "0em",
+      sampleTracking: "0.03em"
     },
     {
       id: "ud-gothic",
       name: "🔤 UDゴシック（BIZ UDPGothic）",
       badge: "",
       desc: "{線|せん}の{太|ふと}さが{均一|きんいつ}で{飾|かざ}りが{少|すく}なく、1{画|かく}1{画|かく}の{形|かたち}がはっきりわかりやすい",
-      family: '"BIZ UDPGothic", "BIZ UDGothic", "Hiragino Sans", "Yu Gothic", sans-serif',
+      webFont: "BIZ UDPGothic",
+      family: '"BIZ UDPGothic", sans-serif',
       weight: "400",
       offsetY: "-0.02em",
       scale: 1,
       tracking: "0em",
-      sampleTracking: "0.08em"
-    },
-    {
-      id: "mincho",
-      name: "🖋️ {明朝体|みんちょうたい}",
-      badge: "",
-      desc: "{本|ほん}や{新聞|しんぶん}・テスト{用紙|ようし}などでおなじみの{標準的|ひょうじゅんてき}な{明朝体|みんちょうたい}",
-      family: '"BIZ UDPMincho", "Yu Mincho", "游明朝", "Hiragino Mincho ProN", "MS PMincho", serif',
-      weight: "400",
-      offsetY: "-0.02em",
-      scale: 1,
-      tracking: "0em",
-      sampleTracking: "0.08em"
+      sampleTracking: "0.05em"
     }
   ];
 
-  // OS標準フォント（UDデジタル教科書体 / HG教科書体）が端末に入っているか判定し、非搭載時はフォールバック側の中央補正を使う
-  const fontAvailabilityCache = new Map();
-  function isLocalFontAvailable(fontName) {
-    if (!fontName) return true;
-    if (fontAvailabilityCache.has(fontName)) return fontAvailabilityCache.get(fontName);
-    let available = true;
-    try {
-      const c = document.createElement("canvas");
-      c.width = 96;
-      c.height = 48;
-      const ctx = c.getContext("2d", { willReadFrequently: true });
-      const drawSig = (fam) => {
-        ctx.clearRect(0, 0, 96, 48);
-        ctx.fillStyle = "#000";
-        ctx.font = `400 32px ${fam}`;
-        ctx.fillText("愛令道", 2, 36);
-        const d = ctx.getImageData(0, 0, 96, 48).data;
-        let hash = 0;
-        for (let i = 3; i < d.length; i += 16) hash = (hash * 31 + d[i]) | 0;
-        return hash;
-      };
-      const baseSerif = drawSig("serif");
-      const testedSerif = drawSig(`"${fontName}", serif`);
-      const baseSans = drawSig("sans-serif");
-      const testedSans = drawSig(`"${fontName}", sans-serif`);
-      available = baseSerif !== testedSerif || baseSans !== testedSans;
-    } catch (_) {
-      available = true;
-    }
-    fontAvailabilityCache.set(fontName, available);
-    return available;
+  // 旧バージョンで保存されていたフォントIDを新5書体へ安全に移行するマッピング
+  const LEGACY_FONT_ID_MAP = {
+    "ud-kyokasho": "klee",
+    "hg-kyokasho": "yuji-syuku",
+    mincho: "klee"
+  };
+
+  function normalizeKanjiFontId(id) {
+    if (!id || typeof id !== "string") return KANJI_FONTS[0].id;
+    const mapped = LEGACY_FONT_ID_MAP[id] || id;
+    return KANJI_FONTS.some((f) => f.id === mapped) ? mapped : KANJI_FONTS[0].id;
   }
 
-  function isAnyLocalFontAvailable(detectLocal) {
-    if (!detectLocal) return true;
-    if (Array.isArray(detectLocal)) {
-      return detectLocal.some((name) => isLocalFontAvailable(name));
+  // 全5書体を「マスの中央・同じ見た目サイズ・同じ文字間隔」に揃えるランタイム自動ピクセル計測
+  const FONT_CALIBRATION_CHARS = ["愛", "令", "道", "飛", "国", "森"];
+  const FONT_CALIBRATION_TEXT = FONT_CALIBRATION_CHARS.join("");
+  const FONT_TARGET_VISUAL_RATIO = 0.84; // 1emに対する理想の見た目字面比率（全書体で統一）
+  const FONT_TARGET_SAMPLE_PITCH = 1.05; // 設定リスト小さい4文字枠での統一1文字ピッチ
+  const fontMetricsCache = new Map();
+
+  function measureKanjiFontMetrics(font, opts) {
+    if (!font || !font.id) return null;
+    const force = Boolean(opts && opts.force);
+    if (!force && fontMetricsCache.has(font.id)) {
+      return fontMetricsCache.get(font.id);
     }
-    return isLocalFontAvailable(detectLocal);
+    try {
+      const fontsApi = document.fonts;
+      const skipFontCheck = Boolean(opts && opts.skipFontCheck);
+      // Webフォントがまだ未読込なら代替システムフォントを誤計測しないようスキップ
+      if (!skipFontCheck && font.webFont && fontsApi && typeof fontsApi.check === "function") {
+        if (!fontsApi.check(`${font.weight || "400"} 48px "${font.webFont}"`, FONT_CALIBRATION_TEXT)) {
+          return null;
+        }
+      }
+      const c = document.createElement("canvas");
+      const W = 200;
+      const H = 200;
+      const FS = 100;
+      const CX = 100;
+      const BY = 148;
+      c.width = W;
+      c.height = H;
+      const ctx = c.getContext && c.getContext("2d", { willReadFrequently: true });
+      if (!ctx || typeof ctx.getImageData !== "function" || typeof ctx.measureText !== "function") {
+        return null;
+      }
+      ctx.font = `${font.weight || "400"} ${FS}px ${font.family}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#000000";
+
+      const mRef = ctx.measureText("愛");
+      const fontAsc = mRef && typeof mRef.fontBoundingBoxAscent === "number" ? mRef.fontBoundingBoxAscent : NaN;
+      const fontDesc = mRef && typeof mRef.fontBoundingBoxDescent === "number" ? mRef.fontBoundingBoxDescent : NaN;
+      if (!Number.isFinite(fontAsc) || !Number.isFinite(fontDesc) || fontAsc + fontDesc < FS * 0.5 || fontAsc + fontDesc > FS * 2.5) {
+        return null;
+      }
+      // CSS line-height: 1 のインラインボックス中心Y（content area 上端 BY - fontAsc と下端 BY + fontDesc の中点）
+      const boxCenterY = BY - (fontAsc - fontDesc) / 2;
+
+      let validCount = 0;
+      let sumH = 0;
+      let sumW = 0;
+      let sumCenterY = 0;
+      let sumAdvance = 0;
+      let advCount = 0;
+
+      for (const ch of FONT_CALIBRATION_CHARS) {
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillText(ch, CX, BY);
+        const img = ctx.getImageData(0, 0, W, H);
+        const data = img && img.data;
+        if (!data || data.length < W * H * 4) continue;
+        let minX = W;
+        let maxX = -1;
+        let minY = H;
+        let maxY = -1;
+        for (let y = 0; y < H; y++) {
+          const rowOff = y * W * 4;
+          for (let x = 0; x < W; x++) {
+            if (data[rowOff + x * 4 + 3] > 20) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX <= minX || maxY <= minY) continue;
+        const h = maxY - minY + 1;
+        const w = maxX - minX + 1;
+        if (h < FS * 0.35 || h > FS * 1.45 || w < FS * 0.35 || w > FS * 1.45) continue;
+        validCount++;
+        sumH += h;
+        sumW += w;
+        sumCenterY += (minY + maxY + 1) / 2;
+        const mCh = ctx.measureText(ch);
+        if (mCh && typeof mCh.width === "number" && Number.isFinite(mCh.width) && mCh.width >= FS * 0.4) {
+          sumAdvance += mCh.width;
+          advCount++;
+        }
+      }
+
+      if (validCount < 4) return null;
+
+      const avgH = sumH / validCount;
+      const avgW = sumW / validCount;
+      const avgCenterY = sumCenterY / validCount;
+      const avgAdvance = advCount > 0 ? sumAdvance / advCount : FS;
+      // 正方形マスにおさめるため高さ・幅の大きい方を見かけサイズ基準に統一
+      const visualSpan = Math.max(avgH, avgW * 0.98);
+      const rawScale = FONT_TARGET_VISUAL_RATIO / (visualSpan / FS);
+      const scale = Math.round(Math.max(0.82, Math.min(1.32, rawScale)) * 100) / 100;
+      // scale(S) translateY(offsetY) の順序により、1em基準の中央オフセットがそのまま全サイズへ厳密一致
+      const rawOffsetEm = -(avgCenterY - boxCenterY) / FS;
+      const offsetEm = Math.round(Math.max(-0.22, Math.min(0.18, rawOffsetEm)) * 1000) / 1000;
+
+      // 小さい4文字サンプル枠の1文字ピッチを全5書体で統一（文字同士が重ならない下限も保証）
+      const advRatio = avgAdvance / FS;
+      const inkWidthRatio = avgW / FS;
+      const idealSampleTracking = FONT_TARGET_SAMPLE_PITCH / scale - advRatio;
+      const minSafeSampleTracking = Math.max(-0.14, inkWidthRatio + 0.07 - advRatio);
+      const sampleTrackingEm =
+        Math.round(Math.max(minSafeSampleTracking, Math.min(0.14, idealSampleTracking)) * 1000) / 1000;
+
+      // 熟語チップ・印刷等の字間（大きく拡大した書体のみ過剰な余白を抑止）
+      let trackingEm = 0;
+      if (scale > 1.08) {
+        const idealTracking = 1.02 / scale - advRatio;
+        const minSafeTracking = Math.max(-0.10, inkWidthRatio + 0.05 - advRatio);
+        trackingEm = Math.round(Math.max(minSafeTracking, Math.min(0.04, idealTracking)) * 1000) / 1000;
+      }
+
+      const result = {
+        offsetY: `${offsetEm}em`,
+        scale,
+        tracking: `${trackingEm}em`,
+        sampleTracking: `${sampleTrackingEm}em`,
+        avgH: Math.round(avgH * 10) / 10,
+        avgW: Math.round(avgW * 10) / 10,
+        avgCenterY: Math.round(avgCenterY * 10) / 10,
+        boxCenterY: Math.round(boxCenterY * 10) / 10,
+        avgAdvance: Math.round(avgAdvance * 10) / 10
+      };
+      fontMetricsCache.set(font.id, result);
+      return result;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function calibrateAllKanjiFonts(opts) {
+    let changed = false;
+    KANJI_FONTS.forEach((f) => {
+      const prev = fontMetricsCache.get(f.id);
+      const next = measureKanjiFontMetrics(f, opts);
+      if (next && (!prev || prev.offsetY !== next.offsetY || prev.scale !== next.scale || prev.sampleTracking !== next.sampleTracking)) {
+        changed = true;
+      }
+    });
+    return changed;
+  }
+
+  // 全5書体のWebフォントを並列ロードし、読み込み完了後に実ピクセル自動キャリブレーションを反映
+  function ensureKanjiFontsLoaded() {
+    const fontsApi = document.fonts;
+    if (!fontsApi) return Promise.resolve(false);
+    const loaders = KANJI_FONTS.map((f) => {
+      if (f.webFont && typeof fontsApi.load === "function") {
+        try {
+          return Promise.resolve(fontsApi.load(`${f.weight || "400"} 48px "${f.webFont}"`, FONT_CALIBRATION_TEXT)).catch(() => null);
+        } catch (_) {
+          return Promise.resolve(null);
+        }
+      }
+      return Promise.resolve(null);
+    });
+    const readyPromise = fontsApi.ready && typeof fontsApi.ready.then === "function" ? fontsApi.ready.catch(() => null) : Promise.resolve(null);
+    return Promise.all([...loaders, readyPromise])
+      .then(() => {
+        const changed = calibrateAllKanjiFonts({ force: true });
+        applyKanjiFont();
+        if (el.settingsModal && !el.settingsModal.classList.contains("hidden")) {
+          renderFontOptions();
+        }
+        return changed;
+      })
+      .catch(() => false);
   }
 
   function resolveFontOffsetY(font) {
-    if (font.detectLocal && font.fallbackOffsetY && !isAnyLocalFontAvailable(font.detectLocal)) {
-      return font.fallbackOffsetY;
-    }
+    const cal = fontMetricsCache.get(font.id) || measureKanjiFontMetrics(font);
+    if (cal && cal.offsetY) return cal.offsetY;
     return font.offsetY || "0em";
   }
 
-  // 毛筆・HG教科書体など字面が小さめの書体を枠に対して見やすい大きさへ補正するスケールを返す
+  // 全5書体がマスの中で同じ見やすい大きさになるよう補正スケールを返す
   function resolveFontScale(font) {
-    if (font.detectLocal && typeof font.fallbackScale === "number" && !isAnyLocalFontAvailable(font.detectLocal)) {
-      return font.fallbackScale;
-    }
+    const cal = fontMetricsCache.get(font.id) || measureKanjiFontMetrics(font);
+    if (cal && typeof cal.scale === "number" && cal.scale > 0) return cal.scale;
     return typeof font.scale === "number" && font.scale > 0 ? font.scale : 1;
   }
 
-  // 熟語チップ・設定サンプル用の字間（毛筆体の過剰な左右余白を詰めて他書体と揃える）
+  // 熟語チップ・設定サンプル用の字間（全5書体の小さい4文字プレビュー幅と間隔を揃える）
   function resolveFontTracking(font, forSample) {
-    const unavailable = Boolean(font.detectLocal && !isAnyLocalFontAvailable(font.detectLocal));
+    const cal = fontMetricsCache.get(font.id) || measureKanjiFontMetrics(font);
     if (forSample) {
-      if (unavailable && font.fallbackSampleTracking) return font.fallbackSampleTracking;
-      return font.sampleTracking || "0.08em";
+      if (cal && cal.sampleTracking) return cal.sampleTracking;
+      return font.sampleTracking || "0.05em";
     }
-    if (unavailable && font.fallbackTracking) return font.fallbackTracking;
+    if (cal && cal.tracking) return cal.tracking;
     return font.tracking || "0em";
   }
   const ALL_QUESTIONS = Object.values(GRADE_PACKS).flatMap((p) => p.questions);
@@ -1089,8 +1240,12 @@
         state.inputMode = savedMode;
       }
       const savedFont = window.localStorage.getItem(FONT_STORAGE_KEY);
-      if (savedFont && KANJI_FONTS.some((f) => f.id === savedFont)) {
-        state.kanjiFontId = savedFont;
+      if (savedFont) {
+        const normalizedFont = normalizeKanjiFontId(savedFont);
+        state.kanjiFontId = normalizedFont;
+        if (normalizedFont !== savedFont) {
+          try { window.localStorage.setItem(FONT_STORAGE_KEY, normalizedFont); } catch (_) {}
+        }
       }
       const savedSound = window.localStorage.getItem(SOUND_STORAGE_KEY);
       if (savedSound === "on" || savedSound === "off") {
@@ -2153,8 +2308,8 @@
         state.inputMode = data.prefs.inputMode;
         try { window.localStorage.setItem(MODE_STORAGE_KEY, state.inputMode); } catch (_) {}
       }
-      if (data.prefs.kanjiFontId && KANJI_FONTS.some((f) => f.id === data.prefs.kanjiFontId)) {
-        state.kanjiFontId = data.prefs.kanjiFontId;
+      if (data.prefs.kanjiFontId) {
+        state.kanjiFontId = normalizeKanjiFontId(data.prefs.kanjiFontId);
         try { window.localStorage.setItem(FONT_STORAGE_KEY, state.kanjiFontId); } catch (_) {}
       }
       if (typeof data.prefs.soundEnabled === "boolean") {
@@ -3069,10 +3224,22 @@
     document.documentElement.style.setProperty("--font-kanji-offset-y", resolveFontOffsetY(font));
     document.documentElement.style.setProperty("--font-kanji-scale", String(resolveFontScale(font)));
     document.documentElement.style.setProperty("--font-kanji-tracking", resolveFontTracking(font, false));
-    // オンライン端末向けの代替Webフォントが選択された場合は先読みを促して切替を高速化
-    if (font.webFallbackFont && document.fonts && typeof document.fonts.load === "function") {
+    // まだ未計測のGoogle Webフォントであれば非同期ロード完了後に自動キャリブレーションを再反映
+    if (font.webFont && !fontMetricsCache.has(font.id) && document.fonts && typeof document.fonts.load === "function") {
       try {
-        document.fonts.load(`400 48px "${font.webFallbackFont}"`, "愛令道飛").catch(() => {});
+        document.fonts
+          .load(`${font.weight || "400"} 48px "${font.webFont}"`, FONT_CALIBRATION_TEXT)
+          .then(() => {
+            if (measureKanjiFontMetrics(font, { force: true }) && state.kanjiFontId === font.id) {
+              document.documentElement.style.setProperty("--font-kanji-offset-y", resolveFontOffsetY(font));
+              document.documentElement.style.setProperty("--font-kanji-scale", String(resolveFontScale(font)));
+              document.documentElement.style.setProperty("--font-kanji-tracking", resolveFontTracking(font, false));
+              if (el.settingsModal && !el.settingsModal.classList.contains("hidden")) {
+                renderFontOptions();
+              }
+            }
+          })
+          .catch(() => {});
       } catch (_) {}
     }
   }
@@ -3663,6 +3830,7 @@
     syncHandwritingPrefsUI();
     syncParentAuthUI();
     renderFontOptions();
+    ensureKanjiFontsLoaded();
     setParentUnlocked(false);
     if (el.backupStatusMsg) el.backupStatusMsg.classList.add("hidden");
     if (el.sheetSyncMsg) el.sheetSyncMsg.classList.add("hidden");
@@ -7970,15 +8138,19 @@
     initPwaSupport();
     bindEvents();
     updateStartDashboard();
-    // オンラインWebフォント（Klee One / Kiwi Maru / Yuji Syuku / BIZ UDPGothic / BIZ UDPMincho）読み込み完了後に再同期
-    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === "function") {
-      document.fonts.ready.then(() => {
-        fontAvailabilityCache.clear();
-        applyKanjiFont();
-        if (el.settingsModal && !el.settingsModal.classList.contains("hidden")) {
-          renderFontOptions();
-        }
-      }).catch(() => {});
+    // オンライン共通5書体（Klee One / Yuji Syuku / Yomogi / Yusei Magic / BIZ UDPGothic）の読み込み＆自動中央揃えキャリブレーション
+    ensureKanjiFontsLoaded();
+    if (document.fonts && typeof document.fonts.addEventListener === "function") {
+      try {
+        document.fonts.addEventListener("loadingdone", () => {
+          if (calibrateAllKanjiFonts({ force: true })) {
+            applyKanjiFont();
+            if (el.settingsModal && !el.settingsModal.classList.contains("hidden")) {
+              renderFontOptions();
+            }
+          }
+        });
+      } catch (_) {}
     }
   }
 
@@ -8164,16 +8336,19 @@
     }
   };
 
-  // フォント公開API（ローカル本物フォント検出・オンライン代替Webフォント検証用）
+  // フォント公開API（オンライン共通5書体・自動中央揃え＆同サイズキャリブレーション・旧ID移行検証用）
   window.KANJI_QUEST_FONT_API = {
     getFonts: () => KANJI_FONTS.map((f) => ({ ...f })),
     getCurrentFontId: () => state.kanjiFontId,
-    isLocalFontAvailable,
-    isAnyLocalFontAvailable,
+    normalizeKanjiFontId,
+    measureKanjiFontMetrics,
+    calibrateAllKanjiFonts,
+    ensureKanjiFontsLoaded,
+    getCalibratedMetrics: (id) => (fontMetricsCache.has(id) ? { ...fontMetricsCache.get(id) } : null),
+    clearCalibratedMetrics: () => fontMetricsCache.clear(),
     resolveFontOffsetY,
     resolveFontScale,
     resolveFontTracking,
-    clearAvailabilityCache: () => fontAvailabilityCache.clear(),
     applyKanjiFont
   };
 
