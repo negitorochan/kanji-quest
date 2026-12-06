@@ -5007,11 +5007,31 @@ body.is-play-screen .judge-area {
 }
 
 .changelog-body {
+  flex: 1;
+  min-height: 0;
   padding: 16px 20px 22px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.changelog-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-soft);
+}
+
+.changelog-foot-ver {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
 }
 
 .changelog-card {

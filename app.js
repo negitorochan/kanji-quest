@@ -5,11 +5,22 @@
   const DATA = window.KANJI_QUEST_DATA;
   const EXTRA_GRADE_DATA = window.KANJI_QUEST_GRADE_DATA || {};
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v2.0.1";
+  const APP_VERSION = "v2.1.0";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.1.0",
+      date: "2026.12.06",
+      title: "効果音の音量均一化＆ルール再設計・アップデート履歴に更新ボタン追加・ホーム表記統一",
+      items: [
+        "すべての効果音の音量を均一に聞き取りやすく調整し、波形・周波数バランスを最適化しました。",
+        "効果音の鳴らし分けを整理しました（ボタン押下を「ポピ↑」へ変更、トグルON/OFFで「ポピ↑／ピポ↓」を使い分け、問題開始音「ポポピパ↑」と不正解音「ペ↑ポポ↓」を新規追加）。",
+        "アップデート履歴画面からも「最新版に更新」ボタンでアプリを更新できるようにしました。",
+        "アプリ内の「タイトル」表記を「ホーム」へ統一しました。"
+      ]
+    },
     {
       version: "v2.0.1",
       date: "2026.12.06",
@@ -854,6 +865,8 @@
     changelogModal: document.getElementById("changelog-modal"),
     changelogCloseBtn: document.getElementById("changelog-close-btn"),
     changelogList: document.getElementById("changelog-list"),
+    changelogCurrentVersion: document.getElementById("changelog-current-version"),
+    changelogReloadBtn: document.getElementById("changelog-reload-btn"),
 
     // バージョン表記＆最新更新ボタン
     appVersionTop: document.getElementById("app-version-top"),
@@ -1279,7 +1292,10 @@
     if (el.manageModal && !el.manageModal.classList.contains("hidden")) {
       renderModal();
     }
-    if (!(opts && opts.silent)) sfx.click();
+    if (!(opts && opts.silent)) {
+      if (nextVal) sfx.modalOpen();
+      else sfx.modalClose();
+    }
     return { ok: true, protected: nextVal, removedAfterUnprotect };
   }
 
@@ -1666,6 +1682,7 @@
     const shortText = `${APP_VERSION}（${APP_UPDATED_AT}）`;
     if (el.appVersionTop) el.appVersionTop.textContent = shortText;
     if (el.appVersionSettings) el.appVersionSettings.textContent = `バージョン：${shortText}`;
+    if (el.changelogCurrentVersion) el.changelogCurrentVersion.textContent = `現在のバージョン：${shortText}`;
   }
 
   // PWAキャッシュを掃除して最新版を再読み込み（iPadホーム画面アプリでの確実な更新用）
@@ -3489,81 +3506,134 @@
     });
   }
 
-  // ---------- 効果音（Web Audio API） ----------
+  // ---------- 効果音（Web Audio API・均一ラウドネス設計 se01〜se08） ----------
   let audioCtx = null;
+  const SFX_BASE_GAIN = 0.22;
 
   function getAudioContext() {
     if (!audioCtx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (Ctx) audioCtx = new Ctx();
     }
-    if (audioCtx && audioCtx.state === "suspended") {
-      audioCtx.resume();
-    }
     return audioCtx;
   }
 
-  function playTone(freq, duration, type, startOffset, volume) {
-    if (!state.soundEnabled) return;
-    const ctx = getAudioContext();
-    if (!ctx) return;
+  // 周波数ごとの聴感補正（小型スピーカーでも全効果音が均一な音量で明瞭に聞こえるよう調整）
+  function calcLoudnessGain(freq, relVolume) {
+    const f = Math.max(180, Number(freq) || 520);
+    const freqComp = f < 420 ? 1.18 : f > 880 ? 0.88 : 1.0;
+    const rel = typeof relVolume === "number" && relVolume > 0 ? relVolume : 1.0;
+    return Math.min(0.32, SFX_BASE_GAIN * freqComp * rel);
+  }
 
-    const now = ctx.currentTime + (startOffset || 0);
+  function scheduleTone(ctx, freq, duration, type, startOffset, relVolume) {
+    const lead = 0.012; // 最初の1音目の頭切れを防ぐ微小リードタイム
+    const now = ctx.currentTime + lead + (startOffset || 0);
+    const dur = Math.max(0.055, duration || 0.09);
+    const peak = calcLoudnessGain(freq, relVolume);
+    const attack = Math.min(0.01, dur * 0.18);
+    const holdEnd = now + Math.max(attack + 0.018, dur * 0.45);
+    const endTime = now + dur;
+
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
+    // 全効果音を明るく聞き取りやすい triangle 波に統一し、sine/triangle 間の音量差を解消
     osc.type = type || "triangle";
     osc.frequency.setValueAtTime(freq, now);
 
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(volume || 0.13, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    gain.gain.setValueAtTime(0.0008, now);
+    if (typeof gain.gain.linearRampToValueAtTime === "function") {
+      gain.gain.linearRampToValueAtTime(peak, now + attack);
+    } else {
+      gain.gain.exponentialRampToValueAtTime(peak, now + attack);
+    }
+    gain.gain.setValueAtTime(peak, holdEnd);
+    gain.gain.exponentialRampToValueAtTime(0.0008, endTime);
 
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + duration + 0.02);
+    osc.stop(endTime + 0.02);
+  }
+
+  function playTone(freq, duration, type, startOffset, relVolume) {
+    if (!state.soundEnabled) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+      try {
+        const p = ctx.resume();
+        if (p && typeof p.then === "function") {
+          p.then(() => scheduleTone(ctx, freq, duration, type, startOffset, relVolume)).catch(() => {});
+          return;
+        }
+      } catch (_) {}
+    }
+    scheduleTone(ctx, freq, duration, type, startOffset, relVolume);
+  }
+
+  // se01〜se08 統一サウンドルール
+  function playSe01() {
+    // （se01）ホームなど画面全体が変わる時：「ポピピ↑」
+    playTone(523, 0.075, "triangle", 0, 1.0);
+    playTone(659, 0.075, "triangle", 0.06, 1.0);
+    playTone(784, 0.14, "triangle", 0.12, 1.0);
+  }
+  function playSe03() {
+    // （se03 / se02）ウィンドウ開く・トグルON・ボタン押下時：「ポピ↑」
+    playTone(520, 0.075, "triangle", 0, 1.0);
+    playTone(740, 0.11, "triangle", 0.058, 1.0);
+  }
+  function playSe04() {
+    // （se04）ウィンドウ閉じる・トグルOFF：「ピポ↓」
+    playTone(740, 0.075, "triangle", 0, 1.0);
+    playTone(520, 0.11, "triangle", 0.058, 1.0);
+  }
+  function playSe05() {
+    // （se05）問題をはじめるスタート音：「ポポピパ↑」（階段状に音程を上げる4音）
+    playTone(523, 0.075, "triangle", 0, 1.0);
+    playTone(587, 0.075, "triangle", 0.062, 1.0);
+    playTone(784, 0.085, "triangle", 0.124, 1.0);
+    playTone(1046, 0.17, "triangle", 0.19, 1.0);
+  }
+  function playSe06(combo) {
+    // （se06）正解音：「ピロリン」
+    const boost = Math.min(Number(combo) || 0, 6) * 26;
+    playTone(523 + boost, 0.10, "triangle", 0, 1.0);
+    playTone(659 + boost, 0.10, "triangle", 0.068, 1.0);
+    playTone(784 + boost, 0.20, "triangle", 0.136, 1.0);
+  }
+  function playSe07() {
+    // （se07）不正解音：「ペ↑ポポ↓」（最初に軽く上がってから2段下がる少し残念な音）
+    playTone(370, 0.055, "triangle", 0, 1.0);
+    playTone(440, 0.08, "triangle", 0.036, 1.0);
+    playTone(330, 0.105, "triangle", 0.122, 1.0);
+    playTone(262, 0.20, "triangle", 0.222, 1.0);
+  }
+  function playSe08() {
+    // （se08）問題終了音（通常クリア・途中終了共通）：「ピポパポ」
+    [523, 659, 784, 1046].forEach((n, idx) => playTone(n, idx === 3 ? 0.24 : 0.15, "triangle", idx * 0.095, 1.0));
   }
 
   const sfx = {
-    // 通常のボタン音「ポ」
-    click: () => playTone(520, 0.07, "sine", 0, 0.09),
-    // 新しいウィンドウを開いた時の音「ポピ↑」
-    modalOpen: () => {
-      playTone(520, 0.065, "sine", 0, 0.09);
-      playTone(740, 0.095, "sine", 0.055, 0.10);
-    },
-    // ウィンドウを閉じた時の音「ピポ↓」
-    modalClose: () => {
-      playTone(740, 0.065, "sine", 0, 0.09);
-      playTone(520, 0.095, "sine", 0.055, 0.09);
-    },
-    // ホームに戻る時の3音サウンド「ポピピ↑」
-    home: () => {
-      playTone(523, 0.065, "sine", 0, 0.09);
-      playTone(659, 0.065, "sine", 0.058, 0.10);
-      playTone(784, 0.125, "sine", 0.116, 0.11);
-    },
-    reveal: () => {
-      playTone(440, 0.1, "triangle", 0, 0.11);
-      playTone(660, 0.14, "triangle", 0.07, 0.12);
-    },
-    correct: (combo) => {
-      const boost = Math.min(combo, 6) * 26;
-      playTone(523 + boost, 0.11, "triangle", 0, 0.13);
-      playTone(659 + boost, 0.11, "triangle", 0.07, 0.13);
-      playTone(784 + boost, 0.2, "triangle", 0.14, 0.15);
-    },
-    retry: () => {
-      playTone(380, 0.13, "sine", 0, 0.09);
-      playTone(320, 0.16, "sine", 0.09, 0.08);
-    },
-    unlearned: () => {
-      playTone(460, 0.09, "sine", 0, 0.08);
-      playTone(540, 0.1, "sine", 0.07, 0.08);
-    },
-    clear: () => {
-      [523, 659, 784, 1046].forEach((n, idx) => playTone(n, 0.22, "triangle", idx * 0.1, 0.14));
-    }
+    se01: playSe01,
+    se02: playSe03, // （se02）ボタン押下は聞こえやすさのため se03 を適用
+    se03: playSe03,
+    se04: playSe04,
+    se05: playSe05,
+    se06: playSe06,
+    se07: playSe07,
+    se08: playSe08,
+    home: playSe01,
+    click: playSe03,
+    modalOpen: playSe03,
+    modalClose: playSe04,
+    start: playSe05,
+    reveal: playSe03,
+    correct: playSe06,
+    retry: playSe07,
+    unlearned: playSe03,
+    clear: playSe08
   };
 
   // ---------- 紙吹雪エフェクト ----------
@@ -3785,7 +3855,7 @@
     if (document.activeElement && document.activeElement.tagName === "BUTTON") {
       document.activeElement.blur();
     }
-    // タイトルへ戻る時・タイトルから移動する最初のページ等は必ず画面トップへ頭出し
+    // ホームへ戻る時・ホームから移動する最初のページ等は必ず画面トップへ頭出し
     scrollToTop();
   }
 
@@ -3892,7 +3962,7 @@
     el.hudCourseBadge.textContent = customLabel || getCourseLabel(state.course);
     el.quitStudyBtn.textContent = state.isPracticeMode ? "📚 漢字図鑑へ もどる" : "🏁 勉強を途中で終了する";
 
-    if (!(options && options.silent)) sfx.click();
+    if (!(options && options.silent)) sfx.start();
     switchScreen("play");
     const resolvedCourseKey = state.course === "prefecture" ? getActiveGradePack().subCourse.key : state.course;
     const sessionCourseKey = state.isPracticeMode
@@ -4634,7 +4704,6 @@
 
       if (allExact) sfx.correct(state.combo + 1);
       else if (allCharMatched && hasStrokeMismatch) sfx.reveal();
-      else if (allEmpty) sfx.reveal();
       else sfx.retry();
 
       displayAnswerAndExplanation(false, { items: results, allExact, allCharMatched, hasStrokeMismatch, allEmpty, engineLabel });
@@ -4840,11 +4909,12 @@
       return;
     }
     clearQuitConfirm();
-    sfx.click();
     if (state.results.length === 0) {
+      sfx.home();
       switchScreen("start");
       return;
     }
+    // 途中終了でも showResult 内で問題終了音（se08）を鳴らす
     showResult(true);
   }
 
@@ -5188,11 +5258,13 @@
         if (action === "print-ans") {
           executePrintSheet(sheet, "answers");
         } else if (action === "toggle-ans") {
-          sfx.click();
-          if (state.expandedAnswerNos.has(sheet.no)) {
-            state.expandedAnswerNos.delete(sheet.no);
-          } else {
+          const willOpen = !state.expandedAnswerNos.has(sheet.no);
+          if (willOpen) {
             state.expandedAnswerNos.add(sheet.no);
+            sfx.modalOpen();
+          } else {
+            state.expandedAnswerNos.delete(sheet.no);
+            sfx.modalClose();
           }
           renderPrintHistory();
         } else if (action === "reprint-q") {
@@ -5485,8 +5557,8 @@
     if (!q) return;
     state.practiceReturnTab = state.activeModalTab;
     state.practiceReturnChar = state.selectedPokedexChar;
-    closeManageModal();
-    startGame([q], "漢字を練習", { isPractice: true, silent: true });
+    closeManageModal({ silent: true });
+    startGame([q], "漢字を練習", { isPractice: true });
   }
 
   // ---------- 図鑑・学習記録・学習分析モーダル ----------
@@ -6085,8 +6157,10 @@
       el.modalBody.querySelectorAll("[data-pokedex-char]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const ch = btn.dataset.pokedexChar;
-          state.selectedPokedexChar = state.selectedPokedexChar === ch ? null : ch;
-          sfx.click();
+          const willOpen = state.selectedPokedexChar !== ch;
+          state.selectedPokedexChar = willOpen ? ch : null;
+          if (willOpen) sfx.modalOpen();
+          else sfx.modalClose();
           renderModal();
           if (state.selectedPokedexChar) {
             el.modalBody.scrollTo({ top: 0, behavior: "smooth" });
@@ -6098,7 +6172,7 @@
       if (closeDetailBtn) {
         closeDetailBtn.addEventListener("click", () => {
           state.selectedPokedexChar = null;
-          sfx.click();
+          sfx.modalClose();
           renderModal();
         });
       }
@@ -6224,9 +6298,14 @@
       btn.addEventListener("click", () => {
         const key = btn.dataset.toggleHwKey;
         if (!key) return;
-        if (state.expandedHwHistoryKeys.has(key)) state.expandedHwHistoryKeys.delete(key);
-        else state.expandedHwHistoryKeys.add(key);
-        sfx.click();
+        const willOpen = !state.expandedHwHistoryKeys.has(key);
+        if (willOpen) {
+          state.expandedHwHistoryKeys.add(key);
+          sfx.modalOpen();
+        } else {
+          state.expandedHwHistoryKeys.delete(key);
+          sfx.modalClose();
+        }
         renderModal();
       });
     });
@@ -6280,11 +6359,12 @@
       });
     });
 
-    // 「一度解いた問題も出す」トグルスイッチ（デフォルトOFF）
+    // 「一度解いた問題も出す」トグルスイッチ（ON=se03 / OFF=se04）
     el.includeSolvedSwitch.addEventListener("click", () => {
       state.includeSolved = !state.includeSolved;
       el.includeSolvedSwitch.blur();
-      sfx.click();
+      if (state.includeSolved) sfx.modalOpen();
+      else sfx.modalClose();
       updateStartDashboard();
     });
 
@@ -6317,14 +6397,14 @@
       });
     });
 
-    // 効果音ON/OFF（設定画面内に統合）
+    // 効果音ON/OFF（設定画面内に統合・ON時=se03）
     el.soundToggle.addEventListener("click", () => {
       state.soundEnabled = !state.soundEnabled;
       try {
         window.localStorage.setItem(SOUND_STORAGE_KEY, state.soundEnabled ? "on" : "off");
       } catch (_) {}
       syncSoundUI();
-      if (state.soundEnabled) sfx.click();
+      if (state.soundEnabled) sfx.modalOpen();
     });
 
     // トップ画面の各ステータスクリックで漢字図鑑モーダルの対応タブへ遷移
@@ -6374,8 +6454,9 @@
     if (el.menuToggleBtn && el.headerActions) {
       el.menuToggleBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        sfx.click();
         const isOpen = el.headerActions.classList.contains("is-open");
+        if (isOpen) sfx.modalClose();
+        else sfx.modalOpen();
         setHeaderMenuOpen(!isOpen);
       });
       document.addEventListener("click", (e) => {
@@ -6456,14 +6537,16 @@
       }
     });
 
-    // ヒントの開閉トグル
+    // ヒントの開閉トグル（開く=se03 / 閉じる=se04）
     el.hintBtn.addEventListener("click", () => {
-      sfx.click();
+      const nextOpen = !state.hintOpen;
+      if (nextOpen) sfx.modalOpen();
+      else sfx.modalClose();
       clearAllConfirmBubbles();
-      setHintVisibility(!state.hintOpen);
+      setHintVisibility(nextOpen);
     });
     el.hintCloseBtn.addEventListener("click", () => {
-      sfx.click();
+      sfx.modalClose();
       setHintVisibility(false);
     });
 
@@ -6616,7 +6699,7 @@
         return;
       }
 
-      // 3. リザルト画面（全問題終了後）：「タイトルへ もどる」でいったんタイトルへ戻る
+      // 3. リザルト画面（全問題終了後）：「ホームへ もどる」でいったんホームへ戻る
       if (!el.screenResult.classList.contains("hidden")) {
         if (Date.now() - state.resultShownAt < 350) return;
         if (isInteractive && active !== el.backTitleBtn) return;
@@ -6627,7 +6710,7 @@
       }
     });
 
-    // リザルトからタイトルへ
+    // リザルトからホームへ
     el.backTitleBtn.addEventListener("click", () => {
       sfx.home();
       switchScreen("start");
@@ -6684,7 +6767,7 @@
     }
     if (el.parentPinCancelBtn) {
       el.parentPinCancelBtn.addEventListener("click", () => {
-        sfx.click();
+        sfx.modalClose();
         hidePinPanels();
       });
     }
@@ -6724,7 +6807,7 @@
     }
     if (el.parentChangeCancelBtn) {
       el.parentChangeCancelBtn.addEventListener("click", () => {
-        sfx.click();
+        sfx.modalClose();
         closeChangePinPanel();
       });
     }
@@ -6759,8 +6842,9 @@
     }
     (el.parentAccToggles || []).forEach((btn) => {
       btn.addEventListener("click", () => {
-        sfx.click();
-        toggleParentAccordion(btn.dataset.parentAccToggle);
+        const opened = toggleParentAccordion(btn.dataset.parentAccToggle);
+        if (opened) sfx.modalOpen();
+        else sfx.modalClose();
       });
     });
     if (el.backupExportBtn) el.backupExportBtn.addEventListener("click", () => { sfx.click(); exportBackupFile(); });
@@ -6769,8 +6853,10 @@
     if (el.backupPasteCodeBtn) el.backupPasteCodeBtn.addEventListener("click", () => { sfx.click(); pasteBackupCode(); });
     if (el.sheetAutoToggle) {
       el.sheetAutoToggle.addEventListener("click", () => {
-        sfx.click();
-        setSheetAutoSend(!sheetSync.autoSend);
+        const nextAuto = !sheetSync.autoSend;
+        if (nextAuto) sfx.modalOpen();
+        else sfx.modalClose();
+        setSheetAutoSend(nextAuto);
       });
     }
     if (el.sheetSetUrlBtn) {
@@ -6975,6 +7061,12 @@
         if (e.target === el.changelogModal) closeChangelogModal();
       });
     }
+    if (el.changelogReloadBtn) {
+      el.changelogReloadBtn.addEventListener("click", () => {
+        sfx.click();
+        reloadLatestApp();
+      });
+    }
 
     // 手書き結果拡大モーダル
     if (el.hwZoomCloseBtn) {
@@ -6998,7 +7090,7 @@
           practiceSingleQuestion(qId);
         } else {
           const q = QUESTION_MAP.get(qId);
-          if (q) startGame([q], formatForGrade("{漢字|かんじ}を{練習|れんしゅう}"), { isPractice: true, silent: true });
+          if (q) startGame([q], formatForGrade("{漢字|かんじ}を{練習|れんしゅう}"), { isPractice: true });
         }
       });
     }
@@ -7232,6 +7324,25 @@
     syncMobileStickyOffsets,
     handlePlayPopState,
     isPlayHistoryGuardPushed: () => state.playHistoryGuardPushed
+  };
+
+  // サウンド公開API（se01〜se08の検証・音量確認用）
+  window.KANJI_QUEST_SOUND_API = {
+    baseGain: SFX_BASE_GAIN,
+    calcLoudnessGain,
+    playSe: (code, arg) => {
+      if (typeof sfx[code] === "function") sfx[code](arg);
+    },
+    rules: {
+      se01: "ホームなど画面全体が変わる時（ポピピ↑）",
+      se02: "ボタン押下時（se03を適用：ポピ↑）",
+      se03: "ウィンドウ開く・トグルON・ボタン押下時（ポピ↑）",
+      se04: "ウィンドウ閉じる・トグルOFF（ピポ↓）",
+      se05: "問題をはじめるスタート音（ポポピパ↑）",
+      se06: "正解音（ピロリン）",
+      se07: "不正解音（ペ↑ポポ↓）",
+      se08: "問題終了音・途中終了含む（ピポパポ）"
+    }
   };
 
   init();
