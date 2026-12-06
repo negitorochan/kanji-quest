@@ -4,11 +4,32 @@
 
   const DATA = window.KANJI_QUEST_DATA;
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v1.9.0";
+  const APP_VERSION = "v1.11.0";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v1.11.0",
+      date: "2026.12.06",
+      title: "手書き記録の保護機能・全削除時の保護選択・暗証番号画面の自動スクロール",
+      items: [
+        "図鑑の手書き記録（一覧・クリア済み/にがて展開・拡大表示）で、消したくない記録を「保護」できる機能を追加しました。",
+        "保護した記録は個別削除や期限自動削除の対象外となり、最大保存件数を「0（保存しない）」にしても保護を解除するまで保持されます。",
+        "保護者向け機能の「手書き記録をすべて削除／リセット」実行時、保護データがある場合は「保護データを残して削除」か「保護データも含めてすべて削除」か選べるようにしました。",
+        "保護者向け機能で暗証番号の入力画面を開いた際、テンキー全体が画面内に表示されるよう自動スクロールするようにしました。",
+        "手書きデータはすべてお使いの端末（ブラウザ内）だけに保存され、サーバー容量を使用しない旨を設定画面に明記しました。"
+      ]
+    },
+    {
+      version: "v1.10.0",
+      date: "2026.12.06",
+      title: "手書き保存設定変更時の削除警告・保存件数候補の整理",
+      items: [
+        "手書き文字データの最大保存件数や保存期間を減らして既存データが削除される場合は、実行前に削除件数を明示した警告確認を表示するようにしました（キャンセル時は設定・データともに元のまま維持されます）。",
+        "最大保存件数の候補から「300件」「2,000件」を削除し、選びやすい6段階（保存しない・50・100・200・500・1,000件）へ整理しました。"
+      ]
+    },
     {
       version: "v1.9.0",
       date: "2026.12.06",
@@ -124,7 +145,7 @@
   const MISTAKE_STORAGE_KEY = "kanji_quest_g4_mistakes_v1"; // 旧キー（自動移行用）
   const HW_LOG_STORAGE_KEY = "kanji_quest_g4_hw_logs_v1";
   const HW_LOG_PREFS_KEY = "kanji_quest_g4_hw_log_prefs_v1";
-  const HW_LOG_ALLOWED_MAX = [0, 50, 100, 200, 300, 500, 1000, 2000];
+  const HW_LOG_ALLOWED_MAX = [0, 50, 100, 200, 500, 1000];
   const HW_LOG_DEFAULT_MAX = 200;
   const HW_LOG_ALLOWED_RETENTION = [0, 7, 30, 90, 180, 365];
   const HW_ESTIMATED_BYTES_PER_ITEM = 1536; // 1問（約2文字・SVGベクター座標）あたりの容量目安（約1.5KB）
@@ -426,6 +447,7 @@
     zoomQuestionId: null,
     zoomHwEntryId: null,
     zoomHwEntrySnapshot: null,
+    hwClearChoiceFeedbackEl: null, // 一括削除3択モーダルからの結果表示先要素
     playHistoryGuardPushed: false, // プレイ中のブラウザバック検出用 History ガード投入済みフラグ
     parentUnlocked: false, // 設定画面の保護者向け機能ロック解除状態（モーダルを閉じると自動で再ロック）
     resultShownAt: 0 // リザルト画面表示時刻（直後の誤連打防止用）
@@ -585,6 +607,7 @@
 
     // 設定モーダル（見本漢字フォント選択・効果音・保護者向け機能グループ）
     settingsModal: document.getElementById("settings-modal"),
+    settingsBody: document.getElementById("settings-body"),
     settingsCloseBtn: document.getElementById("settings-close-btn"),
     fontOptionList: document.getElementById("font-option-list"),
     parentLockPill: document.getElementById("parent-lock-pill"),
@@ -685,7 +708,16 @@
     hwZoomCompare: document.getElementById("hw-zoom-compare"),
     hwZoomNote: document.getElementById("hw-zoom-note"),
     hwZoomPracticeBtn: document.getElementById("hw-zoom-practice-btn"),
+    hwZoomProtectBtn: document.getElementById("hw-zoom-protect-btn"),
     hwZoomDeleteBtn: document.getElementById("hw-zoom-delete-btn"),
+
+    // 手書き記録の一括削除3択モーダル（保護データあり時）
+    hwClearChoiceModal: document.getElementById("hw-clear-choice-modal"),
+    hwClearChoiceCloseBtn: document.getElementById("hw-clear-choice-close-btn"),
+    hwClearChoiceDesc: document.getElementById("hw-clear-choice-desc"),
+    hwClearKeepProtectedBtn: document.getElementById("hw-clear-keep-protected-btn"),
+    hwClearIncludeProtectedBtn: document.getElementById("hw-clear-include-protected-btn"),
+    hwClearChoiceCancelBtn: document.getElementById("hw-clear-choice-cancel-btn"),
 
     // アップデート履歴モーダル
     changelogModal: document.getElementById("changelog-modal"),
@@ -809,7 +841,14 @@
   function normalizeHwMaxItems(val) {
     if (val === "" || val === null || val === undefined) return HW_LOG_DEFAULT_MAX;
     const n = Number(val);
-    return Number.isFinite(n) && HW_LOG_ALLOWED_MAX.includes(n) ? n : HW_LOG_DEFAULT_MAX;
+    if (!Number.isFinite(n)) return HW_LOG_DEFAULT_MAX;
+    if (HW_LOG_ALLOWED_MAX.includes(n)) return n;
+    // 廃止された候補（旧300件・2000件など）が保存されていた場合は既存データが消えにくい近傍候補へ安全に移行
+    if (n > 0) {
+      const upper = HW_LOG_ALLOWED_MAX.find((cap) => cap >= n);
+      return upper !== undefined ? upper : HW_LOG_ALLOWED_MAX[HW_LOG_ALLOWED_MAX.length - 1];
+    }
+    return HW_LOG_DEFAULT_MAX;
   }
 
   function normalizeHwRetentionDays(val) {
@@ -878,34 +917,87 @@
       createdAtMs: parseTimestampMs(raw.createdAtMs, createdAt),
       outcome,
       strokeWarn,
+      protected: Boolean(raw.protected),
       mode: raw.mode === "handwriting" ? "handwriting" : "paper",
       chars
     };
   }
 
-  // 設定された保存期間・最大件数を超過した古い記録を自動削除する
-  function pruneHandwritingHistory(nowMs, shouldSave) {
+  // 保護中の記録を守りつつ、通常記録のみに保存期間・最大件数上限を適用した結果（非破壊）を計算する
+  function computeHandwritingPruneResult(sourceList, nextMaxItems, nextRetentionDays, nowMs) {
     const now = typeof nowMs === "number" ? nowMs : Date.now();
+    const maxCap = normalizeHwMaxItems(nextMaxItems);
+    const retDays = normalizeHwRetentionDays(nextRetentionDays);
+    const cutoff = retDays > 0 ? now - retDays * 24 * 60 * 60 * 1000 : 0;
+
+    let protectedCount = 0;
+    let normalCount = 0;
     let removedExpired = 0;
     let removedOverflow = 0;
+    let keptNormal = 0;
+    const kept = [];
 
-    if (hwLogPrefs.retentionDays > 0) {
-      const cutoff = now - hwLogPrefs.retentionDays * 24 * 60 * 60 * 1000;
-      const before = handwritingHistory.length;
-      handwritingHistory = handwritingHistory.filter((item) => (item.createdAtMs || 0) >= cutoff);
-      removedExpired = before - handwritingHistory.length;
+    for (let i = 0; i < sourceList.length; i++) {
+      const item = sourceList[i];
+      if (!item) continue;
+      if (item.protected) {
+        // 保護された記録は保存件数0・上限超過・保存期間超過のいずれでも自動削除しない
+        protectedCount += 1;
+        kept.push(item);
+        continue;
+      }
+      normalCount += 1;
+      if (retDays > 0 && (item.createdAtMs || 0) < cutoff) {
+        removedExpired += 1;
+        continue;
+      }
+      if (keptNormal >= maxCap) {
+        removedOverflow += 1;
+        continue;
+      }
+      keptNormal += 1;
+      kept.push(item);
     }
 
-    if (handwritingHistory.length > hwLogPrefs.maxItems) {
-      removedOverflow = handwritingHistory.length - hwLogPrefs.maxItems;
-      handwritingHistory = handwritingHistory.slice(0, hwLogPrefs.maxItems);
-    }
+    return {
+      kept,
+      currentCount: sourceList.length,
+      protectedCount,
+      normalCount,
+      removedExpired,
+      removedOverflow,
+      totalRemoved: removedExpired + removedOverflow,
+      remainingCount: kept.length
+    };
+  }
 
-    const totalRemoved = removedExpired + removedOverflow;
-    if (shouldSave && totalRemoved > 0) {
+  // 指定した保存件数・保存期間へ変更した場合に削除される既存データ件数を事前試算する（配列は変更しない）
+  function previewHandwritingPrune(nextMaxItems, nextRetentionDays, nowMs) {
+    const res = computeHandwritingPruneResult(handwritingHistory, nextMaxItems, nextRetentionDays, nowMs);
+    return {
+      currentCount: res.currentCount,
+      protectedCount: res.protectedCount,
+      normalCount: res.normalCount,
+      removedExpired: res.removedExpired,
+      removedOverflow: res.removedOverflow,
+      totalRemoved: res.totalRemoved,
+      remainingCount: res.remainingCount
+    };
+  }
+
+  // 設定された保存期間・最大件数を超過した古い記録を自動削除する（保護中の記録は対象外）
+  function pruneHandwritingHistory(nowMs, shouldSave) {
+    const res = computeHandwritingPruneResult(handwritingHistory, hwLogPrefs.maxItems, hwLogPrefs.retentionDays, nowMs);
+    handwritingHistory = res.kept;
+    if (shouldSave && res.totalRemoved > 0) {
       saveHandwritingHistory();
     }
-    return { removedExpired, removedOverflow, totalRemoved };
+    return {
+      removedExpired: res.removedExpired,
+      removedOverflow: res.removedOverflow,
+      totalRemoved: res.totalRemoved,
+      protectedCount: res.protectedCount
+    };
   }
 
   function loadHandwritingHistory() {
@@ -933,16 +1025,24 @@
   }
 
   function saveHandwritingHistory() {
-    const maxCap = normalizeHwMaxItems(hwLogPrefs.maxItems);
-    if (handwritingHistory.length > maxCap) {
-      handwritingHistory = handwritingHistory.slice(0, maxCap);
-    }
+    // 保護中データは常に保持し、通常データのみ保存上限件数内に収める
+    const res = computeHandwritingPruneResult(handwritingHistory, hwLogPrefs.maxItems, 0, Date.now());
+    handwritingHistory = res.kept;
     try {
       window.localStorage.setItem(HW_LOG_STORAGE_KEY, JSON.stringify(handwritingHistory));
     } catch (_) {
-      // 容量不足時は古い記録を半減して再保存
+      // 容量不足時は保護データを残しつつ通常記録を半減して再保存
       try {
-        handwritingHistory = handwritingHistory.slice(0, Math.max(20, Math.floor(handwritingHistory.length / 2)));
+        const normalLimit = Math.max(10, Math.floor(res.normalCount / 2));
+        let keptNormal = 0;
+        handwritingHistory = handwritingHistory.filter((item) => {
+          if (item.protected) return true;
+          if (keptNormal < normalLimit) {
+            keptNormal += 1;
+            return true;
+          }
+          return false;
+        });
         window.localStorage.setItem(HW_LOG_STORAGE_KEY, JSON.stringify(handwritingHistory));
       } catch (__) {}
     }
@@ -950,7 +1050,7 @@
 
   function recordHandwritingEntry(question, mode, hwItems, outcome, strokeWarn, customNowMs) {
     if (!question) return null;
-    // 「保存しない（0件）」設定時は記録を一切残さない
+    // 「保存しない（0件）」設定時は新規記録を作成・保存しない（既存の保護データのみ保持）
     if (normalizeHwMaxItems(hwLogPrefs.maxItems) === 0) return null;
     const nowMs = typeof customNowMs === "number" ? customNowMs : Date.now();
     const chars = Array.isArray(hwItems)
@@ -977,6 +1077,7 @@
       createdAtMs: nowMs,
       outcome: outcome === "correct" ? "correct" : "retry",
       strokeWarn: Boolean(strokeWarn),
+      protected: false,
       mode: mode === "handwriting" ? "handwriting" : "paper",
       chars
     };
@@ -996,8 +1097,89 @@
     return target;
   }
 
-  function removeHandwritingEntry(entryId) {
+  function getProtectedHandwritingCount() {
+    return handwritingHistory.reduce((acc, m) => acc + (m && m.protected ? 1 : 0), 0);
+  }
+
+  function setHandwritingEntryProtected(entryId, nextProtected, opts) {
+    if (!entryId) return { ok: false, protected: false, removedAfterUnprotect: false };
+    const target = handwritingHistory.find((m) => m.id === entryId);
+    if (!target) return { ok: false, protected: false, removedAfterUnprotect: false };
+    const nextVal = Boolean(nextProtected);
+    if (target.protected === nextVal) {
+      return { ok: true, protected: target.protected, removedAfterUnprotect: false };
+    }
+    // 保護解除時：現在の保存設定（0件・上限超過・保存期間切れ）により自動削除対象になる場合は事前確認する
+    if (!nextVal && !(opts && opts.skipConfirm)) {
+      const simulated = handwritingHistory.map((m) => (m.id === entryId ? { ...m, protected: false } : m));
+      const simRes = computeHandwritingPruneResult(simulated, hwLogPrefs.maxItems, hwLogPrefs.retentionDays, Date.now());
+      const willBeDeleted = !simRes.kept.some((m) => m.id === entryId);
+      if (willBeDeleted) {
+        const msg = hwLogPrefs.maxItems === 0
+          ? formatForGrade("いまは「{保存|ほぞん}しない」{設定|せってい}のため、{保護|ほご}を{解除|かいじょ}するとこの{記録|きろく}はけされます。{保護|ほご}を{解除|かいじょ}しますか？")
+          : formatForGrade("{保存|ほぞん}じょうげんや{期間|きかん}をこえているため、{保護|ほご}を{解除|かいじょ}するとこの{記録|きろく}は{自動|じどう}でけされます。{保護|ほご}を{解除|かいじょ}しますか？");
+        if (!window.confirm(msg)) {
+          return { ok: false, protected: true, cancelled: true, removedAfterUnprotect: false };
+        }
+      }
+    }
+
+    target.protected = nextVal;
+    let removedAfterUnprotect = false;
+    if (!nextVal) {
+      const pruneRes = pruneHandwritingHistory(Date.now(), false);
+      if (pruneRes.totalRemoved > 0 && !handwritingHistory.some((m) => m.id === entryId)) {
+        removedAfterUnprotect = true;
+      }
+    }
+    saveHandwritingHistory();
+    syncHandwritingPrefsUI();
+    if (state.zoomHwEntryId === entryId) {
+      if (removedAfterUnprotect) {
+        closeHwZoomModal({ silent: true });
+      } else {
+        updateHwZoomProtectAndDeleteUI(target);
+      }
+    }
+    if (el.manageModal && !el.manageModal.classList.contains("hidden")) {
+      renderModal();
+    }
+    if (!(opts && opts.silent)) sfx.click();
+    return { ok: true, protected: nextVal, removedAfterUnprotect };
+  }
+
+  function toggleHandwritingProtected(entryId, opts) {
+    const target = handwritingHistory.find((m) => m.id === entryId);
+    if (!target) return { ok: false, protected: false, removedAfterUnprotect: false };
+    return setHandwritingEntryProtected(entryId, !target.protected, opts);
+  }
+
+  function clearHandwritingHistory(options) {
+    const keepProtected = Boolean(options && options.keepProtected);
+    const beforeCount = handwritingHistory.length;
+    if (keepProtected) {
+      handwritingHistory = handwritingHistory.filter((m) => Boolean(m && m.protected));
+    } else {
+      handwritingHistory = [];
+    }
+    const removedCount = beforeCount - handwritingHistory.length;
+    const remainingProtected = getProtectedHandwritingCount();
+    saveHandwritingHistory();
+    syncHandwritingPrefsUI();
+    if (state.zoomHwEntryId && !handwritingHistory.some((m) => m.id === state.zoomHwEntryId)) {
+      closeHwZoomModal({ silent: true });
+    }
+    if (el.manageModal && !el.manageModal.classList.contains("hidden")) {
+      renderModal();
+    }
+    return { removedCount, remainingProtected };
+  }
+
+  function removeHandwritingEntry(entryId, opts) {
     if (!entryId) return false;
+    const target = handwritingHistory.find((m) => m.id === entryId);
+    if (!target) return false;
+    if (target.protected && !(opts && opts.force)) return false;
     const before = handwritingHistory.length;
     handwritingHistory = handwritingHistory.filter((m) => m.id !== entryId);
     if (handwritingHistory.length !== before) {
@@ -1051,9 +1233,18 @@
     };
   }
 
-  // 誰でも手書き記録を1件ずつ安全に削除できるハンドラ
+  // 誰でも手書き記録を1件ずつ安全に削除できるハンドラ（保護中の記録は削除不可）
   function confirmAndDeleteHandwritingEntry(entryId) {
     if (!entryId) return false;
+    const target = handwritingHistory.find((m) => m.id === entryId);
+    if (!target) return false;
+    if (target.protected) {
+      sfx.retry();
+      if (typeof window.alert === "function") {
+        window.alert(formatForGrade("🔒 この{記録|きろく}は{保護中|ほごちゅう}のためけせません。さきに「{保護中|ほごちゅう}」をおして{保護|ほご}を{解除|かいじょ}してね。"));
+      }
+      return false;
+    }
     if (!window.confirm(formatForGrade("この{手書|てが}き{記録|きろく}を1{件|けん}だけけしますか？"))) {
       return false;
     }
@@ -1113,8 +1304,12 @@
     const estimatedMaxBytes = hwLogPrefs.maxItems * HW_ESTIMATED_BYTES_PER_ITEM;
     const usedPct = Math.min(100, Math.round((totalBytes / STORAGE_QUOTA_BYTES) * 1000) / 10);
     const estPct = Math.min(100, Math.round((estimatedMaxBytes / STORAGE_QUOTA_BYTES) * 100));
+    const protectedCount = getProtectedHandwritingCount();
+    const normalCount = Math.max(0, handwritingHistory.length - protectedCount);
     return {
       count: handwritingHistory.length,
+      protectedCount,
+      normalCount,
       maxItems: hwLogPrefs.maxItems,
       retentionDays: hwLogPrefs.retentionDays,
       hwBytes,
@@ -1129,14 +1324,15 @@
   function syncHandwritingPrefsUI() {
     const stats = getHandwritingStorageStats();
     const isDisabled = stats.maxItems === 0;
+    const protTag = stats.protectedCount > 0 ? `・うち保護 ${stats.protectedCount}件` : "";
     if (el.hwLogStatusPill) {
-      el.hwLogStatusPill.classList.toggle("is-ok", !isDisabled && stats.count > 0);
+      el.hwLogStatusPill.classList.toggle("is-ok", (!isDisabled && stats.count > 0) || stats.protectedCount > 0);
       el.hwLogStatusPill.textContent = isDisabled
-        ? "⏸️ 保存しない（0件）"
+        ? (stats.protectedCount > 0 ? `⏸️ 保存しない（保護 ${stats.protectedCount}件保持中）` : "⏸️ 保存しない（0件）")
         : `保存中 ${stats.count}件（${formatByteSize(stats.hwBytes)}）`;
     }
     if (el.hwStorageDetail) {
-      el.hwStorageDetail.textContent = `手書き記録：${formatByteSize(stats.hwBytes)}（${stats.count}件）／ アプリ全体：${formatByteSize(stats.totalBytes)}`;
+      el.hwStorageDetail.textContent = `手書き記録：${formatByteSize(stats.hwBytes)}（${stats.count}件${protTag}）／ アプリ全体：${formatByteSize(stats.totalBytes)}`;
     }
     if (el.hwStoragePct) {
       el.hwStoragePct.textContent = `${stats.usedPct}% / 5 MB`;
@@ -1149,7 +1345,9 @@
     }
     if (el.hwStorageEstimate) {
       if (isDisabled) {
-        el.hwStorageEstimate.textContent = "手書き記録を保存しない設定です（問題をといても手書きデータは記録されません）";
+        el.hwStorageEstimate.textContent = stats.protectedCount > 0
+          ? `新規の手書き記録は保存しません（保護中の ${stats.protectedCount}件は解除するまで保持されます）`
+          : "手書き記録を保存しない設定です（問題をといても手書きデータは記録されません）";
       } else {
         const retLabel = stats.retentionDays > 0 ? `・${stats.retentionDays}日超を自動削除` : "・保存期間は無期限";
         el.hwStorageEstimate.textContent =
@@ -1398,7 +1596,7 @@
         unlearnedIds: Array.from(progress.unlearnedIds),
         kanjiWeakness: { ...progress.kanjiWeakness }
       },
-      handwritingHistory: handwritingHistory.slice(0, hwLogPrefs.maxItems),
+      handwritingHistory: handwritingHistory.slice(),
       handwritingPrefs: { ...hwLogPrefs },
       parentAuth: {
         pinHash: parentAuth.pinHash,
@@ -2411,6 +2609,48 @@
     updatePinDots(el.parentPinDots, 0);
   }
 
+  // 設定モーダル内で新しく開いたパネル（暗証番号テンキー等）が画面内に収まるよう自動スクロールする
+  function scrollSettingsToElement(targetEl) {
+    if (!targetEl) return;
+    const run = () => {
+      try {
+        const container = el.settingsBody || (el.settingsModal && el.settingsModal.querySelector ? el.settingsModal.querySelector(".settings-body") : null);
+        if (container && typeof container.getBoundingClientRect === "function" && typeof targetEl.getBoundingClientRect === "function") {
+          const cRect = container.getBoundingClientRect();
+          const tRect = targetEl.getBoundingClientRect();
+          const curTop = Number(container.scrollTop) || 0;
+          const targetTopRel = tRect.top - cRect.top + curTop;
+          const targetBottomRel = tRect.bottom - cRect.top + curTop;
+          const margin = 18;
+          let nextTop = curTop;
+          if (cRect.height > 0 && tRect.height + margin * 2 <= cRect.height) {
+            if (targetBottomRel + margin > curTop + cRect.height) {
+              nextTop = targetBottomRel + margin - cRect.height;
+            } else if (targetTopRel - margin < curTop) {
+              nextTop = Math.max(0, targetTopRel - margin);
+            }
+          } else {
+            nextTop = Math.max(0, targetTopRel - 12);
+          }
+          nextTop = Math.max(0, Math.round(nextTop));
+          if (typeof container.scrollTo === "function") {
+            container.scrollTo({ top: nextTop, behavior: "smooth" });
+          }
+          container.scrollTop = nextTop;
+          return;
+        }
+        if (typeof targetEl.scrollIntoView === "function") {
+          targetEl.scrollIntoView({ behavior: "smooth", block: "end" });
+        }
+      } catch (_) {}
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(run);
+    } else {
+      run();
+    }
+  }
+
   function startPinFlow(mode, infoMsg) {
     pinFlow.mode = mode;
     pinFlow.buffer = "";
@@ -2448,6 +2688,7 @@
       }
     }
     syncParentAuthUI();
+    scrollSettingsToElement(el.parentPinPanel);
   }
 
   function handleGatePinKey(key) {
@@ -2576,6 +2817,7 @@
         : "再設定用メールアドレスが登録されていないため、メールからの再設定は利用できません。";
     }
     if (el.parentRecoveryStartBtn) el.parentRecoveryStartBtn.disabled = !hasMail;
+    scrollSettingsToElement(el.parentRecoveryBox);
   }
 
   async function sendPinResetCodeViaGas(email, code) {
@@ -2670,6 +2912,7 @@
       new2: "【変更 3/3】確認のため、もう一度新しい4桁を入力してください"
     };
     if (el.parentChangeTitle) el.parentChangeTitle.textContent = labels[step] || labels.current;
+    scrollSettingsToElement(el.parentPinChangePanel);
   }
 
   function handleChangePinKey(key) {
@@ -2742,6 +2985,7 @@
   function toggleParentAccordion(key, forceOpen) {
     if (!key) return false;
     let nowOpen = false;
+    let openedItem = null;
     (el.parentAccItems || []).forEach((item) => {
       if (item.dataset.parentAcc !== key) return;
       const btn = item.querySelector ? item.querySelector("[data-parent-acc-toggle]") : null;
@@ -2751,7 +2995,9 @@
       item.classList.toggle("is-open", nowOpen);
       if (btn) btn.setAttribute("aria-expanded", String(nowOpen));
       if (body) body.classList.toggle("hidden", !nowOpen);
+      if (nowOpen) openedItem = item;
     });
+    if (openedItem) scrollSettingsToElement(openedItem);
     return nowOpen;
   }
 
@@ -2769,6 +3015,9 @@
       hidePinPanels();
     }
     syncParentAuthUI();
+    if (state.parentUnlocked && el.parentZoneContent) {
+      scrollSettingsToElement(el.parentZoneContent);
+    }
   }
 
   function openSettingsModal(opts) {
@@ -4798,6 +5047,26 @@
     if (wasOpen && !(opts && opts.silent)) sfx.modalClose();
   }
 
+  function updateHwZoomProtectAndDeleteUI(entry) {
+    const existsInStore = Boolean(entry && entry.id && handwritingHistory.some((m) => m.id === entry.id));
+    const isProt = Boolean(entry && entry.protected);
+    if (el.hwZoomProtectBtn) {
+      el.hwZoomProtectBtn.classList.toggle("hidden", !existsInStore);
+      el.hwZoomProtectBtn.classList.toggle("is-protected", isProt);
+      el.hwZoomProtectBtn.setAttribute("aria-pressed", String(isProt));
+      el.hwZoomProtectBtn.textContent = isProt
+        ? formatForGrade("🔒 {保護中|ほごちゅう}")
+        : formatForGrade("📌 {保護|ほご}する");
+    }
+    if (el.hwZoomDeleteBtn) {
+      el.hwZoomDeleteBtn.classList.toggle("hidden", !existsInStore);
+      el.hwZoomDeleteBtn.classList.toggle("is-locked", isProt);
+      el.hwZoomDeleteBtn.title = isProt
+        ? formatForGrade("{保護中|ほごちゅう}のためけせません")
+        : "";
+    }
+  }
+
   // ---------- 手書き結果拡大モーダル ----------
   function openHwZoomModal(entryOrId, opts) {
     if (!el.hwZoomModal) return;
@@ -4835,10 +5104,7 @@
     if (el.hwZoomPracticeBtn) {
       el.hwZoomPracticeBtn.classList.toggle("hidden", !q);
     }
-    if (el.hwZoomDeleteBtn) {
-      const existsInStore = Boolean(entry.id && handwritingHistory.some((m) => m.id === entry.id));
-      el.hwZoomDeleteBtn.classList.toggle("hidden", !existsInStore);
-    }
+    updateHwZoomProtectAndDeleteUI(entry);
 
     el.hwZoomModal.classList.remove("hidden");
     if (!wasOpen && !(opts && opts.silent)) sfx.modalOpen();
@@ -4850,6 +5116,53 @@
     el.hwZoomModal.classList.add("hidden");
     state.zoomHwEntryId = null;
     state.zoomHwEntrySnapshot = null;
+    if (wasOpen && !(opts && opts.silent)) sfx.modalClose();
+  }
+
+  // ---------- 手書き記録一括削除3択モーダル（保護データあり時） ----------
+  function openHwClearChoiceModal(feedbackEl) {
+    const totalCnt = handwritingHistory.length;
+    const protCnt = getProtectedHandwritingCount();
+    const normalCnt = Math.max(0, totalCnt - protCnt);
+    if (totalCnt === 0) {
+      if (feedbackEl) showSettingsFeedback(feedbackEl, "削除する手書き記録はありません。", false);
+      return false;
+    }
+    // 保護データが0件のときは従来通りの確認ダイアログで即時削除
+    if (protCnt === 0 || !el.hwClearChoiceModal) {
+      if (!window.confirm("保存されている手書き文字データをすべて削除しますか？（学習進捗やクリア状況は残ります）")) {
+        return false;
+      }
+      clearHandwritingHistory({ keepProtected: false });
+      sfx.click();
+      if (feedbackEl) showSettingsFeedback(feedbackEl, "🗑️ 手書き文字データをすべて削除しました。", false);
+      return true;
+    }
+
+    state.hwClearChoiceFeedbackEl = feedbackEl || el.hwLogSettingsMsg;
+    if (el.hwClearChoiceDesc) {
+      el.hwClearChoiceDesc.textContent =
+        `現在、手書き記録が全 ${totalCnt}件（保護中 ${protCnt}件・通常 ${normalCnt}件）あります。保護中のデータを残して削除するか、保護データも含めてすべて削除するか選んでください。（学習進捗やクリア状況は残ります）`;
+    }
+    if (el.hwClearKeepProtectedBtn) {
+      el.hwClearKeepProtectedBtn.disabled = normalCnt === 0;
+      el.hwClearKeepProtectedBtn.textContent = normalCnt > 0
+        ? `🔒 保護データを残して削除（通常 ${normalCnt}件のみ削除・保護 ${protCnt}件は残す）`
+        : `🔒 通常記録はありません（${protCnt}件すべて保護中です）`;
+    }
+    if (el.hwClearIncludeProtectedBtn) {
+      el.hwClearIncludeProtectedBtn.textContent = `🗑️ 保護データも含めてすべて削除（全 ${totalCnt}件を削除）`;
+    }
+    el.hwClearChoiceModal.classList.remove("hidden");
+    sfx.modalOpen();
+    return true;
+  }
+
+  function closeHwClearChoiceModal(opts) {
+    if (!el.hwClearChoiceModal) return;
+    const wasOpen = !el.hwClearChoiceModal.classList.contains("hidden");
+    el.hwClearChoiceModal.classList.add("hidden");
+    state.hwClearChoiceFeedbackEl = null;
     if (wasOpen && !(opts && opts.silent)) sfx.modalClose();
   }
 
@@ -5319,20 +5632,25 @@
       const retryCnt = handwritingHistory.filter((e) => e.outcome === "retry").length;
       const correctCnt = handwritingHistory.filter((e) => e.outcome === "correct").length;
       const strokeCnt = handwritingHistory.filter((e) => e.strokeWarn).length;
+      const protectedCnt = handwritingHistory.filter((e) => e.protected).length;
       const filtered = handwritingHistory.filter((e) => {
         if (state.hwLogFilter === "retry") return e.outcome === "retry";
         if (state.hwLogFilter === "correct") return e.outcome === "correct";
         if (state.hwLogFilter === "stroke") return Boolean(e.strokeWarn);
+        if (state.hwLogFilter === "protected") return Boolean(e.protected);
         return true;
       });
       const stats = getHandwritingStorageStats();
       const capHintText = stats.maxItems === 0
-        ? formatForGrade("{保存|ほぞん}しない{設定中|せっていちゅう}")
+        ? (protectedCnt > 0
+            ? formatForGrade(`{保存|ほぞん}しない（{保護中|ほごちゅう} ${protectedCnt}{件|けん}）`)
+            : formatForGrade("{保存|ほぞん}しない{設定中|せっていちゅう}"))
         : `${totalCnt} / ${stats.maxItems}件（${formatByteSize(stats.hwBytes)}）`;
       const filterBarHtml = `
         <div class="hw-log-filter-bar">
           <div class="hw-log-filter-group" role="group" aria-label="記録の絞り込み">
             <button type="button" class="hw-log-filter-btn ${state.hwLogFilter === "all" ? "is-active" : ""}" data-hw-filter="all">${escapeHtml(`すべて (${totalCnt})`)}</button>
+            <button type="button" class="hw-log-filter-btn ${state.hwLogFilter === "protected" ? "is-active" : ""}" data-hw-filter="protected">${escapeHtml(formatForGrade(`🔒 {保護中|ほごちゅう} (${protectedCnt})`))}</button>
             <button type="button" class="hw-log-filter-btn ${state.hwLogFilter === "retry" ? "is-active" : ""}" data-hw-filter="retry">${escapeHtml(`🔁 まちがい (${retryCnt})`)}</button>
             <button type="button" class="hw-log-filter-btn ${state.hwLogFilter === "correct" ? "is-active" : ""}" data-hw-filter="correct">${escapeHtml(formatForGrade(`⭕ {正解|せいかい} (${correctCnt})`))}</button>
             ${strokeCnt > 0 ? `<button type="button" class="hw-log-filter-btn ${state.hwLogFilter === "stroke" ? "is-active" : ""}" data-hw-filter="stroke">${escapeHtml(formatForGrade(`⚠️ {画数|かくすう}ちがい (${strokeCnt})`))}</button>` : ""}
@@ -5366,9 +5684,12 @@
         const q = QUESTION_MAP.get(entry.questionId);
         if (!q) return;
         const li = document.createElement("li");
-        li.className = "mistake-card";
+        const isProt = Boolean(entry.protected);
+        li.className = `mistake-card ${isProt ? "is-protected" : ""}`;
         const modeLabel = entry.mode === "handwriting" ? formatForGrade("✍️ {手書|てが}き") : formatForGrade("✏️ {紙|かみ}");
         const meta = getOutcomeBadgeMeta(entry);
+        const protBadgeHtml = isProt ? `<span class="hw-protected-badge">${escapeHtml(formatForGrade("🔒 {保護中|ほごちゅう}"))}</span>` : "";
+        const protBtnLabel = isProt ? formatForGrade("🔒 {保護中|ほごちゅう}") : formatForGrade("📌 {保護|ほご}する");
         const sentenceHtml = `${escapeHtml(q.before)}<span class="masked-target-inline">${escapeHtml(q.target)}</span>${escapeHtml(q.after)}`;
         const compareHtml = entry.mode === "handwriting" && entry.chars.length > 0
           ? buildMistakeCompareHtml(entry, true, { zoomable: true })
@@ -5396,11 +5717,13 @@
               <span class="mistake-date-pill">${escapeHtml(entry.createdAt || "")}</span>
               <span class="mistake-outcome-pill ${meta.cls}">${escapeHtml(meta.label)}</span>
               <span class="mistake-mode-pill">${escapeHtml(modeLabel)}</span>
+              ${protBadgeHtml}
               <strong>${escapeHtml(q.reading)}</strong>
             </div>
             <div class="mistake-card-actions">
               <button type="button" class="practice-btn" data-practice-id="${q.id}">${escapeHtml(formatForGrade("✍️ {漢字|かんじ}を{練習|れんしゅう}する"))}</button>
-              <button type="button" class="hw-delete-btn" data-delete-hw-id="${escapeHtml(entry.id)}">${escapeHtml("🗑️ けす")}</button>
+              <button type="button" class="hw-protect-btn ${isProt ? "is-protected" : ""}" data-protect-hw-id="${escapeHtml(entry.id)}" aria-pressed="${isProt}">${escapeHtml(protBtnLabel)}</button>
+              <button type="button" class="hw-delete-btn ${isProt ? "is-locked" : ""}" data-delete-hw-id="${escapeHtml(entry.id)}">${escapeHtml("🗑️ けす")}</button>
             </div>
           </div>
           <p class="mistake-sentence">${sentenceHtml}</p>
@@ -5419,6 +5742,9 @@
       });
       el.modalBody.querySelectorAll("[data-practice-id]").forEach((btn) => {
         btn.addEventListener("click", () => practiceSingleQuestion(btn.dataset.practiceId));
+      });
+      el.modalBody.querySelectorAll("[data-protect-hw-id]").forEach((btn) => {
+        btn.addEventListener("click", () => toggleHandwritingProtected(btn.dataset.protectHwId));
       });
       el.modalBody.querySelectorAll("[data-delete-hw-id]").forEach((btn) => {
         btn.addEventListener("click", () => confirmAndDeleteHandwritingEntry(btn.dataset.deleteHwId));
@@ -5628,14 +5954,19 @@
             <div class="hw-expand-grid">
               ${recentHwList.map((entry) => {
                 const meta = getOutcomeBadgeMeta(entry);
+                const isProt = Boolean(entry.protected);
+                const protMiniLabel = isProt ? formatForGrade("🔒 {保護中|ほごちゅう}") : formatForGrade("📌 {保護|ほご}");
                 return `
-                  <div class="hw-history-mini-card">
+                  <div class="hw-history-mini-card${isProt ? " is-protected" : ""}">
                     <div class="hw-history-mini-head">
                       <div class="hw-history-mini-meta">
                         <span class="mistake-date-pill">${escapeHtml(entry.createdAt || "")}</span>
                         <span class="mistake-outcome-pill ${meta.cls}">${escapeHtml(meta.label)}</span>
                       </div>
-                      <button type="button" class="hw-delete-btn is-mini" data-delete-hw-id="${escapeHtml(entry.id)}">🗑️ けす</button>
+                      <div class="hw-history-mini-actions">
+                        <button type="button" class="hw-protect-btn is-mini ${isProt ? "is-protected" : ""}" data-protect-hw-id="${escapeHtml(entry.id)}" aria-pressed="${isProt}">${escapeHtml(protMiniLabel)}</button>
+                        <button type="button" class="hw-delete-btn is-mini ${isProt ? "is-locked" : ""}" data-delete-hw-id="${escapeHtml(entry.id)}">🗑️ けす</button>
+                      </div>
                     </div>
                     ${buildMistakeCompareHtml(entry, false, { zoomable: true })}
                   </div>
@@ -5680,6 +6011,12 @@
     el.modalBody.querySelectorAll("[data-zoom-hw-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
         openHwZoomModal(btn.dataset.zoomHwId);
+      });
+    });
+
+    el.modalBody.querySelectorAll("[data-protect-hw-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        toggleHandwritingProtected(btn.dataset.protectHwId);
       });
     });
 
@@ -5958,6 +6295,10 @@
           closeHeaderMenu();
           return;
         }
+        if (el.hwClearChoiceModal && !el.hwClearChoiceModal.classList.contains("hidden")) {
+          closeHwClearChoiceModal();
+          return;
+        }
         if (el.changelogModal && !el.changelogModal.classList.contains("hidden")) {
           closeChangelogModal();
           return;
@@ -5984,6 +6325,7 @@
         }
       }
       if (e.isComposing || e.repeat) return;
+      if (el.hwClearChoiceModal && !el.hwClearChoiceModal.classList.contains("hidden")) return;
       if (el.changelogModal && !el.changelogModal.classList.contains("hidden")) return;
       if (el.hwZoomModal && !el.hwZoomModal.classList.contains("hidden")) return;
       // 設定モーダル内で暗証番号テンキーが開いている時はキーボードの数字・Backspaceでも入力可能
@@ -6251,14 +6593,34 @@
         }
       });
     }
-    // 保護者向け：手書き文字データの最大保存件数＆自動削除期間の設定
+    // 保護者向け：手書き文字データの最大保存件数＆自動削除期間の設定（既存データが削除される変更は事前警告・保護データは自動削除対象外）
     if (el.hwMaxItemsSelect) {
       el.hwMaxItemsSelect.addEventListener("change", () => {
+        const prevMax = hwLogPrefs.maxItems;
+        const nextMax = normalizeHwMaxItems(el.hwMaxItemsSelect.value);
+        const preview = previewHandwritingPrune(nextMax, hwLogPrefs.retentionDays);
+        if (preview.totalRemoved > 0) {
+          const protNote = preview.protectedCount > 0 ? `（保護中の ${preview.protectedCount}件はそのまま残ります）` : "";
+          const warnMsg = nextMax === 0
+            ? `「保存しない」に変更すると、保護されていない手書き記録 ${preview.totalRemoved}件 がすべて削除され、元に戻せません。${protNote}\nこのまま変更してよろしいですか？`
+            : `最大保存件数を ${prevMax.toLocaleString()}件 から ${nextMax.toLocaleString()}件 に減らすと、保護されていない古い記録 ${preview.totalRemoved}件 が削除され、元に戻せません。${protNote}\nこのまま変更してよろしいですか？`;
+          if (!window.confirm(warnMsg)) {
+            sfx.modalClose();
+            syncHandwritingPrefsUI();
+            showSettingsFeedback(
+              el.hwLogSettingsMsg,
+              "最大保存件数の変更をキャンセルしました（保存済みの手書き記録はそのまま残っています）。",
+              false
+            );
+            return;
+          }
+        }
         sfx.click();
-        const res = setHandwritingLogPrefs({ maxItems: Number(el.hwMaxItemsSelect.value) });
+        const res = setHandwritingLogPrefs({ maxItems: nextMax });
         const stats = getHandwritingStorageStats();
+        const protKeepTxt = stats.protectedCount > 0 ? `・保護中の ${stats.protectedCount}件は保持されています` : "";
         if (stats.maxItems === 0) {
-          const extra = res.totalRemoved > 0 ? `（保存済みの ${res.totalRemoved}件を削除しました）` : "";
+          const extra = res.totalRemoved > 0 ? `（通常の記録 ${res.totalRemoved}件を削除しました${protKeepTxt}）` : (protKeepTxt ? `（保護中の ${stats.protectedCount}件は保持されています）` : "");
           showSettingsFeedback(
             el.hwLogSettingsMsg,
             `✅ 手書き記録を「保存しない」に設定しました${extra}`,
@@ -6266,7 +6628,7 @@
           );
           return;
         }
-        const extra = res.totalRemoved > 0 ? `（上限を超えた古い記録 ${res.totalRemoved}件を整理しました）` : "";
+        const extra = res.totalRemoved > 0 ? `（上限を超えた古い通常記録 ${res.totalRemoved}件を整理しました${protKeepTxt}）` : "";
         showSettingsFeedback(
           el.hwLogSettingsMsg,
           `✅ 最大保存件数を ${stats.maxItems.toLocaleString()}件（目安：${formatByteSize(stats.estimatedMaxBytes)}）に変更しました${extra}`,
@@ -6276,8 +6638,28 @@
     }
     if (el.hwRetentionDaysSelect) {
       el.hwRetentionDaysSelect.addEventListener("change", () => {
+        const prevDays = hwLogPrefs.retentionDays;
+        const days = normalizeHwRetentionDays(el.hwRetentionDaysSelect.value);
+        const isShortened = days > 0 && (prevDays === 0 || days < prevDays);
+        if (isShortened) {
+          const preview = previewHandwritingPrune(hwLogPrefs.maxItems, days);
+          if (preview.removedExpired > 0) {
+            const prevLabel = prevDays > 0 ? `${prevDays}日間` : "無期限";
+            const protNote = preview.protectedCount > 0 ? `（保護中の ${preview.protectedCount}件はそのまま残ります）` : "";
+            const warnMsg = `保存期間を「${prevLabel}」から「${days}日間」に短くすると、期限を過ぎた通常の手書き記録 ${preview.removedExpired}件 が削除され、元に戻せません。${protNote}\nこのまま変更してよろしいですか？`;
+            if (!window.confirm(warnMsg)) {
+              sfx.modalClose();
+              syncHandwritingPrefsUI();
+              showSettingsFeedback(
+                el.hwLogSettingsMsg,
+                "保存期間の変更をキャンセルしました（保存済みの手書き記録はそのまま残っています）。",
+                false
+              );
+              return;
+            }
+          }
+        }
         sfx.click();
-        const days = Number(el.hwRetentionDaysSelect.value);
         const res = setHandwritingLogPrefs({ retentionDays: days });
         const periodTxt = days > 0 ? `${days}日間（期限経過で自動削除）` : "無期限（期間では削除しない）";
         const extra = res.removedExpired > 0 ? `（期限を過ぎた ${res.removedExpired}件を自動削除しました）` : "";
@@ -6294,22 +6676,57 @@
           el.hwLogSettingsMsg,
           res.totalRemoved > 0
             ? `🧹 古い手書き記録を ${res.totalRemoved}件 整理しました。`
-            : "期限切れ・上限超過の記録はありませんでした。",
+            : "期限切れ・上限超過の通常記録はありませんでした。",
           false
         );
       });
     }
     if (el.hwLogClearAllBtn) {
       el.hwLogClearAllBtn.addEventListener("click", () => {
-        if (!window.confirm("保存されている手書き文字データをすべて削除しますか？（学習進捗やクリア状況は残ります）")) {
-          return;
-        }
-        handwritingHistory = [];
-        saveHandwritingHistory();
-        syncHandwritingPrefsUI();
-        if (el.manageModal && !el.manageModal.classList.contains("hidden")) renderModal();
+        openHwClearChoiceModal(el.hwLogSettingsMsg);
+      });
+    }
+
+    // 手書き記録の一括削除3択モーダル
+    if (el.hwClearChoiceCloseBtn) {
+      el.hwClearChoiceCloseBtn.addEventListener("click", () => closeHwClearChoiceModal());
+    }
+    if (el.hwClearChoiceCancelBtn) {
+      el.hwClearChoiceCancelBtn.addEventListener("click", () => closeHwClearChoiceModal());
+    }
+    if (el.hwClearChoiceModal) {
+      el.hwClearChoiceModal.addEventListener("click", (e) => {
+        if (e.target === el.hwClearChoiceModal) closeHwClearChoiceModal();
+      });
+    }
+    if (el.hwClearKeepProtectedBtn) {
+      el.hwClearKeepProtectedBtn.addEventListener("click", () => {
+        const feedbackEl = state.hwClearChoiceFeedbackEl || el.hwLogSettingsMsg;
+        const r = clearHandwritingHistory({ keepProtected: true });
+        closeHwClearChoiceModal({ silent: true });
         sfx.click();
-        showSettingsFeedback(el.hwLogSettingsMsg, "🗑️ 手書き文字データをすべて削除しました。", false);
+        if (feedbackEl) {
+          showSettingsFeedback(
+            feedbackEl,
+            `🔒 保護中の ${r.remainingProtected}件を残し、通常の手書き記録 ${r.removedCount}件を削除しました。`,
+            false
+          );
+        }
+      });
+    }
+    if (el.hwClearIncludeProtectedBtn) {
+      el.hwClearIncludeProtectedBtn.addEventListener("click", () => {
+        const feedbackEl = state.hwClearChoiceFeedbackEl || el.hwLogSettingsMsg;
+        const r = clearHandwritingHistory({ keepProtected: false });
+        closeHwClearChoiceModal({ silent: true });
+        sfx.click();
+        if (feedbackEl) {
+          showSettingsFeedback(
+            feedbackEl,
+            `🗑️ 保護データを含め、手書き文字データ全 ${r.removedCount}件を削除しました。`,
+            false
+          );
+        }
       });
     }
 
@@ -6360,6 +6777,12 @@
           const q = QUESTION_MAP.get(qId);
           if (q) startGame([q], formatForGrade("{漢字|かんじ}を{練習|れんしゅう}"), { isPractice: true, silent: true });
         }
+      });
+    }
+    if (el.hwZoomProtectBtn) {
+      el.hwZoomProtectBtn.addEventListener("click", () => {
+        if (!state.zoomHwEntryId) return;
+        toggleHandwritingProtected(state.zoomHwEntryId);
       });
     }
     if (el.hwZoomDeleteBtn) {
@@ -6425,15 +6848,7 @@
     }
     if (el.resetMistakesBtn) {
       el.resetMistakesBtn.addEventListener("click", () => {
-        if (!window.confirm("これまでの手書き記録（書いた字のSVGデータ）をすべてリセットしますか？")) {
-          return;
-        }
-        handwritingHistory = [];
-        saveHandwritingHistory();
-        syncHandwritingPrefsUI();
-        sfx.click();
-        if (el.manageModal && !el.manageModal.classList.contains("hidden")) renderModal();
-        showSettingsFeedback(el.parentResetMsg, "✅ 手書き記録をリセットしました。", false);
+        openHwClearChoiceModal(el.parentResetMsg);
       });
     }
     if (el.resetAllBtn) {
@@ -6517,6 +6932,7 @@
     lock: () => setParentUnlocked(false),
     toggleSection: toggleParentAccordion,
     collapseAllSections: collapseAllParentAccordions,
+    scrollToElement: scrollSettingsToElement,
     hasPin: () => Boolean(parentAuth.pinHash),
     hasRecoveryEmail: () => Boolean(parentAuth.recoveryEmailHash),
     getRecoveryEmailMask: () => parentAuth.recoveryEmailMask,
@@ -6557,11 +6973,19 @@
     getCorrectHistory: () => handwritingHistory.filter((e) => e.outcome === "correct"),
     getRecentForQuestion: getRecentHandwritingForQuestion,
     deleteEntry: removeHandwritingEntry,
+    toggleProtected: toggleHandwritingProtected,
+    setProtected: setHandwritingEntryProtected,
+    getProtectedCount: getProtectedHandwritingCount,
+    clearHistory: clearHandwritingHistory,
+    openClearChoice: openHwClearChoiceModal,
+    closeClearChoice: closeHwClearChoiceModal,
     openZoom: openHwZoomModal,
     closeZoom: closeHwZoomModal,
     getPrefs: () => ({ ...hwLogPrefs }),
     setPrefs: setHandwritingLogPrefs,
     getStorageStats: getHandwritingStorageStats,
+    previewPrune: previewHandwritingPrune,
+    allowedMaxItems: HW_LOG_ALLOWED_MAX.slice(),
     pruneHistory: pruneHandwritingHistory,
     recordEntryForTest: (qId, outcome, hwItems, customNowMs, strokeWarn) => {
       const q = QUESTION_MAP.get(qId);

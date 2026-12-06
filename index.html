@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.9.0" />
+  <link rel="stylesheet" href="styles.css?v=1.11.0" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -133,7 +133,7 @@
 
         <!-- 公開バージョン表記（学習時間カードの下に表示・クリックで更新履歴を表示） -->
         <div class="app-version-bar" aria-label="アプリバージョン">
-          <button id="app-version-top" class="app-version-pill is-clickable" type="button" title="アップデート履歴を見る">v1.9.0（2026.12.06）</button>
+          <button id="app-version-top" class="app-version-pill is-clickable" type="button" title="アップデート履歴を見る">v1.11.0（2026.12.06）</button>
         </div>
       </section>
 
@@ -519,7 +519,7 @@
         <h2 id="settings-modal-title" class="modal-title" data-grade-tpl="⚙️ {設定|せってい}">⚙️ せってい</h2>
         <button id="settings-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
       </div>
-      <div class="settings-body">
+      <div id="settings-body" class="settings-body">
         <div class="font-preview-stage">
           <p class="font-preview-caption" data-grade-tpl="いまの{見本|みほん}{漢字|かんじ}プレビュー（トメ・ハネ・しんにょうを{確認|かくにん}しよう）">いまの見本漢字プレビュー（トメ・ハネ・しんにょうをかくにんしよう）</p>
           <div class="font-preview-cells">
@@ -786,10 +786,8 @@
                       <option value="50">50件（目安：約 75 KB）</option>
                       <option value="100">100件（目安：約 150 KB）</option>
                       <option value="200" selected>200件（目安：約 300 KB・おすすめ）</option>
-                      <option value="300">300件（目安：約 450 KB）</option>
                       <option value="500">500件（目安：約 750 KB）</option>
                       <option value="1000">1,000件（目安：約 1.5 MB）</option>
-                      <option value="2000">2,000件（目安：約 3.0 MB・大容量）</option>
                     </select>
                   </div>
                   <div class="hw-log-select-group">
@@ -813,13 +811,11 @@
                     <span>50件：約 75 KB</span>
                     <span>100件：約 150 KB</span>
                     <span>200件：約 300 KB</span>
-                    <span>300件：約 450 KB</span>
                     <span>500件：約 750 KB</span>
                     <span>1,000件：約 1.5 MB</span>
-                    <span>2,000件：約 3.0 MB</span>
                   </div>
                   <p class="hw-capacity-note">
-                    ※ブラウザの保存容量上限は端末により約 5 MB です。画像ではなく軽量な筆跡座標データ（SVG）で保存するため、数百件保存しても軽快に動作します。
+                    ※手書きデータはすべてお使いの端末（ブラウザ内）だけに保存され、サーバー容量は使用しません。ブラウザの保存容量上限はこのサイト専用で約 5 MB です。画像ではなく軽量な筆跡座標データ（SVG）で保存するため、数百件保存しても軽快に動作します。
                   </p>
                 </div>
 
@@ -855,7 +851,7 @@
         </section>
       </div>
       <div class="settings-version-foot">
-        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v1.9.0（2026.12.06）</button>
+        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v1.11.0（2026.12.06）</button>
         <button id="app-reload-btn" class="version-reload-btn" type="button" data-grade-tpl="🔄 さいしんばんにこうしん">🔄 さいしんばんにこうしん</button>
       </div>
     </div>
@@ -954,7 +950,36 @@
       </div>
       <div class="hw-zoom-foot">
         <button id="hw-zoom-practice-btn" class="practice-btn" type="button" data-grade-tpl="✍️ この{漢字|かんじ}を{練習|れんしゅう}する">✍️ この漢字を練習する</button>
-        <button id="hw-zoom-delete-btn" class="hw-delete-btn" type="button" data-grade-tpl="🗑️ この{記録|きろく}をけす">🗑️ このきろくをけす</button>
+        <div class="hw-zoom-foot-right">
+          <button id="hw-zoom-protect-btn" class="hw-protect-btn" type="button">📌 ほごする</button>
+          <button id="hw-zoom-delete-btn" class="hw-delete-btn" type="button" data-grade-tpl="🗑️ この{記録|きろく}をけす">🗑️ このきろくをけす</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手書き記録の一括削除確認モーダル（保護データがある場合に保護を残すか選択・保護者向け一般漢字） -->
+  <div id="hw-clear-choice-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hw-clear-choice-title">
+    <div class="hw-clear-choice-dialog">
+      <div class="modal-head">
+        <h2 id="hw-clear-choice-title" class="modal-title">🗑️ 手書き記録の削除方法を選択</h2>
+        <button id="hw-clear-choice-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
+      </div>
+      <div class="hw-clear-choice-body">
+        <p id="hw-clear-choice-desc" class="hw-clear-choice-desc">
+          保護中の手書き記録があります。保護データを残して削除するか、保護データも含めてすべて削除するか選んでください。
+        </p>
+        <div class="hw-clear-choice-actions">
+          <button id="hw-clear-keep-protected-btn" class="primary-btn hw-clear-choice-btn" type="button">
+            🔒 保護データを残して削除（通常記録のみ削除）
+          </button>
+          <button id="hw-clear-include-protected-btn" class="ghost-btn-inline is-danger-outline hw-clear-choice-btn" type="button">
+            🗑️ 保護データも含めてすべて削除
+          </button>
+          <button id="hw-clear-choice-cancel-btn" class="ghost-btn-inline hw-clear-choice-btn" type="button">
+            ✕ キャンセル
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -970,8 +995,8 @@
     </div>
   </div>
 
-  <script src="questions.js?v=1.9.0"></script>
-  <script src="handwriting.js?v=1.9.0"></script>
-  <script src="app.js?v=1.9.0"></script>
+  <script src="questions.js?v=1.11.0"></script>
+  <script src="handwriting.js?v=1.11.0"></script>
+  <script src="app.js?v=1.11.0"></script>
 </body>
 </html>
