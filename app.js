@@ -1,15 +1,25 @@
-// 漢字クエスト（小4・小6 熟語問題集・A4印刷対応）メインロジック
+// 漢字クエスト（小4・小5・小6 熟語問題集・A4印刷対応）メインロジック
 (function () {
   "use strict";
 
   const DATA = window.KANJI_QUEST_DATA;
   const EXTRA_GRADE_DATA = window.KANJI_QUEST_GRADE_DATA || {};
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v2.4.1";
+  const APP_VERSION = "v2.5.0";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.5.0",
+      date: "2026.12.06",
+      title: "小5漢字問題集（全193字・400問）を追加＆高学年（小4・小5・小6）完全網羅",
+      items: [
+        "小学5年生の配当漢字（全193字・100%網羅）を収録した熟語問題集（全400問：「基本の熟語」317問＋「社会・科学・言葉」83問）を追加しました。",
+        "ホームの「学年をかえる」から、小4・小5・小6の3学年をいつでも切り替えられるようになりました（進捗・漢字図鑑・手書き記録・A4プリントは学年ごとに独立して管理されます）。",
+        "小5学習時の例文・ヒント・UI表記はすべて「1学年下ルール（小1〜小4既習漢字＋かな）」および標準画数辞書との完全一致を確認済みです。"
+      ]
+    },
     {
       version: "v2.4.1",
       date: "2026.12.06",
@@ -6463,7 +6473,14 @@
   }
 
   function getStudyCourseMeta(courseKey) {
-    return STUDY_COURSE_META.find((c) => c.key === courseKey) || STUDY_COURSE_META[0];
+    const base = STUDY_COURSE_META.find((c) => c.key === courseKey) || STUDY_COURSE_META[0];
+    if (courseKey === "special") {
+      const pack = getActiveGradePack();
+      if (pack && pack.subCourse && pack.subCourse.key === "special" && pack.subCourse.labelTpl) {
+        return { ...base, labelTpl: pack.subCourse.labelTpl };
+      }
+    }
+    return base;
   }
 
   function getHourPeriodClass(hour) {
@@ -6620,7 +6637,7 @@
           <div class="course-bar-top">
             <span class="course-bar-name">
               <span class="course-color-dot" style="background:${c.color};"></span>
-              <span>${escapeHtml(formatForGrade(c.labelTpl))}</span>
+              <span>${escapeHtml(formatForGrade(getStudyCourseMeta(c.key).labelTpl))}</span>
             </span>
             <span>${escapeHtml(detailText)}</span>
           </div>
