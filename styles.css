@@ -272,49 +272,6 @@ body.is-play-screen .judge-area {
   -webkit-user-drag: none;
 }
 
-/* 学習時間カード下部のバージョン表記バー */
-.app-version-bar {
-  display: flex;
-  justify-content: center;
-  padding: 2px 0 0;
-}
-
-.app-version-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-soft);
-  color: var(--ink-muted);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-
-.app-version-pill.is-clickable {
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
-}
-
-.app-version-pill.is-clickable::after {
-  content: "📋";
-  font-size: 10px;
-  opacity: 0.78;
-}
-
-.app-version-pill.is-clickable:hover {
-  background: var(--primary-soft);
-  border-color: var(--primary);
-  color: var(--primary-dark);
-}
-
-.app-version-pill.is-clickable:active {
-  transform: scale(0.97);
-}
-
 .brand-title {
   margin: 0;
   font-family: var(--font-kanji);
@@ -1069,10 +1026,37 @@ body.is-play-screen .judge-area {
 }
 
 .print-entry-bar {
+  position: relative;
   display: flex;
+  align-items: center;
   justify-content: center;
   padding-top: 10px;
   border-top: 1.5px dashed var(--border);
+}
+
+/* トップ画面右下（印刷モードボタンの右端スペース）のテキストバージョン表記（枠・アイコン無し・クリックで履歴表示） */
+.app-version-text {
+  position: absolute;
+  right: 0;
+  top: calc(50% + 5px);
+  transform: translateY(-50%);
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.app-version-text:hover {
+  color: var(--primary-dark);
+  text-decoration: underline;
 }
 
 .print-entry-btn {
@@ -6426,9 +6410,19 @@ body.is-play-screen .judge-area {
   .course-grid,
   .judge-buttons,
   .print-controls,
-  .print-entry-bar,
   .preview-q-grid,
   .lookup-answer-list { grid-template-columns: 1fr; }
+
+  .print-entry-bar {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .app-version-text {
+    position: static;
+    transform: none;
+    align-self: flex-end;
+  }
 
   /* スマホ学習中（手入力時）：ヘッダー〜問題文を画面上部に追従固定（スクロールしても常に見える） */
   body.is-play-screen .app-shell {

@@ -1,14 +1,26 @@
-// 漢字クエスト 小4（全202字 熟語問題集・A4印刷対応）メインロジック
+// 漢字クエスト（小4・小6 熟語問題集・A4印刷対応）メインロジック
 (function () {
   "use strict";
 
   const DATA = window.KANJI_QUEST_DATA;
+  const EXTRA_GRADE_DATA = window.KANJI_QUEST_GRADE_DATA || {};
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v1.11.0";
+  const APP_VERSION = "v2.0.0";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.0.0",
+      date: "2026.12.06",
+      title: "小6漢字問題集（全191字・400問）の追加・学年切替対応・TOPバージョン配置変更",
+      items: [
+        "小学6年生の配当漢字（全191字・100%網羅）を収録した熟語問題集（全400問：「基本の熟語」318問＋「歴史・社会・言葉」82問）を追加しました。",
+        "トップ画面左上の「学年をかえる」から、小4と小6をいつでも切り替えられるようにしました。進捗・漢字図鑑・手書き記録・A4プリントは学年ごとに混ざらず独立して管理されます。",
+        "手書き認識の標準画数辞書を小学校教育漢字の全1,026字へ拡張しました。",
+        "トップ画面のバージョン表記を、右下の問題集印刷モード右端のスペースへ枠・アイコンなしのテキスト形式で配置しました（クリックで引き続きアップデート履歴を確認できます）。"
+      ]
+    },
     {
       version: "v1.11.0",
       date: "2026.12.06",
@@ -135,6 +147,7 @@
     }
   ];
   const STORAGE_KEY = "kanji_quest_g4_progress_v1";
+  const GRADE_STORAGE_KEY = "kanji_quest_study_grade_v1";
   const SHEETS_STORAGE_KEY = "kanji_quest_g4_sheets_v1";
   const MODE_STORAGE_KEY = "kanji_quest_g4_mode_v2";
   const FONT_STORAGE_KEY = "kanji_quest_g4_font_v2";
@@ -172,7 +185,7 @@
     "    sheet.appendRow([",
     '      "送信日時", "種別", "学年", "コース",',
     '      "今回といた問題数", "今回せいかい数", "今回の学習時間(分)",',
-    '      "累計クリア漢字数(/202)", "今日の学習(分)", "今日の問題数",',
+    '      "累計クリア漢字数", "今日の学習(分)", "今日の問題数",',
     '      "トータル学習(分)", "トータル問題数"',
     "    ]);",
     "  }",
@@ -199,6 +212,7 @@
   const STUDY_COURSE_META = [
     { key: "general", labelTpl: "✏️ {基本|きほん}の{熟語|じゅくご}", color: "#1f8a70" },
     { key: "prefecture", labelTpl: "🗾 {都道府県|とどうふけん}・{地名|ちめい}", color: "#3b5bdb" },
+    { key: "special", labelTpl: "🏛️ {歴史|れきし}・{社会|しゃかい}・{言葉|ことば}", color: "#7c3aed" },
     { key: "review", labelTpl: "🔥 にがて{復習|ふくしゅう}", color: "#df5744" },
     { key: "all", labelTpl: "📘 {全|ぜん}{問題|もんだい}ミックス", color: "#f59e0b" },
     { key: "practice", labelTpl: "✍️ {漢字|かんじ}を{練習|れんしゅう}", color: "#8b5cf6" }
@@ -240,15 +254,67 @@
     });
   }
 
-  // 将来の全学年対応用カタログ（問題集を追加したら available: true にするだけで切替可能）
+  // 学年別問題集パックの統合（小4＋追加ロードされた小6等）
+  const GRADE_PACKS = {
+    4: {
+      grade: 4,
+      kanjiList: DATA.grade4Kanji.slice(),
+      kanjiSet: new Set(DATA.grade4Kanji),
+      questions: DATA.questions.slice(),
+      questionIdSet: new Set(DATA.questions.map((q) => q.id)),
+      subCourse: {
+        key: "prefecture",
+        labelTpl: "🗾 {都道府県|とどうふけん}・{地名|ちめい}",
+        plainLabel: "都道府県・地名",
+        tagTpl: "🗾 {都道府県|とどうふけん}・{地名|ちめい}"
+      }
+    }
+  };
+  Object.entries(EXTRA_GRADE_DATA).forEach(([gKey, rawPack]) => {
+    const gNum = Number(gKey);
+    if (!Number.isInteger(gNum) || gNum < 1 || gNum > 6 || !rawPack || !Array.isArray(rawPack.questions) || !Array.isArray(rawPack.kanjiList)) {
+      return;
+    }
+    const sub = rawPack.subCourse && typeof rawPack.subCourse === "object"
+      ? rawPack.subCourse
+      : {
+          key: "special",
+          labelTpl: "🏛️ {歴史|れきし}・{社会|しゃかい}・{言葉|ことば}",
+          plainLabel: "歴史・社会・言葉",
+          tagTpl: "🏛️ {歴史|れきし}・{社会|しゃかい}・{言葉|ことば}"
+        };
+    GRADE_PACKS[gNum] = {
+      grade: gNum,
+      kanjiList: rawPack.kanjiList.slice(),
+      kanjiSet: new Set(rawPack.kanjiList),
+      questions: rawPack.questions.slice(),
+      questionIdSet: new Set(rawPack.questions.map((q) => q.id)),
+      subCourse: {
+        key: sub.key || "special",
+        labelTpl: sub.labelTpl || "🏛️ {歴史|れきし}・{社会|しゃかい}・{言葉|ことば}",
+        plainLabel: sub.plainLabel || "歴史・社会・言葉",
+        tagTpl: sub.tagTpl || sub.labelTpl || "🏛️ {歴史|れきし}・{社会|しゃかい}・{言葉|ことば}"
+      }
+    };
+  });
+
+  // 全学年対応用カタログ（GRADE_PACKS に存在する学年を自動で選択可能にする）
   const GRADE_CATALOG = [
-    { grade: 1, kanjiCount: 80, available: false },
-    { grade: 2, kanjiCount: 160, available: false },
-    { grade: 3, kanjiCount: 200, available: false },
-    { grade: 4, kanjiCount: 202, available: true, questionCount: DATA.questions.length },
-    { grade: 5, kanjiCount: 193, available: false },
-    { grade: 6, kanjiCount: 191, available: false }
-  ];
+    { grade: 1, kanjiCount: 80 },
+    { grade: 2, kanjiCount: 160 },
+    { grade: 3, kanjiCount: 200 },
+    { grade: 4, kanjiCount: 202 },
+    { grade: 5, kanjiCount: 193 },
+    { grade: 6, kanjiCount: 191 }
+  ].map((item) => {
+    const pack = GRADE_PACKS[item.grade];
+    return {
+      grade: item.grade,
+      kanjiCount: pack ? pack.kanjiList.length : item.kanjiCount,
+      available: Boolean(pack),
+      questionCount: pack ? pack.questions.length : 0
+    };
+  });
 
   // 設定画面で選べる見本漢字フォント一覧（手書き教科書風をデフォルト・最上段、最下段に明朝体の5種類）
   const KANJI_FONTS = [
@@ -340,11 +406,56 @@
     }
     return font.offsetY || "0em";
   }
-  const GRADE4_SET = new Set(DATA.grade4Kanji);
-  const QUESTION_MAP = new Map(DATA.questions.map((q) => [q.id, q]));
+  const ALL_QUESTIONS = Object.values(GRADE_PACKS).flatMap((p) => p.questions);
+  const QUESTION_MAP = new Map(ALL_QUESTIONS.map((q) => [q.id, q]));
+  const ALL_GRADE_KANJI_SET = new Set(Object.values(GRADE_PACKS).flatMap((p) => p.kanjiList));
   const ALL_ANSWER_CHARS = Array.from(
-    new Set([...DATA.grade4Kanji, ...DATA.questions.flatMap((q) => Array.from(q.kanji))])
+    new Set([...ALL_GRADE_KANJI_SET, ...ALL_QUESTIONS.flatMap((q) => Array.from(q.kanji))])
   );
+
+  function getActiveGradePack() {
+    return GRADE_PACKS[state.studyGrade] || GRADE_PACKS[4];
+  }
+
+  function getAvailableGradePacks() {
+    return Object.values(GRADE_PACKS).sort((a, b) => a.grade - b.grade);
+  }
+
+  function getQuestionGrade(qId) {
+    for (const pack of Object.values(GRADE_PACKS)) {
+      if (pack.questionIdSet.has(qId)) return pack.grade;
+    }
+    return 4;
+  }
+
+  function getSheetGrade(sheet) {
+    if (sheet && typeof sheet.grade === "number" && GRADE_PACKS[sheet.grade]) {
+      return sheet.grade;
+    }
+    if (sheet && Array.isArray(sheet.questionIds) && sheet.questionIds.length > 0) {
+      return getQuestionGrade(sheet.questionIds[0]);
+    }
+    return 4;
+  }
+
+  function isSubCourseQuestion(q, pack) {
+    const p = pack || getActiveGradePack();
+    return Boolean(q && p && q.category === p.subCourse.key);
+  }
+
+  function getActiveIdCount(idSet) {
+    const activeIds = getActiveGradePack().questionIdSet;
+    let cnt = 0;
+    idSet.forEach((id) => {
+      if (activeIds.has(id)) cnt += 1;
+    });
+    return cnt;
+  }
+
+  function getActiveHandwritingHistory() {
+    const activeIds = getActiveGradePack().questionIdSet;
+    return handwritingHistory.filter((e) => e && activeIds.has(e.questionId));
+  }
 
   // 永続化する学習記録（一度解いた問題・にがて・過去のにがて履歴・まだ習っていない・漢字ごとのにがて度）
   const progress = {
@@ -376,11 +487,11 @@
     totalSec: 0,
     daily: {}, // { "YYYY-MM-DD": seconds }
     byHour: Array(24).fill(0), // 0時〜23時ごとの累計秒数
-    byCourse: { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 },
+    byCourse: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 },
     totalSolved: 0,
     dailySolved: {}, // { "YYYY-MM-DD": solvedQuestions }
     byHourSolved: Array(24).fill(0), // 0時〜23時ごとの解いた問題数
-    byCourseSolved: { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 },
+    byCourseSolved: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 },
     sessions: [] // 最新順 [{ date, month, startAt, hour, course, sec, solved }]
   };
 
@@ -482,6 +593,8 @@
     screenResult: document.getElementById("screen-result"),
     screenPrint: document.getElementById("screen-print"),
     brandHomeBtn: document.getElementById("brand-home-btn"),
+    brandGradeTag: document.getElementById("brand-grade-tag"),
+    brandSubText: document.getElementById("brand-sub-text"),
     menuToggleBtn: document.getElementById("menu-toggle-btn"),
     headerActions: document.getElementById("header-actions"),
     topPrintBtn: document.getElementById("top-print-btn"),
@@ -495,6 +608,9 @@
     dashPokedexButtons: document.querySelectorAll("[data-open-pokedex]"),
 
     dashKanjiCount: document.getElementById("dash-kanji-count"),
+    dashKanjiTotal: document.getElementById("dash-kanji-total"),
+    dashTitle: document.getElementById("dash-title"),
+    dashMasteryLabel: document.getElementById("dash-mastery-label"),
     dashKanjiBar: document.getElementById("dash-kanji-bar"),
     statRemain: document.getElementById("stat-remain"),
     statSolved: document.getElementById("stat-solved"),
@@ -511,6 +627,7 @@
     modeButtons: document.querySelectorAll(".mode-option"),
     includeSolvedSwitch: document.getElementById("include-solved-switch"),
     courseButtons: document.querySelectorAll(".course-option"),
+    courseTitleSub: document.getElementById("course-title-sub"),
     courseMetaAll: document.getElementById("course-meta-all"),
     courseMetaGeneral: document.getElementById("course-meta-general"),
     courseMetaPrefecture: document.getElementById("course-meta-prefecture"),
@@ -593,6 +710,8 @@
     printPaneCreate: document.getElementById("print-pane-create"),
     printPaneLookup: document.getElementById("print-pane-lookup"),
     printSourceSelect: document.getElementById("print-source-select"),
+    printOptSub: document.getElementById("print-opt-sub"),
+    printOptAll: document.getElementById("print-opt-all"),
     printCountSelect: document.getElementById("print-count-select"),
     printCreateNotice: document.getElementById("print-create-notice"),
     generatePrintBtn: document.getElementById("generate-print-btn"),
@@ -670,6 +789,7 @@
 
     // 学年変更モーダル
     gradeSwitchBtn: document.getElementById("grade-switch-btn"),
+    gradeSwitchLabel: document.getElementById("grade-switch-label"),
     gradeModal: document.getElementById("grade-modal"),
     gradeCloseBtn: document.getElementById("grade-close-btn"),
     gradeOptionGrid: document.getElementById("grade-option-grid"),
@@ -688,6 +808,7 @@
     manageModal: document.getElementById("manage-modal"),
     modalCloseBtn: document.getElementById("modal-close-btn"),
     tabButtons: document.querySelectorAll(".tab-btn"),
+    tabPokedexBtn: document.getElementById("tab-pokedex-btn"),
     tabCountUnlearned: document.getElementById("tab-count-unlearned"),
     tabCountReview: document.getElementById("tab-count-review"),
     tabCountMistakes: document.getElementById("tab-count-mistakes"),
@@ -745,7 +866,7 @@
         if (parsed.kanjiWeakness && typeof parsed.kanjiWeakness === "object") {
           const cleanWeak = {};
           Object.entries(parsed.kanjiWeakness).forEach(([ch, val]) => {
-            if (GRADE4_SET.has(ch) && typeof val === "number" && val > 0) {
+            if (ALL_GRADE_KANJI_SET.has(ch) && typeof val === "number" && val > 0) {
               cleanWeak[ch] = Math.floor(val);
             }
           });
@@ -798,6 +919,10 @@
       const savedSound = window.localStorage.getItem(SOUND_STORAGE_KEY);
       if (savedSound === "on" || savedSound === "off") {
         state.soundEnabled = savedSound === "on";
+      }
+      const savedGrade = Number(window.localStorage.getItem(GRADE_STORAGE_KEY));
+      if (Number.isInteger(savedGrade) && GRADE_PACKS[savedGrade]) {
+        state.studyGrade = savedGrade;
       }
     } catch (_) {}
 
@@ -1284,6 +1409,7 @@
     } catch (_) {}
     const allKeys = [
       STORAGE_KEY,
+      GRADE_STORAGE_KEY,
       SHEETS_STORAGE_KEY,
       MODE_STORAGE_KEY,
       FONT_STORAGE_KEY,
@@ -1644,7 +1770,7 @@
     const cleanWeak = {};
     if (data.progress.kanjiWeakness && typeof data.progress.kanjiWeakness === "object") {
       Object.entries(data.progress.kanjiWeakness).forEach(([ch, val]) => {
-        if (GRADE4_SET.has(ch) && typeof val === "number" && val > 0) cleanWeak[ch] = Math.floor(val);
+        if (ALL_GRADE_KANJI_SET.has(ch) && typeof val === "number" && val > 0) cleanWeak[ch] = Math.floor(val);
       });
     }
     progress.kanjiWeakness = cleanWeak;
@@ -1710,6 +1836,9 @@
       }
       if (typeof data.prefs.studyGrade === "number") {
         state.studyGrade = Math.max(1, Math.min(6, Math.floor(data.prefs.studyGrade)));
+        if (GRADE_PACKS[state.studyGrade]) {
+          try { window.localStorage.setItem(GRADE_STORAGE_KEY, String(state.studyGrade)); } catch (_) {}
+        }
       }
     }
 
@@ -1924,17 +2053,19 @@
     const courseNames = {
       general: "基本の熟語",
       prefecture: "都道府県・地名",
+      special: "歴史・社会・言葉",
       review: "にがて復習",
       all: "全問題ミックス",
       practice: "漢字の練習"
     };
+    const pack = getActiveGradePack();
     const cKey = (meta && meta.courseKey) || studyTracker.courseKey || state.course;
     const sessionSec = Math.max(0, Math.floor((meta && meta.sessionSec) || 0));
     return {
       sentAt: formatDateTime(now),
       eventType: eventType || "session",
       eventLabel: evLabels[eventType] || "学習きろく",
-      grade: `小${state.studyGrade}`,
+      grade: `小${pack.grade}`,
       course: cKey,
       courseLabel: courseNames[cKey] || cKey,
       sessionSolved: Math.max(0, Math.floor((meta && meta.sessionSolved) || 0)),
@@ -2030,7 +2161,7 @@
         }
       }
 
-      studyLog.byCourse = { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 };
+      studyLog.byCourse = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 };
       if (parsed.byCourse && typeof parsed.byCourse === "object") {
         Object.keys(studyLog.byCourse).forEach((key) => {
           const val = parsed.byCourse[key];
@@ -2062,7 +2193,7 @@
         }
       }
 
-      studyLog.byCourseSolved = { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 };
+      studyLog.byCourseSolved = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 };
       if (parsed.byCourseSolved && typeof parsed.byCourseSolved === "object") {
         Object.keys(studyLog.byCourseSolved).forEach((key) => {
           const val = parsed.byCourseSolved[key];
@@ -2098,11 +2229,11 @@
     studyLog.totalSec = 0;
     studyLog.daily = {};
     studyLog.byHour = Array(24).fill(0);
-    studyLog.byCourse = { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 };
+    studyLog.byCourse = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 };
     studyLog.totalSolved = 0;
     studyLog.dailySolved = {};
     studyLog.byHourSolved = Array(24).fill(0);
-    studyLog.byCourseSolved = { general: 0, prefecture: 0, review: 0, all: 0, practice: 0 };
+    studyLog.byCourseSolved = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 };
     studyLog.sessions = [];
     studyTracker.activeSession = null;
     studyTracker.sessionElapsedSec = 0;
@@ -2389,8 +2520,28 @@
     }
   }
 
+  // 選択中の学年パック（小4・小6等）に合わせて見出し・コース名・図鑑タブ・印刷選択肢のテンプレートを同期
+  function syncActiveGradeUI() {
+    const pack = getActiveGradePack();
+    const g = pack.grade;
+    const kCount = pack.kanjiList.length;
+    const qCount = pack.questions.length;
+    const subPlainTpl = pack.subCourse.labelTpl.replace(/^[^\s]+\s+/, "");
+    if (el.brandGradeTag) el.brandGradeTag.dataset.gradeTpl = `{小|しょう}${g}・{全|ぜん}${kCount}{字|じ}`;
+    if (el.brandSubText) el.brandSubText.dataset.gradeTpl = `{書|か}いておぼえる {小学|しょうがく}${g}{年生|ねんせい}の{熟語|じゅくご}{問題集|もんだいしゅう}`;
+    if (el.gradeSwitchLabel) el.gradeSwitchLabel.dataset.gradeTpl = `{学年|がくねん}をかえる：{小|しょう}${g}`;
+    if (el.dashTitle) el.dashTitle.dataset.gradeTpl = `{小|しょう}${g}{漢字|かんじ} マスターの{道|みち}`;
+    if (el.dashKanjiTotal) el.dashKanjiTotal.textContent = String(kCount);
+    if (el.dashMasteryLabel) el.dashMasteryLabel.dataset.gradeTpl = `クリアした{小|しょう}${g}{漢字|かんじ}`;
+    if (el.courseTitleSub) el.courseTitleSub.dataset.gradeTpl = pack.subCourse.labelTpl;
+    if (el.printOptSub) el.printOptSub.dataset.gradeTpl = subPlainTpl;
+    if (el.printOptAll) el.printOptAll.dataset.gradeTpl = `{全|ぜん}{問題|もんだい}（{小|しょう}${g}{全|ぜん}${kCount}{字|じ}・${qCount}{問|もん}）`;
+    if (el.tabPokedexBtn) el.tabPokedexBtn.dataset.gradeTpl = `{小|しょう}${g}{全|ぜん}${kCount}{字|じ}{図鑑|ずかん}`;
+  }
+
   // ページ内の全学年連動UIテキスト（data-grade-tpl / data-grade-title-tpl）を「学習学年の1学年下」までに一括反映
   function applyGradeTexts() {
+    syncActiveGradeUI();
     document.querySelectorAll("[data-grade-tpl]").forEach((node) => {
       node.textContent = formatForGrade(node.dataset.gradeTpl);
     });
@@ -2400,10 +2551,24 @@
     document.title = formatForGrade(`{漢字|かんじ}クエスト｜{小|しょう}${state.studyGrade}{漢字|かんじ} マスターの{道|みち}`);
   }
 
-  // 将来の学年変更機能からも呼び出せる学習学年切替関数
+  // 学年変更機能（小4・小6の切替、およびテスト時の小1〜小6漢字レベル切替）
   function setStudyGrade(grade) {
+    const prevPackGrade = getActiveGradePack().grade;
     const next = Math.max(1, Math.min(6, Math.floor(Number(grade) || 4)));
     state.studyGrade = next;
+    if (GRADE_PACKS[next]) {
+      try {
+        window.localStorage.setItem(GRADE_STORAGE_KEY, String(next));
+      } catch (_) {}
+    }
+    const nextPackGrade = getActiveGradePack().grade;
+    if (prevPackGrade !== nextPackGrade) {
+      state.selectedPokedexChar = null;
+      state.expandedHwHistoryKeys.clear();
+      state.draftSheet = null;
+      if (el.generatedSheetPanel) el.generatedSheetPanel.classList.add("hidden");
+      if (el.printCreateNotice) el.printCreateNotice.classList.add("hidden");
+    }
     applyGradeTexts();
     syncSoundUI();
     updateStartDashboard();
@@ -2417,6 +2582,9 @@
     }
     if (el.manageModal && !el.manageModal.classList.contains("hidden")) {
       renderModal();
+    }
+    if (el.screenPrint && !el.screenPrint.classList.contains("hidden")) {
+      renderPrintHistory();
     }
     if (el.changelogModal && !el.changelogModal.classList.contains("hidden")) {
       renderChangelogList();
@@ -3048,11 +3216,12 @@
     resumeStudyClockAnchor();
   }
 
-  // 学年変更モーダル（将来小1〜小6へ拡張可能・現在は小4のみ対応）
+  // 学年変更モーダル（小4・小6対応、他学年も順次拡張可能）
   function renderGradeOptions() {
     if (!el.gradeOptionGrid) return;
+    const activePackGrade = getActiveGradePack().grade;
     el.gradeOptionGrid.innerHTML = GRADE_CATALOG.map((item) => {
-      const isActive = item.grade === state.studyGrade;
+      const isActive = item.grade === activePackGrade;
       const titleText = formatForGrade(`{小|しょう}${item.grade}`);
       const countText = formatForGrade(`{全|ぜん}${item.kanjiCount}{字|じ}`);
       const badgeText = item.available
@@ -3078,8 +3247,11 @@
           closeGradeModal();
         } else if (el.gradeSoonNotice) {
           sfx.click();
+          const availText = getAvailableGradePacks()
+            .map((p) => `{小|しょう}${p.grade}（{全|ぜん}${p.kanjiList.length}{字|じ}・${p.questions.length}{問|もん}）`)
+            .join("・");
           el.gradeSoonNotice.textContent = formatForGrade(
-            `📢 {小|しょう}${g}{漢字|かんじ}の{問題集|もんだいしゅう}は ただいまじゅんびちゅうです！いまは {小|しょう}4（{全|ぜん}202{字|じ}・400{問|もん}）であそべます。`
+            `📢 {小|しょう}${g}{漢字|かんじ}の{問題集|もんだいしゅう}は ただいまじゅんびちゅうです！いまは ${availText}であそべます。`
           );
           el.gradeSoonNotice.classList.remove("hidden");
         }
@@ -3154,7 +3326,7 @@
     const snap = {};
     if (!question) return snap;
     for (const ch of question.kanji) {
-      if (GRADE4_SET.has(ch) && !(ch in snap)) {
+      if (ALL_GRADE_KANJI_SET.has(ch) && !(ch in snap)) {
         snap[ch] = progress.kanjiWeakness[ch] || 0;
       }
     }
@@ -3191,12 +3363,12 @@
     saveProgress();
   }
 
-  // 問題に含まれる小4漢字のにがて度を増減する
+  // 問題に含まれる対象学年漢字のにがて度を増減する
   function bumpKanjiWeakness(question, delta) {
     if (!question) return;
     const seen = new Set();
     for (const ch of question.kanji) {
-      if (!GRADE4_SET.has(ch) || seen.has(ch)) continue;
+      if (!ALL_GRADE_KANJI_SET.has(ch) || seen.has(ch)) continue;
       seen.add(ch);
       const next = Math.max(0, (progress.kanjiWeakness[ch] || 0) + delta);
       if (next > 0) progress.kanjiWeakness[ch] = next;
@@ -3216,11 +3388,11 @@
     return 0;
   }
 
-  // 問題単位のにがて度（含まれる小4漢字の最大にがて度）
+  // 問題単位のにがて度（含まれる対象学年漢字の最大にがて度）
   function getQuestionWeaknessScore(question) {
     let maxScore = 0;
     for (const ch of question.kanji) {
-      if (GRADE4_SET.has(ch)) {
+      if (ALL_GRADE_KANJI_SET.has(ch)) {
         maxScore = Math.max(maxScore, getKanjiWeaknessScore(ch));
       }
     }
@@ -3242,33 +3414,37 @@
     return isNowWeak;
   }
 
-  function getMasteredKanjiSet() {
+  function getMasteredKanjiSet(targetPack) {
+    const pack = targetPack || getActiveGradePack();
     const set = new Set();
     progress.solvedIds.forEach((id) => {
+      if (!pack.questionIdSet.has(id)) return;
       const q = QUESTION_MAP.get(id);
       if (!q) return;
       for (const ch of q.kanji) {
-        if (GRADE4_SET.has(ch)) set.add(ch);
+        if (pack.kanjiSet.has(ch)) set.add(ch);
       }
     });
     return set;
   }
 
-  // 純粋に未出題（一度も解いていない）の問題を取得
+  // 純粋に未出題（一度も解いていない）の問題を取得（現在選択中の学年スコープ）
   function getUnseenQuestions(course) {
-    return DATA.questions.filter((q) => {
+    const pack = getActiveGradePack();
+    return pack.questions.filter((q) => {
       if (progress.solvedIds.has(q.id)) return false;
       if (progress.reviewIds.has(q.id)) return false;
       if (progress.unlearnedIds.has(q.id)) return false;
       if (course === "general") return q.category === "general";
-      if (course === "prefecture") return q.category === "prefecture";
+      if (course === "prefecture" || course === "special") return isSubCourseQuestion(q, pack);
       return true;
     });
   }
 
   // 過去ににがてだったクリア済み問題（現在にがて中・未習を除く）を取得
   function getPastSolvedReviewQuestions() {
-    return DATA.questions.filter(
+    const pack = getActiveGradePack();
+    return pack.questions.filter(
       (q) =>
         progress.pastReviewIds.has(q.id) &&
         progress.solvedIds.has(q.id) &&
@@ -3279,12 +3455,13 @@
 
   // 出題コース・トグルスイッチ設定に応じた出題可能問題を取得
   function getAvailableQuestions(course) {
+    const pack = getActiveGradePack();
     if (course === "review") {
       if (!state.includeSolved) {
-        return DATA.questions.filter((q) => progress.reviewIds.has(q.id));
+        return pack.questions.filter((q) => progress.reviewIds.has(q.id));
       }
       // 「クリアずみの問題もだす」ON時：現在のにがて＋過去ににがてだったクリア済み問題も復習対象にする
-      return DATA.questions.filter(
+      return pack.questions.filter(
         (q) =>
           !progress.unlearnedIds.has(q.id) &&
           (progress.reviewIds.has(q.id) || (progress.pastReviewIds.has(q.id) && progress.solvedIds.has(q.id)))
@@ -3294,10 +3471,10 @@
       return getUnseenQuestions(course);
     }
     // 「一度解いた問題も出す」ON時：まだ習っていないかも以外は全問対象
-    return DATA.questions.filter((q) => {
+    return pack.questions.filter((q) => {
       if (progress.unlearnedIds.has(q.id)) return false;
       if (course === "general") return q.category === "general";
-      if (course === "prefecture") return q.category === "prefecture";
+      if (course === "prefecture" || course === "special") return isSubCourseQuestion(q, pack);
       return true;
     });
   }
@@ -3604,24 +3781,28 @@
 
   // ---------- スタート画面の進捗反映 ----------
   function updateStartDashboard() {
-    const mastered = getMasteredKanjiSet();
+    const pack = getActiveGradePack();
+    const mastered = getMasteredKanjiSet(pack);
     const unseenAll = getUnseenQuestions("all").length;
     const availAll = getAvailableQuestions("all").length;
     const availGeneral = getAvailableQuestions("general").length;
     const availPref = getAvailableQuestions("prefecture").length;
     const availReview = getAvailableQuestions("review").length;
     const pastSolvedReviewCount = getPastSolvedReviewQuestions().length;
-    const reviewCount = progress.reviewIds.size;
+    const solvedCount = getActiveIdCount(progress.solvedIds);
+    const reviewCount = getActiveIdCount(progress.reviewIds);
+    const unlearnedCount = getActiveIdCount(progress.unlearnedIds);
 
     el.dashKanjiCount.textContent = String(mastered.size);
-    const pct = Math.round((mastered.size / DATA.grade4Kanji.length) * 100);
+    if (el.dashKanjiTotal) el.dashKanjiTotal.textContent = String(pack.kanjiList.length);
+    const pct = pack.kanjiList.length > 0 ? Math.round((mastered.size / pack.kanjiList.length) * 100) : 0;
     el.dashKanjiBar.style.width = `${pct}%`;
 
     const qUnit = formatForGrade("{問|もん}");
     el.statRemain.textContent = `${unseenAll}${qUnit}`;
-    el.statSolved.textContent = `${progress.solvedIds.size}${qUnit}`;
+    el.statSolved.textContent = `${solvedCount}${qUnit}`;
     el.statReview.textContent = `${reviewCount}${qUnit}`;
-    el.statUnlearned.textContent = `${progress.unlearnedIds.size}${qUnit}`;
+    el.statUnlearned.textContent = `${unlearnedCount}${qUnit}`;
 
     // トップ画面の学習時間＆解いた問題数（今日・今月・トータル）を更新
     const timeSummary = getStudySummary();
@@ -3667,7 +3848,10 @@
   // ---------- ゲーム開始・出題（未習時はカウントを増やさず補充） ----------
   function getCourseLabel(course) {
     if (course === "general") return formatForGrade("{基本|きほん}の{熟語|じゅくご}");
-    if (course === "prefecture") return formatForGrade("{都道府県|とどうふけん}・{地名|ちめい}");
+    if (course === "prefecture" || course === "special") {
+      const subTpl = getActiveGradePack().subCourse.labelTpl.replace(/^[^\s]+\s+/, "");
+      return formatForGrade(subTpl);
+    }
     if (course === "review") return formatForGrade("にがて{復習|ふくしゅう}");
     return formatForGrade("{全|ぜん}{問題|もんだい}");
   }
@@ -3700,9 +3884,10 @@
 
     if (!(options && options.silent)) sfx.click();
     switchScreen("play");
+    const resolvedCourseKey = state.course === "prefecture" ? getActiveGradePack().subCourse.key : state.course;
     const sessionCourseKey = state.isPracticeMode
       ? "practice"
-      : (options && options.courseKey ? options.courseKey : state.course);
+      : (options && options.courseKey ? options.courseKey : resolvedCourseKey);
     startStudySession(sessionCourseKey);
     renderQuestion();
   }
@@ -3951,13 +4136,15 @@
     el.progressWrap.setAttribute("aria-valuenow", String(pct));
 
     // 問題表示
+    const activePack = getActiveGradePack();
+    const isSubQ = isSubCourseQuestion(q, activePack);
     if (isHw) {
-      el.questionTag.textContent = q.category === "prefecture"
-        ? "🗾 都道府県・地名（下のマスに1文字ずつ書こう）"
+      el.questionTag.textContent = isSubQ
+        ? `${formatForGrade(activePack.subCourse.tagTpl)}（下のマスに1文字ずつ書こう）`
         : "✍️ ひらがな部分を下のマスに1文字ずつ書こう";
     } else {
-      el.questionTag.textContent = q.category === "prefecture"
-        ? "🗾 都道府県・地名（ひらがな部分を紙に書こう）"
+      el.questionTag.textContent = isSubQ
+        ? `${formatForGrade(activePack.subCourse.tagTpl)}（ひらがな部分を紙に書こう）`
         : "✏️ ひらがな部分を紙に漢字で書こう";
     }
     const targetSpan = `<span class="target-hiragana">${escapeHtml(q.target)}</span>`;
@@ -4660,11 +4847,16 @@
     const denom = attempted.length;
     const rate = denom > 0 ? correctCount / denom : 0;
 
+    const pack = getActiveGradePack();
+    const gLabel = `小${pack.grade}漢字`;
+    const kTotal = pack.kanjiList.length;
+    const mCount = getMasteredKanjiSet(pack).size;
+
     el.resultKicker.textContent = isMidwayQuit ? "GOOD WORK!" : "STAGE CLEAR!";
 
     let rank = isMidwayQuit ? "ここまでよくがんばったね！" : "ナイスチャレンジ！";
     let starsIcon = "⭐";
-    let summary = `小4漢字クリア状況：${getMasteredKanjiSet().size} / 202字`;
+    let summary = `${gLabel}クリア状況：${mCount} / ${kTotal}字`;
 
     if (denom === 0) {
       rank = "チェック完了！";
@@ -4673,11 +4865,11 @@
     } else if (!isMidwayQuit && rate === 1) {
       rank = "パーフェクト！熟語マスター！";
       starsIcon = "⭐⭐⭐";
-      summary = `挑戦した ${denom}問すべてクリア！小4漢字 ${getMasteredKanjiSet().size} / 202字 達成！`;
+      summary = `挑戦した ${denom}問すべてクリア！${gLabel} ${mCount} / ${kTotal}字 達成！`;
     } else if (rate >= 0.7) {
       rank = isMidwayQuit ? "途中までバッチリがんばったね！" : "すごいぞ！漢字ナイト！";
       starsIcon = "⭐⭐";
-      summary = `たくさん書けたね！小4漢字 ${getMasteredKanjiSet().size} / 202字 クリア中！`;
+      summary = `たくさん書けたね！${gLabel} ${mCount} / ${kTotal}字 クリア中！`;
     }
 
     el.resultRank.textContent = rank;
@@ -4798,18 +4990,21 @@
   }
 
   function getPrintPool(source) {
+    const pack = getActiveGradePack();
     if (source === "unseen") return getUnseenQuestions("all");
-    if (source === "general") return DATA.questions.filter((q) => q.category === "general");
-    if (source === "prefecture") return DATA.questions.filter((q) => q.category === "prefecture");
-    if (source === "review") return DATA.questions.filter((q) => progress.reviewIds.has(q.id));
-    return DATA.questions.slice();
+    if (source === "general") return pack.questions.filter((q) => q.category === "general");
+    if (source === "prefecture" || source === "special") return pack.questions.filter((q) => isSubCourseQuestion(q, pack));
+    if (source === "review") return pack.questions.filter((q) => progress.reviewIds.has(q.id));
+    return pack.questions.slice();
   }
 
   function getPrintSourceLabel(source) {
+    const pack = getActiveGradePack();
     const map = {
       general: "基本の熟語",
       unseen: "まだ解いていない熟語",
-      prefecture: "都道府県・地名",
+      prefecture: pack.subCourse.plainLabel,
+      special: pack.subCourse.plainLabel,
       review: "にがて問題",
       all: "全問題"
     };
@@ -4836,6 +5031,7 @@
     const picked = shuffle(pool).slice(0, Math.min(count, pool.length));
 
     state.draftSheet = {
+      grade: getActiveGradePack().grade,
       sourceLabel: getPrintSourceLabel(source),
       questionIds: picked.map((q) => q.id),
       registeredNo: null
@@ -4856,6 +5052,7 @@
     sheetStore.nextSeq += 1;
     const newSheet = {
       no: sheetNo,
+      grade: state.draftSheet.grade || getActiveGradePack().grade,
       createdAt: formatDateTime(new Date()),
       sourceLabel: state.draftSheet.sourceLabel,
       questionIds: state.draftSheet.questionIds.slice()
@@ -4883,7 +5080,7 @@
     } else {
       el.genSheetNo.textContent = `未登録（印刷すると ${getNextSheetNoPreview()} で登録されます）`;
     }
-    el.genSheetMeta.textContent = `${draft.sourceLabel}（${qs.length}問）`;
+    el.genSheetMeta.textContent = `小${getSheetGrade(draft)}・${draft.sourceLabel}（${qs.length}問）`;
 
     const isSingle = qs.length <= 10;
     el.genSheetPreview.innerHTML = `
@@ -4952,7 +5149,7 @@
             <div class="history-card-top">
               <div class="history-card-info">
                 <span class="history-no-pill">問題集No：${escapeHtml(s.no)}</span>
-                <span class="history-meta">${escapeHtml(s.createdAt)} ／ ${escapeHtml(s.sourceLabel)}（${qs.length}問）</span>
+                <span class="history-meta">${escapeHtml(s.createdAt)} ／ 小${getSheetGrade(s)}・${escapeHtml(s.sourceLabel)}（${qs.length}問）</span>
               </div>
             </div>
             <div class="history-card-actions">
@@ -5209,12 +5406,13 @@
     const qs = getSheetQuestions(sheet);
     const isSingle = qs.length <= 10;
     const printDateText = formatJapaneseDate(new Date());
+    const sheetGrade = getSheetGrade(sheet);
 
     if (mode === "questions") {
       el.printSheetArea.innerHTML = `
         <div class="a4-header">
           <div>
-            <h1 class="a4-title">小学4年生 漢字 熟語プリント</h1>
+            <h1 class="a4-title">小学${sheetGrade}年生 漢字 熟語プリント</h1>
             <p class="a4-sub">下線のあるひらがなを、右のマスに漢字で書きましょう。（${escapeHtml(sheet.sourceLabel)}）</p>
           </div>
           <div class="a4-sheet-no">問題集No：${escapeHtml(sheet.no)}</div>
@@ -5245,7 +5443,7 @@
       el.printSheetArea.innerHTML = `
         <div class="a4-header">
           <div>
-            <h1 class="a4-title">小学4年生 漢字 熟語プリント【こたえ】</h1>
+            <h1 class="a4-title">小学${sheetGrade}年生 漢字 熟語プリント【こたえ】</h1>
             <p class="a4-sub">トメ・ハネ・形をしっかり見くらべて丸つけしよう！</p>
           </div>
           <div class="a4-sheet-no">問題集No：${escapeHtml(sheet.no)}（こたえ）</div>
@@ -5263,7 +5461,7 @@
           `).join("")}
         </div>
         <div class="a4-footer">
-          漢字クエスト 小4 ／ 問題集No：${escapeHtml(sheet.no)} ／ 印刷日：${escapeHtml(printDateText)}
+          漢字クエスト 小${sheetGrade} ／ 問題集No：${escapeHtml(sheet.no)} ／ 印刷日：${escapeHtml(printDateText)}
         </div>
       `;
     }
@@ -5425,6 +5623,13 @@
       .join("");
 
     // 3. コース別ドーナツ＆横棒グラフ（時間と問題数を両方表示・割合は選択中メトリクス基準）
+    const activeSubKey = getActiveGradePack().subCourse.key;
+    const visibleCourseMeta = STUDY_COURSE_META.filter((c) => {
+      if (c.key === "prefecture" || c.key === "special") {
+        return c.key === activeSubKey || (studyLog.byCourse[c.key] || 0) > 0 || (studyLog.byCourseSolved[c.key] || 0) > 0;
+      }
+      return true;
+    });
     const courseTotalSec = STUDY_COURSE_META.reduce((acc, c) => acc + (studyLog.byCourse[c.key] || 0), 0);
     const courseTotalSolved = STUDY_COURSE_META.reduce((acc, c) => acc + (studyLog.byCourseSolved[c.key] || 0), 0);
     const courseTotalMetric = isSolvedMetric ? courseTotalSolved : courseTotalSec;
@@ -5432,7 +5637,7 @@
     const circumference = 2 * Math.PI * radius;
     let offsetAcc = 0;
     const donutSegments = courseTotalMetric > 0
-      ? STUDY_COURSE_META.map((c) => {
+      ? visibleCourseMeta.map((c) => {
           const val = isSolvedMetric ? (studyLog.byCourseSolved[c.key] || 0) : (studyLog.byCourse[c.key] || 0);
           if (val <= 0) return "";
           const ratio = val / courseTotalMetric;
@@ -5443,7 +5648,7 @@
         }).join("")
       : "";
 
-    const courseRowsHtml = STUDY_COURSE_META.map((c) => {
+    const courseRowsHtml = visibleCourseMeta.map((c) => {
       const sec = studyLog.byCourse[c.key] || 0;
       const solved = studyLog.byCourseSolved[c.key] || 0;
       const metricVal = isSolvedMetric ? solved : sec;
@@ -5604,10 +5809,17 @@
   }
 
   function renderModal() {
-    el.tabCountUnlearned.textContent = String(progress.unlearnedIds.size);
-    el.tabCountReview.textContent = String(progress.reviewIds.size);
-    if (el.tabCountMistakes) el.tabCountMistakes.textContent = String(handwritingHistory.length);
-    el.tabCountSolved.textContent = String(progress.solvedIds.size);
+    const pack = getActiveGradePack();
+    const activeIds = pack.questionIdSet;
+    const activeUnlearnedCount = getActiveIdCount(progress.unlearnedIds);
+    const activeReviewCount = getActiveIdCount(progress.reviewIds);
+    const activeSolvedCount = getActiveIdCount(progress.solvedIds);
+    const activeHwHistory = getActiveHandwritingHistory();
+
+    el.tabCountUnlearned.textContent = String(activeUnlearnedCount);
+    el.tabCountReview.textContent = String(activeReviewCount);
+    if (el.tabCountMistakes) el.tabCountMistakes.textContent = String(activeHwHistory.length);
+    el.tabCountSolved.textContent = String(activeSolvedCount);
 
     el.tabButtons.forEach((btn) => {
       const active = btn.dataset.tab === state.activeModalTab;
@@ -5619,7 +5831,7 @@
     const isMistakes = state.activeModalTab === "mistakes";
     el.restoreUnlearnedAllBtn.classList.toggle(
       "hidden",
-      !(state.activeModalTab === "unlearned" && progress.unlearnedIds.size > 0)
+      !(state.activeModalTab === "unlearned" && activeUnlearnedCount > 0)
     );
 
     if (isAnalytics) {
@@ -5628,12 +5840,12 @@
     }
 
     if (isMistakes) {
-      const totalCnt = handwritingHistory.length;
-      const retryCnt = handwritingHistory.filter((e) => e.outcome === "retry").length;
-      const correctCnt = handwritingHistory.filter((e) => e.outcome === "correct").length;
-      const strokeCnt = handwritingHistory.filter((e) => e.strokeWarn).length;
-      const protectedCnt = handwritingHistory.filter((e) => e.protected).length;
-      const filtered = handwritingHistory.filter((e) => {
+      const totalCnt = activeHwHistory.length;
+      const retryCnt = activeHwHistory.filter((e) => e.outcome === "retry").length;
+      const correctCnt = activeHwHistory.filter((e) => e.outcome === "correct").length;
+      const strokeCnt = activeHwHistory.filter((e) => e.strokeWarn).length;
+      const protectedCnt = activeHwHistory.filter((e) => e.protected).length;
+      const filtered = activeHwHistory.filter((e) => {
         if (state.hwLogFilter === "retry") return e.outcome === "retry";
         if (state.hwLogFilter === "correct") return e.outcome === "correct";
         if (state.hwLogFilter === "stroke") return Boolean(e.strokeWarn);
@@ -5756,8 +5968,8 @@
     }
 
     if (state.activeModalTab === "pokedex") {
-      const mastered = getMasteredKanjiSet();
-      const list = DATA.grade4Kanji.map((ch, idx) => ({
+      const mastered = getMasteredKanjiSet(pack);
+      const list = pack.kanjiList.map((ch, idx) => ({
         ch,
         idx,
         mastered: mastered.has(ch),
@@ -5786,7 +5998,7 @@
       let detailHtml = "";
       if (state.selectedPokedexChar) {
         const ch = state.selectedPokedexChar;
-        const related = DATA.questions.filter((q) => q.kanji.includes(ch));
+        const related = pack.questions.filter((q) => q.kanji.includes(ch));
         const w = getKanjiWeaknessScore(ch);
         const isM = mastered.has(ch);
         const statusDesc = w > 0 ? `🔥 にがて度 ${w}` : isM ? "⭕ クリア済み" : "まだクリアしていません";
@@ -5835,7 +6047,7 @@
       el.modalBody.innerHTML = `
         <div class="pokedex-toolbar">
           <p class="pokedex-intro">
-            クリア：<strong>${mastered.size} / 202字</strong>（漢字をクリックすると単語の例が見られます）
+            クリア：<strong>${mastered.size} / ${pack.kanjiList.length}字</strong>（漢字をクリックすると単語の例が見られます）
           </p>
           <div class="pokedex-sort-group" role="group" aria-label="並べ替え">
             <button type="button" class="sort-pill-btn ${state.pokedexSort === "order" ? "is-active" : ""}" data-pokedex-sort="order">あいうえお順</button>
@@ -5897,6 +6109,7 @@
           : progress.solvedIds;
 
     const items = Array.from(idSet)
+      .filter((id) => activeIds.has(id))
       .map((id) => QUESTION_MAP.get(id))
       .filter(Boolean);
 
@@ -6827,7 +7040,10 @@
       });
     });
     el.restoreUnlearnedAllBtn.addEventListener("click", () => {
-      progress.unlearnedIds.clear();
+      const activeIds = getActiveGradePack().questionIdSet;
+      Array.from(progress.unlearnedIds).forEach((id) => {
+        if (activeIds.has(id)) progress.unlearnedIds.delete(id);
+      });
       saveProgress();
       sfx.click();
       renderModal();
@@ -6853,7 +7069,7 @@
     }
     if (el.resetAllBtn) {
       el.resetAllBtn.addEventListener("click", () => {
-        if (!window.confirm("クリア済み・にがて（にがて度・過去履歴含む）・手書き記録・まだ習っていないかもの記録をすべてリセットして、全400問を最初からやり直しますか？")) {
+        if (!window.confirm("クリア済み・にがて（にがて度・過去履歴含む）・手書き記録・まだ習っていないかもの記録をすべてリセットして、全学年の問題集を最初からやり直しますか？")) {
           return;
         }
         progress.solvedIds.clear();
@@ -6888,12 +7104,15 @@
     updateStartDashboard();
   }
 
-  // 将来の学年切替機能からも呼び出せる公開API
+  // 学年切替＆問題集パック公開API
   window.KANJI_QUEST_GRADE_API = {
     setStudyGrade,
     formatForGrade,
     getKanjiGrade,
-    getStudyGrade: () => state.studyGrade
+    getStudyGrade: () => state.studyGrade,
+    getActivePack: getActiveGradePack,
+    getAvailableGrades: () => getAvailableGradePacks().map((p) => p.grade),
+    getGradePack: (g) => GRADE_PACKS[g] || null
   };
 
   // 学習時間・といた問題数記録・集計API

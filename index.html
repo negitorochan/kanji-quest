@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.11.0" />
+  <link rel="stylesheet" href="styles.css?v=2.0.0" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -32,8 +32,8 @@
           <img class="brand-badge-img" src="icons/icon-192.png" alt="" width="44" height="44" />
         </span>
         <div class="brand-text">
-          <h1 class="brand-title"><span class="brand-name" data-grade-tpl="{漢字|かんじ}クエスト">漢字クエスト</span> <span class="grade-tag" data-grade-tpl="{小|しょう}4・{全|ぜん}202{字|じ}">小4・全202字</span></h1>
-          <p class="brand-sub" data-grade-tpl="{書|か}いておぼえる {小学|しょうがく}4{年生|ねんせい}の{熟語|じゅくご}{問題集|もんだいしゅう}">書いておぼえる 小学4年生のじゅくご問題集</p>
+          <h1 class="brand-title"><span class="brand-name" data-grade-tpl="{漢字|かんじ}クエスト">漢字クエスト</span> <span id="brand-grade-tag" class="grade-tag" data-grade-tpl="{小|しょう}4・{全|ぜん}202{字|じ}">小4・全202字</span></h1>
+          <p id="brand-sub-text" class="brand-sub" data-grade-tpl="{書|か}いておぼえる {小学|しょうがく}4{年生|ねんせい}の{熟語|じゅくご}{問題集|もんだいしゅう}">書いておぼえる 小学4年生のじゅくご問題集</p>
         </div>
       </button>
       <div class="header-menu-wrap">
@@ -76,11 +76,11 @@
               <span id="grade-switch-label" data-grade-tpl="{学年|がくねん}をかえる：{小|しょう}4">学年をかえる：小4</span>
               <span class="grade-switch-caret" aria-hidden="true">▾</span>
             </button>
-            <h2 class="dash-title" data-grade-tpl="{小|しょう}4{漢字|かんじ} マスターの{道|みち}">小4漢字 マスターの道</h2>
+            <h2 id="dash-title" class="dash-title" data-grade-tpl="{小|しょう}4{漢字|かんじ} マスターの{道|みち}">小4漢字 マスターの道</h2>
           </div>
           <button id="dash-mastery-btn" class="mastery-ring-box dash-link-box" type="button" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{開|ひら}く" title="漢字ずかんを開く">
-            <span class="mastery-num"><strong id="dash-kanji-count">0</strong> / 202<span data-grade-tpl="{字|じ}">字</span></span>
-            <span class="mastery-label" data-grade-tpl="クリアした{小|しょう}4{漢字|かんじ}">クリアした小4漢字</span>
+            <span class="mastery-num"><strong id="dash-kanji-count">0</strong> / <span id="dash-kanji-total">202</span><span data-grade-tpl="{字|じ}">字</span></span>
+            <span id="dash-mastery-label" class="mastery-label" data-grade-tpl="クリアした{小|しょう}4{漢字|かんじ}">クリアした小4漢字</span>
           </button>
         </div>
 
@@ -130,11 +130,6 @@
             </div>
           </div>
         </button>
-
-        <!-- 公開バージョン表記（学習時間カードの下に表示・クリックで更新履歴を表示） -->
-        <div class="app-version-bar" aria-label="アプリバージョン">
-          <button id="app-version-top" class="app-version-pill is-clickable" type="button" title="アップデート履歴を見る">v1.11.0（2026.12.06）</button>
-        </div>
       </section>
 
       <!-- 出題設定カード -->
@@ -171,7 +166,7 @@
               <span class="course-meta" id="course-meta-review">0問</span>
             </button>
             <button type="button" class="course-option" data-course="prefecture" aria-checked="false" role="radio">
-              <span class="course-title" data-grade-tpl="🗾 {都道府県|とどうふけん}・{地名|ちめい}">🗾 とどうふけん・地名</span>
+              <span id="course-title-sub" class="course-title" data-grade-tpl="🗾 {都道府県|とどうふけん}・{地名|ちめい}">🗾 とどうふけん・地名</span>
               <span class="course-meta" id="course-meta-prefecture">のこり 0問</span>
             </button>
             <button type="button" class="course-option" data-course="all" aria-checked="false" role="radio">
@@ -210,6 +205,7 @@
           <button id="open-print-mode-btn" class="print-entry-btn" type="button">
             <span data-grade-tpl="🖨️ {問題集|もんだいしゅう}{印刷|いんさつ}モード">🖨️ 問題集いんさつモード</span>
           </button>
+          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.0.0（2026.12.06）</button>
         </div>
       </section>
     </main>
@@ -450,9 +446,9 @@
               <select id="print-source-select" class="select-field">
                 <option value="general" selected data-grade-tpl="{基本|きほん}の{熟語|じゅくご}">きほんのじゅくご</option>
                 <option value="unseen" data-grade-tpl="まだ{解|と}いていない{熟語|じゅくご}">まだといていないじゅくご</option>
-                <option value="prefecture" data-grade-tpl="{都道府県|とどうふけん}・{地名|ちめい}">とどうふけん・地名</option>
+                <option id="print-opt-sub" value="prefecture" data-grade-tpl="{都道府県|とどうふけん}・{地名|ちめい}">とどうふけん・地名</option>
                 <option value="review" data-grade-tpl="にがて{問題|もんだい}">にがて問題</option>
-                <option value="all" data-grade-tpl="{全|ぜん}{問題|もんだい}（{小|しょう}4{全|ぜん}202{字|じ}・400{問|もん}）">全問題（小4全202字・400問）</option>
+                <option id="print-opt-all" value="all" data-grade-tpl="{全|ぜん}{問題|もんだい}（{小|しょう}4{全|ぜん}202{字|じ}・400{問|もん}）">全問題（小4全202字・400問）</option>
               </select>
             </div>
             <div class="print-control-group">
@@ -851,13 +847,13 @@
         </section>
       </div>
       <div class="settings-version-foot">
-        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v1.11.0（2026.12.06）</button>
+        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.0.0（2026.12.06）</button>
         <button id="app-reload-btn" class="version-reload-btn" type="button" data-grade-tpl="🔄 さいしんばんにこうしん">🔄 さいしんばんにこうしん</button>
       </div>
     </div>
   </div>
 
-  <!-- 学年変更モーダル（将来小1〜小6へ拡張予定・現在は小4のみ対応） -->
+  <!-- 学年変更モーダル（小4・小6対応、他学年も順次追加予定） -->
   <div id="grade-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="grade-modal-title">
     <div class="grade-dialog">
       <div class="modal-head">
@@ -865,7 +861,7 @@
         <button id="grade-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
       </div>
       <div class="grade-modal-body">
-        <p class="grade-modal-intro" data-grade-tpl="{勉強|べんきょう}したい{学年|がくねん}をえらんでね（いまは{小|しょう}4の{問題集|もんだいしゅう}であそべます）">勉強したい学年をえらんでね（いまは小4の問題集であそべます）</p>
+        <p class="grade-modal-intro" data-grade-tpl="{勉強|べんきょう}したい{学年|がくねん}をえらんでね（いまは{小|しょう}4・{小|しょう}6の{問題集|もんだいしゅう}であそべます）">勉強したい学年をえらんでね（いまは小4・小6の問題集であそべます）</p>
         <div id="grade-option-grid" class="grade-option-grid" role="radiogroup" aria-label="学年をえらぶ"></div>
         <p id="grade-soon-notice" class="empty-notice hidden" aria-live="polite"></p>
       </div>
@@ -899,7 +895,7 @@
       </div>
 
       <div class="modal-tabs" role="tablist">
-        <button type="button" class="tab-btn is-active" data-tab="pokedex" role="tab" aria-selected="true" data-grade-tpl="{小|しょう}4{全|ぜん}202{字|じ}{図鑑|ずかん}">
+        <button id="tab-pokedex-btn" type="button" class="tab-btn is-active" data-tab="pokedex" role="tab" aria-selected="true" data-grade-tpl="{小|しょう}4{全|ぜん}202{字|じ}{図鑑|ずかん}">
           小4全202字ずかん
         </button>
         <button type="button" class="tab-btn" data-tab="unlearned" role="tab" aria-selected="false">
@@ -995,8 +991,9 @@
     </div>
   </div>
 
-  <script src="questions.js?v=1.11.0"></script>
-  <script src="handwriting.js?v=1.11.0"></script>
-  <script src="app.js?v=1.11.0"></script>
+  <script src="questions.js?v=2.0.0"></script>
+  <script src="questions_g6.js?v=2.0.0"></script>
+  <script src="handwriting.js?v=2.0.0"></script>
+  <script src="app.js?v=2.0.0"></script>
 </body>
 </html>
