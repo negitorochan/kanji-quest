@@ -5,11 +5,20 @@
   const DATA = window.KANJI_QUEST_DATA;
   const EXTRA_GRADE_DATA = window.KANJI_QUEST_GRADE_DATA || {};
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v2.4.0";
+  const APP_VERSION = "v2.4.1";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.4.1",
+      date: "2026.12.06",
+      title: "通常UIフォントを全デバイス・ローカル/オンライン共通の「Noto Sans JP」へ統一",
+      items: [
+        "画面の見出し・問題文・ボタン・説明文などに使われる通常UIフォントを、OSごとのシステムフォント依存から Google Fonts の標準日本語書体「Noto Sans JP（ウェイト400〜900対応可変フォント）」へ統一しました。",
+        "Windows・Mac・iPad・iPhone・Android やローカル／オンライン環境の違いによる文字の太さ・幅・字形のズレを解消し、すべてのボタン・セレクト・A4プリント印刷まで一貫した見やすさで表示されるようにしました。"
+      ]
+    },
     {
       version: "v2.4.0",
       date: "2026.12.06",
@@ -652,7 +661,9 @@
     return changed;
   }
 
-  // 全5書体のWebフォントを並列ロードし、読み込み完了後に実ピクセル自動キャリブレーションを反映
+  const UI_FONT_FAMILY = "Noto Sans JP";
+
+  // 全5書体＋通常UIフォント（Noto Sans JP）を並列ロードし、読み込み完了後に実ピクセル自動キャリブレーションを反映
   function ensureKanjiFontsLoaded() {
     const fontsApi = document.fonts;
     if (!fontsApi) return Promise.resolve(false);
@@ -666,6 +677,13 @@
       }
       return Promise.resolve(null);
     });
+    if (typeof fontsApi.load === "function") {
+      ["400", "700", "800"].forEach((w) => {
+        try {
+          loaders.push(Promise.resolve(fontsApi.load(`${w} 16px "${UI_FONT_FAMILY}"`, "漢字クエスト問題")).catch(() => null));
+        } catch (_) {}
+      });
+    }
     const readyPromise = fontsApi.ready && typeof fontsApi.ready.then === "function" ? fontsApi.ready.catch(() => null) : Promise.resolve(null);
     return Promise.all([...loaders, readyPromise])
       .then(() => {
@@ -8336,8 +8354,9 @@
     }
   };
 
-  // フォント公開API（オンライン共通5書体・自動中央揃え＆同サイズキャリブレーション・旧ID移行検証用）
+  // フォント公開API（共通UIフォント・オンライン共通5書体・自動中央揃え＆同サイズキャリブレーション・旧ID移行検証用）
   window.KANJI_QUEST_FONT_API = {
+    uiFont: UI_FONT_FAMILY,
     getFonts: () => KANJI_FONTS.map((f) => ({ ...f })),
     getCurrentFontId: () => state.kanjiFontId,
     normalizeKanjiFontId,

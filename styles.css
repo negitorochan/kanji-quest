@@ -31,7 +31,7 @@
   --radius-lg: 20px;
   --radius-md: 14px;
   --radius-sm: 10px;
-  --font-ui: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --font-ui: "Noto Sans JP", "BIZ UDPGothic", sans-serif;
   --font-kanji: "Klee One", serif;
   --font-kanji-weight: 600;
   --font-kanji-offset-y: -0.105em;
@@ -83,6 +83,12 @@ label,
 [role="switch"],
 [role="tab"] {
   touch-action: manipulation;
+}
+
+/* ブラウザ既定のOSシステムフォント上書きを防ぎ、すべてのボタン・セレクトでも共通UIフォントを適用 */
+button,
+select {
+  font-family: inherit;
 }
 
 /* iPadOS 26+ standalone PWA 画面上端のシステムぼかし（Scroll Edge Effect）を抑止 */
