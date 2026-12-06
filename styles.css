@@ -32,8 +32,9 @@
   --font-ui: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
   --font-kanji: "Klee One", "UD Digi Kyokasho N", "UD Digi Kyokasho NK", "YuKyokasho", serif;
   --font-kanji-weight: 600;
-  --font-kanji-offset-y: -0.06em;
-  --font-kanji-scale: 1;
+  --font-kanji-offset-y: -0.11em;
+  --font-kanji-scale: 1.07;
+  --font-kanji-tracking: 0em;
 }
 
 * {
@@ -2628,6 +2629,7 @@ body.is-play-screen .judge-area {
 .result-kanji-pill {
   font-family: var(--font-kanji);
   font-size: calc(22px * var(--font-kanji-scale, 1));
+  letter-spacing: var(--font-kanji-tracking, 0em);
   font-weight: 700;
   min-width: 66px;
   text-align: center;
@@ -2885,6 +2887,7 @@ body.is-play-screen .judge-area {
 .lookup-kanji {
   font-family: var(--font-kanji);
   font-size: calc(26px * var(--font-kanji-scale, 1));
+  letter-spacing: var(--font-kanji-tracking, 0em);
   font-weight: 700;
   color: var(--primary-dark);
   background: var(--primary-soft);
@@ -3424,10 +3427,10 @@ body.is-play-screen .judge-area {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px;
+  min-width: 148px;
+  min-height: 48px;
   font-size: 26px;
   line-height: 1;
-  letter-spacing: 0.08em;
   padding: 6px 12px;
   border-radius: 9px;
   background: #ffffff;
@@ -3439,6 +3442,7 @@ body.is-play-screen .judge-area {
 .font-option-sample-inner {
   display: inline-block;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .settings-note {
@@ -4032,6 +4036,7 @@ body.is-play-screen .judge-area {
   font-family: var(--font-kanji);
   font-weight: var(--font-kanji-weight);
   font-size: calc(20px * var(--font-kanji-scale, 1));
+  letter-spacing: var(--font-kanji-tracking, 0em);
   min-width: 60px;
   text-align: center;
   padding: 3px 8px;
@@ -6795,6 +6800,7 @@ body.is-play-screen .judge-area {
   .a4-ans-kanji {
     font-family: var(--font-kanji);
     font-size: calc(18pt * var(--font-kanji-scale, 1));
+    letter-spacing: var(--font-kanji-tracking, 0em);
     font-weight: var(--font-kanji-weight);
     border: 1pt solid #000000;
     padding: 2px 8px;

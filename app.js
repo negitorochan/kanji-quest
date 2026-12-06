@@ -5,11 +5,20 @@
   const DATA = window.KANJI_QUEST_DATA;
   const EXTRA_GRADE_DATA = window.KANJI_QUEST_GRADE_DATA || {};
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v2.1.2";
+  const APP_VERSION = "v2.1.3";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.1.3",
+      date: "2026.12.06",
+      title: "見本漢字フォントのサイズ・縦位置・文字間の微調整",
+      items: [
+        "毛筆・HG教科書体の小さいプレビュー枠および熟語チップの文字間を負の字間補正で引き締め、他フォントと同じ間隔・枠幅に揃えました。",
+        "手書き教科書風（Klee One）とUDデジタル教科書体の見本が枠中央よりわずかに下に寄っていた縦位置を中央へ補正し、文字サイズも少し大きく見やすく調整しました。"
+      ]
+    },
     {
       version: "v2.1.2",
       date: "2026.12.06",
@@ -368,7 +377,10 @@
       desc: "えんぴつ・{硬筆|こうひつ}で{丁寧|ていねい}に{書|か}いたような{楷書|かいしょ}{風|ふう}（iPad・PC{共通|きょうつう}で{同|おな}じ{見本|みほん}）",
       family: '"Klee One", "UD Digi Kyokasho N", "UD Digi Kyokasho NK", "YuKyokasho", serif',
       weight: "600",
-      offsetY: "-0.06em"
+      offsetY: "-0.11em",
+      scale: 1.07,
+      tracking: "0em",
+      sampleTracking: "0.05em"
     },
     {
       id: "ud-kyokasho",
@@ -377,9 +389,13 @@
       desc: "{学校|がっこう}の{教科書|きょうかしょ}と{同|おな}じトメ・ハネ・ハライ（iPadなどは{自動|じどう}で{硬筆|こうひつ}{教科書|きょうかしょ}{風|ふう}）",
       family: '"UD Digi Kyokasho N", "UD Digi Kyokasho NK", "UD Digi Kyokasho NP", "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "UD デジタル 教科書体 N-R", "UD デジタル 教科書体 NK-R", "YuKyokasho", "游教科書体", "Klee One", serif',
       weight: "400",
-      detectLocal: "UD Digi Kyokasho N",
-      offsetY: "0.10em",
-      fallbackOffsetY: "-0.06em"
+      detectLocal: ["UD Digi Kyokasho N", "UD Digi Kyokasho NK", "UD Digi Kyokasho NP", "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "UD デジタル 教科書体 N-R", "UD デジタル 教科書体 NK-R"],
+      offsetY: "0em",
+      fallbackOffsetY: "-0.11em",
+      scale: 1.08,
+      fallbackScale: 1.07,
+      tracking: "0em",
+      sampleTracking: "0.05em"
     },
     {
       id: "hg-kyokasho",
@@ -390,9 +406,13 @@
       weight: "400",
       detectLocal: ["HGKyokashotai", "HG教科書体", "HGP教科書体", "HGS教科書体", "YuKyokasho", "游教科書体"],
       offsetY: "-0.01em",
-      fallbackOffsetY: "-0.06em",
+      fallbackOffsetY: "-0.11em",
       scale: 1.24,
-      fallbackScale: 1
+      fallbackScale: 1.07,
+      tracking: "-0.08em",
+      fallbackTracking: "0em",
+      sampleTracking: "-0.10em",
+      fallbackSampleTracking: "0.05em"
     },
     {
       id: "ud-gothic",
@@ -401,7 +421,10 @@
       desc: "{線|せん}の{太|ふと}さが{均一|きんいつ}で{飾|かざ}りが{少|すく}なく、1{画|かく}1{画|かく}の{形|かたち}がはっきりわかりやすい",
       family: '"BIZ UDPGothic", "BIZ UDGothic", "Hiragino Sans", "Yu Gothic", sans-serif',
       weight: "400",
-      offsetY: "-0.02em"
+      offsetY: "-0.02em",
+      scale: 1,
+      tracking: "0em",
+      sampleTracking: "0.08em"
     },
     {
       id: "mincho",
@@ -410,7 +433,10 @@
       desc: "{本|ほん}や{新聞|しんぶん}・テスト{用紙|ようし}などでおなじみの{標準的|ひょうじゅんてき}な{明朝体|みんちょうたい}",
       family: '"BIZ UDPMincho", "Yu Mincho", "游明朝", "Hiragino Mincho ProN", "MS PMincho", serif',
       weight: "400",
-      offsetY: "-0.02em"
+      offsetY: "-0.02em",
+      scale: 1,
+      tracking: "0em",
+      sampleTracking: "0.08em"
     }
   ];
 
@@ -466,6 +492,17 @@
       return font.fallbackScale;
     }
     return typeof font.scale === "number" && font.scale > 0 ? font.scale : 1;
+  }
+
+  // 熟語チップ・設定サンプル用の字間（毛筆体の過剰な左右余白を詰めて他書体と揃える）
+  function resolveFontTracking(font, forSample) {
+    const unavailable = Boolean(font.detectLocal && !isAnyLocalFontAvailable(font.detectLocal));
+    if (forSample) {
+      if (unavailable && font.fallbackSampleTracking) return font.fallbackSampleTracking;
+      return font.sampleTracking || "0.08em";
+    }
+    if (unavailable && font.fallbackTracking) return font.fallbackTracking;
+    return font.tracking || "0em";
   }
   const ALL_QUESTIONS = Object.values(GRADE_PACKS).flatMap((p) => p.questions);
   const QUESTION_MAP = new Map(ALL_QUESTIONS.map((q) => [q.id, q]));
@@ -2674,13 +2711,14 @@
     if (el.soundToggleLabel) el.soundToggleLabel.textContent = on ? "ON" : "OFF";
   }
 
-  // 見本漢字フォントをCSSカスタムプロパティに即時適用（フォントごとの縦位置・サイズ拡大補正も同時適用）
+  // 見本漢字フォントをCSSカスタムプロパティに即時適用（フォントごとの縦位置・サイズ拡大・字間補正も同時適用）
   function applyKanjiFont() {
     const font = KANJI_FONTS.find((f) => f.id === state.kanjiFontId) || KANJI_FONTS[0];
     document.documentElement.style.setProperty("--font-kanji", font.family);
     document.documentElement.style.setProperty("--font-kanji-weight", font.weight);
     document.documentElement.style.setProperty("--font-kanji-offset-y", resolveFontOffsetY(font));
     document.documentElement.style.setProperty("--font-kanji-scale", String(resolveFontScale(font)));
+    document.documentElement.style.setProperty("--font-kanji-tracking", resolveFontTracking(font, false));
   }
 
   function renderFontOptions() {
@@ -2690,6 +2728,7 @@
       const badgeHtml = f.badge ? `<span class="font-rec-tag">${escapeHtml(formatForGrade(f.badge))}</span>` : "";
       const offsetY = resolveFontOffsetY(f);
       const scale = resolveFontScale(f);
+      const sampleTracking = resolveFontTracking(f, true);
       const sampleFontSize = Math.round(26 * scale);
       const nameText = formatForGrade(f.name);
       const descText = formatForGrade(f.desc);
@@ -2699,7 +2738,7 @@
             <div class="font-option-name">${escapeHtml(nameText)}${badgeHtml}</div>
             <div class="font-option-desc">${escapeHtml(descText)}</div>
           </div>
-          <span class="font-option-sample" style='font-family:${f.family};font-weight:${f.weight};font-size:${sampleFontSize}px;'><span class="font-option-sample-inner" style="transform:translateY(${offsetY});">愛令道飛</span></span>
+          <span class="font-option-sample" style='font-family:${f.family};font-weight:${f.weight};font-size:${sampleFontSize}px;'><span class="font-option-sample-inner" style="letter-spacing:${sampleTracking};margin-right:calc(${sampleTracking} * -1);transform:translateY(${offsetY});">愛令道飛</span></span>
         </button>
       `;
     }).join("");
