@@ -32,6 +32,8 @@
     const opts = options || {};
     const onChange = typeof opts.onChange === "function" ? opts.onChange : () => {};
     const onStrokeStart = typeof opts.onStrokeStart === "function" ? opts.onStrokeStart : () => {};
+    const onStrokeMove = typeof opts.onStrokeMove === "function" ? opts.onStrokeMove : () => {};
+    const onStrokeEnd = typeof opts.onStrokeEnd === "function" ? opts.onStrokeEnd : () => {};
     const strokeColor = opts.strokeColor || "#182032";
 
     const ctx = canvas.getContext("2d");
@@ -42,6 +44,7 @@
     let strokeStartOrigin = 0;
     let strokeDownPerfMs = 0;
     let lastPointerActivityPerfMs = 0;
+    let lastMovePerfMs = 0;
     let lastPointTime = -1;
     let logicalSize = 200;
     let dpr = 1;
@@ -200,6 +203,8 @@
       activePointerId = null;
       activePointerType = "";
       lastPointerActivityPerfMs = 0;
+      lastMovePerfMs = 0;
+      onStrokeEnd();
 
       if (stroke && stroke.length > 0 && mode !== "discard") {
         const isCanceled = mode === "cancel";
@@ -256,13 +261,14 @@
       activePointerType = e.pointerType || "";
       strokeDownPerfMs = nowPerf;
       lastPointerActivityPerfMs = nowPerf;
+      lastMovePerfMs = nowPerf;
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch (_) {}
 
       const pt = getPoint(e);
       currentStroke = [pt];
-      onStrokeStart();
+      onStrokeStart({ pointerType: activePointerType, x: pt.x, y: pt.y, logicalSize });
       redraw();
     }
 
@@ -270,6 +276,7 @@
       if (disabled || activePointerId !== e.pointerId || !currentStroke) return;
       if (e.cancelable !== false) e.preventDefault();
       const nowPerf = performance.now();
+      const dtMs = Math.max(4, lastMovePerfMs > 0 ? nowPerf - lastMovePerfMs : 16);
       lastPointerActivityPerfMs = nowPerf;
       if (e.pointerType === "pen") lastGlobalPenActiveAt = nowPerf;
 
@@ -279,17 +286,31 @@
       const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [e];
       const list = events && events.length > 0 ? events : [e];
       let added = false;
+      let totalDist = 0;
       for (let i = 0; i < list.length; i++) {
         const pt = getPoint(list[i]);
         const prev = currentStroke[currentStroke.length - 1];
         const dx = pt.x - prev.x;
         const dy = pt.y - prev.y;
-        if (dx * dx + dy * dy >= minStepSq) {
+        const distSq = dx * dx + dy * dy;
+        if (distSq >= minStepSq) {
           currentStroke.push(pt);
+          totalDist += Math.sqrt(distSq);
           added = true;
         }
       }
-      if (added) redraw();
+      if (added) {
+        lastMovePerfMs = nowPerf;
+        onStrokeMove({
+          dist: totalDist,
+          dtMs,
+          speed: totalDist / dtMs,
+          normSpeed: (totalDist / Math.max(120, logicalSize)) / (dtMs / 1000),
+          logicalSize,
+          pointerType: activePointerType
+        });
+        redraw();
+      }
     }
 
     function finishStroke(e) {
@@ -339,12 +360,15 @@
     return {
       resize,
       clear() {
+        const wasDrawing = activePointerId !== null || Boolean(currentStroke);
         releaseCaptureSafe(activePointerId);
         strokes.length = 0;
         currentStroke = null;
         activePointerId = null;
         activePointerType = "";
         lastPointerActivityPerfMs = 0;
+        lastMovePerfMs = 0;
+        if (wasDrawing) onStrokeEnd();
         redraw();
         onChange(0);
       },
@@ -364,6 +388,7 @@
         return strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y, t: p.t })));
       },
       setStrokes(nextStrokes) {
+        const wasDrawing = activePointerId !== null || Boolean(currentStroke);
         releaseCaptureSafe(activePointerId);
         strokes.length = 0;
         if (Array.isArray(nextStrokes)) {
@@ -375,6 +400,8 @@
         activePointerId = null;
         activePointerType = "";
         lastPointerActivityPerfMs = 0;
+        lastMovePerfMs = 0;
+        if (wasDrawing) onStrokeEnd();
         redraw();
         onChange(strokes.length);
       },
@@ -392,11 +419,14 @@
         return canvas.toDataURL("image/png");
       },
       destroy() {
+        const wasDrawing = activePointerId !== null || Boolean(currentStroke);
         releaseCaptureSafe(activePointerId);
         currentStroke = null;
         activePointerId = null;
         activePointerType = "";
         lastPointerActivityPerfMs = 0;
+        lastMovePerfMs = 0;
+        if (wasDrawing) onStrokeEnd();
         canvas.removeEventListener("pointerdown", handlePointerDown);
         canvas.removeEventListener("pointermove", handlePointerMove);
         canvas.removeEventListener("pointerup", finishStroke);

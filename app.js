@@ -5,11 +5,33 @@
   const DATA = window.KANJI_QUEST_DATA;
   const EXTRA_GRADE_DATA = window.KANJI_QUEST_GRADE_DATA || {};
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v2.1.0";
+  const APP_VERSION = "v2.1.2";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.1.2",
+      date: "2026.12.06",
+      title: "リザルトお手本常時表示・3段階星表記・毛筆体サイズ拡大・小6送り仮名修正・リザルトボタン音変更",
+      items: [
+        "リザルト画面の「今回のふりかえり」で、正解した手書き問題にもお手本（正解）と自分の字を並べて表示するようにしました。",
+        "リザルト画面の星評価を3段階の「★★★」「★★☆」「★☆☆」表記へ変更しました。",
+        "毛筆・HG教科書体の字面が枠に対して小さく見えないよう、表示サイズを約1.24倍へ拡大調整しました。",
+        "小6問題集で送り仮名が抜けていた問題（「宙返り」「手洗い」等を含む計14問）を、すべて送り仮名不要の正しい熟語問題へ修正しました。",
+        "リザルト画面最下部の「ホームへもどる」ボタンの効果音をse08（問題終了音）へ変更しました。"
+      ]
+    },
+    {
+      version: "v2.1.1",
+      date: "2026.12.06",
+      title: "効果音を優しい音色へ調整・手書き中の紙の筆記音追加・もどす/けすボタン音変更",
+      items: [
+        "すべての効果音を、以前の柔らかく自然な音色（丸い減衰）へ戻したうえで音量バランスを均一に整えました。",
+        "手書き入力中に、紙の上を鉛筆で書いているような自然な摩擦音（筆記速度に連動）が鳴るようにしました（効果音ON/OFF設定に連動）。",
+        "手書き入力の「もどす」「けす」「ぜんぶけす」ボタンおよび削除操作の効果音を「ピポ↓（se04）」へ変更しました。"
+      ]
+    },
     {
       version: "v2.1.0",
       date: "2026.12.06",
@@ -366,9 +388,11 @@
       desc: "{筆|ふで}の{強弱|きょうじゃく}やハライが{見|み}やすい{伝統的|でんとうてき}な{教科書体|きょうかしょたい}（{入|はい}っていない{端末|たんまつ}はKlee One）",
       family: '"HGKyokashotai", "HG教科書体", "HGP教科書体", "HGS教科書体", "YuKyokasho", "游教科書体", "Klee One", serif',
       weight: "400",
-      detectLocal: "HG教科書体",
+      detectLocal: ["HGKyokashotai", "HG教科書体", "HGP教科書体", "HGS教科書体", "YuKyokasho", "游教科書体"],
       offsetY: "-0.01em",
-      fallbackOffsetY: "-0.06em"
+      fallbackOffsetY: "-0.06em",
+      scale: 1.24,
+      fallbackScale: 1
     },
     {
       id: "ud-gothic",
@@ -421,11 +445,27 @@
     return available;
   }
 
+  function isAnyLocalFontAvailable(detectLocal) {
+    if (!detectLocal) return true;
+    if (Array.isArray(detectLocal)) {
+      return detectLocal.some((name) => isLocalFontAvailable(name));
+    }
+    return isLocalFontAvailable(detectLocal);
+  }
+
   function resolveFontOffsetY(font) {
-    if (font.detectLocal && font.fallbackOffsetY && !isLocalFontAvailable(font.detectLocal)) {
+    if (font.detectLocal && font.fallbackOffsetY && !isAnyLocalFontAvailable(font.detectLocal)) {
       return font.fallbackOffsetY;
     }
     return font.offsetY || "0em";
+  }
+
+  // 毛筆・HG教科書体など字面が小さめの書体を枠に対して見やすい大きさへ補正するスケールを返す
+  function resolveFontScale(font) {
+    if (font.detectLocal && typeof font.fallbackScale === "number" && !isAnyLocalFontAvailable(font.detectLocal)) {
+      return font.fallbackScale;
+    }
+    return typeof font.scale === "number" && font.scale > 0 ? font.scale : 1;
   }
   const ALL_QUESTIONS = Object.values(GRADE_PACKS).flatMap((p) => p.questions);
   const QUESTION_MAP = new Map(ALL_QUESTIONS.map((q) => [q.id, q]));
@@ -1408,7 +1448,7 @@
     if (el.manageModal && !el.manageModal.classList.contains("hidden")) {
       renderModal();
     }
-    sfx.click();
+    sfx.modalClose();
     return true;
   }
 
@@ -2634,12 +2674,13 @@
     if (el.soundToggleLabel) el.soundToggleLabel.textContent = on ? "ON" : "OFF";
   }
 
-  // 見本漢字フォントをCSSカスタムプロパティに即時適用（フォントごとの縦位置補正も同時適用）
+  // 見本漢字フォントをCSSカスタムプロパティに即時適用（フォントごとの縦位置・サイズ拡大補正も同時適用）
   function applyKanjiFont() {
     const font = KANJI_FONTS.find((f) => f.id === state.kanjiFontId) || KANJI_FONTS[0];
     document.documentElement.style.setProperty("--font-kanji", font.family);
     document.documentElement.style.setProperty("--font-kanji-weight", font.weight);
     document.documentElement.style.setProperty("--font-kanji-offset-y", resolveFontOffsetY(font));
+    document.documentElement.style.setProperty("--font-kanji-scale", String(resolveFontScale(font)));
   }
 
   function renderFontOptions() {
@@ -2648,6 +2689,8 @@
       const selected = f.id === state.kanjiFontId;
       const badgeHtml = f.badge ? `<span class="font-rec-tag">${escapeHtml(formatForGrade(f.badge))}</span>` : "";
       const offsetY = resolveFontOffsetY(f);
+      const scale = resolveFontScale(f);
+      const sampleFontSize = Math.round(26 * scale);
       const nameText = formatForGrade(f.name);
       const descText = formatForGrade(f.desc);
       return `
@@ -2656,7 +2699,7 @@
             <div class="font-option-name">${escapeHtml(nameText)}${badgeHtml}</div>
             <div class="font-option-desc">${escapeHtml(descText)}</div>
           </div>
-          <span class="font-option-sample" style='font-family:${f.family};font-weight:${f.weight};'><span class="font-option-sample-inner" style="transform:translateY(${offsetY});">愛令道飛</span></span>
+          <span class="font-option-sample" style='font-family:${f.family};font-weight:${f.weight};font-size:${sampleFontSize}px;'><span class="font-option-sample-inner" style="transform:translateY(${offsetY});">愛令道飛</span></span>
         </button>
       `;
     }).join("");
@@ -2898,13 +2941,13 @@
     if (key === "clear") {
       pinFlow.buffer = "";
       updatePinDots(el.parentPinDots, 0);
-      sfx.click();
+      sfx.modalClose();
       return;
     }
     if (key === "back") {
       pinFlow.buffer = pinFlow.buffer.slice(0, -1);
       updatePinDots(el.parentPinDots, pinFlow.buffer.length);
-      sfx.click();
+      sfx.modalClose();
       return;
     }
     if (!/^\d$/.test(String(key)) || pinFlow.buffer.length >= 4) return;
@@ -3115,13 +3158,13 @@
     if (key === "clear") {
       changePinFlow.buffer = "";
       updatePinDots(el.parentChangeDots, 0);
-      sfx.click();
+      sfx.modalClose();
       return;
     }
     if (key === "back") {
       changePinFlow.buffer = changePinFlow.buffer.slice(0, -1);
       updatePinDots(el.parentChangeDots, changePinFlow.buffer.length);
-      sfx.click();
+      sfx.modalClose();
       return;
     }
     if (!/^\d$/.test(String(key)) || changePinFlow.buffer.length >= 4) return;
@@ -3506,9 +3549,9 @@
     });
   }
 
-  // ---------- 効果音（Web Audio API・均一ラウドネス設計 se01〜se08） ----------
+  // ---------- 効果音（Web Audio API・優しい音色の均一ラウドネス設計 se01〜se08 ＋ 紙の筆記音） ----------
   let audioCtx = null;
-  const SFX_BASE_GAIN = 0.22;
+  const SFX_BASE_GAIN = 0.19; // 柔らかい sine 波基準のピーク音量（triangle 波は倍音ぶん自動で抑制して聴感音量を揃える）
 
   function getAudioContext() {
     if (!audioCtx) {
@@ -3518,37 +3561,33 @@
     return audioCtx;
   }
 
-  // 周波数ごとの聴感補正（小型スピーカーでも全効果音が均一な音量で明瞭に聞こえるよう調整）
-  function calcLoudnessGain(freq, relVolume) {
+  // 波形と周波数ごとの聴感補正（前の丸く優しい音色を保ちつつ、全効果音の体感音量を均一化）
+  function calcLoudnessGain(freq, relVolume, type) {
     const f = Math.max(180, Number(freq) || 520);
-    const freqComp = f < 420 ? 1.18 : f > 880 ? 0.88 : 1.0;
+    const waveComp = type === "triangle" ? 0.72 : 1.0;
+    const freqComp = f < 420 ? 1.15 : f > 880 ? 0.90 : 1.0;
     const rel = typeof relVolume === "number" && relVolume > 0 ? relVolume : 1.0;
-    return Math.min(0.32, SFX_BASE_GAIN * freqComp * rel);
+    return Math.min(0.26, SFX_BASE_GAIN * waveComp * freqComp * rel);
   }
 
   function scheduleTone(ctx, freq, duration, type, startOffset, relVolume) {
-    const lead = 0.012; // 最初の1音目の頭切れを防ぐ微小リードタイム
+    const lead = 0.008; // 最初の1音目の頭切れを防ぐ微小リードタイム
     const now = ctx.currentTime + lead + (startOffset || 0);
-    const dur = Math.max(0.055, duration || 0.09);
-    const peak = calcLoudnessGain(freq, relVolume);
-    const attack = Math.min(0.01, dur * 0.18);
-    const holdEnd = now + Math.max(attack + 0.018, dur * 0.45);
+    const dur = Math.max(0.06, duration || 0.09);
+    const waveType = type || "sine";
+    const peak = calcLoudnessGain(freq, relVolume, waveType);
+    const attack = Math.min(0.015, dur * 0.22);
     const endTime = now + dur;
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    // 全効果音を明るく聞き取りやすい triangle 波に統一し、sine/triangle 間の音量差を解消
-    osc.type = type || "triangle";
+    osc.type = waveType;
     osc.frequency.setValueAtTime(freq, now);
 
-    gain.gain.setValueAtTime(0.0008, now);
-    if (typeof gain.gain.linearRampToValueAtTime === "function") {
-      gain.gain.linearRampToValueAtTime(peak, now + attack);
-    } else {
-      gain.gain.exponentialRampToValueAtTime(peak, now + attack);
-    }
-    gain.gain.setValueAtTime(peak, holdEnd);
-    gain.gain.exponentialRampToValueAtTime(0.0008, endTime);
+    // アタック直後から自然に減衰する丸いカーブ（8ビット風にならない柔らかい響き）
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(peak, now + attack);
+    gain.gain.exponentialRampToValueAtTime(0.001, endTime);
 
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -3572,47 +3611,211 @@
     scheduleTone(ctx, freq, duration, type, startOffset, relVolume);
   }
 
-  // se01〜se08 統一サウンドルール
+  // 手書き中の「紙に鉛筆で線を書く摩擦音」リアルタイム合成エンジン（外部ファイル不要・完全オフライン対応）
+  const pencilSfx = (() => {
+    let nodes = null;
+    let idleTimer = null;
+    let active = false;
+    let lastGain = 0;
+    let lastFreq = 2200;
+
+    function setParamSmooth(param, val, now, tc) {
+      if (!param) return;
+      if (typeof param.setTargetAtTime === "function") {
+        param.setTargetAtTime(val, now, tc);
+      } else if (typeof param.setValueAtTime === "function") {
+        param.setValueAtTime(val, now);
+      }
+    }
+
+    function ensureNodes(ctx) {
+      if (nodes && nodes.ctx === ctx) return nodes;
+      if (
+        !ctx ||
+        typeof ctx.createBuffer !== "function" ||
+        typeof ctx.createBufferSource !== "function" ||
+        typeof ctx.createBiquadFilter !== "function" ||
+        typeof ctx.createGain !== "function"
+      ) {
+        return null;
+      }
+      try {
+        const sampleRate = Math.max(22050, Number(ctx.sampleRate) || 44100);
+        const len = Math.round(sampleRate * 1.8); // 周期感が出ない1.8秒バッファ
+        const buffer = ctx.createBuffer(1, len, sampleRate);
+        const data = buffer.getChannelData(0);
+
+        // ピンクノイズ＋紙の繊維粒状感を合成し、上質紙を黒鉛の芯が滑る質感を作成
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        let grain = 0.85;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+          b6 = white * 0.115926;
+          // 紙の細かな凹凸によるごく自然な微小ゆらぎ
+          if ((i & 31) === 0) grain = 0.72 + Math.random() * 0.56;
+          data[i] = (pink * 0.72 + white * 0.28) * grain;
+        }
+        // ループ継ぎ目のクリック音を防ぐため先頭・末尾をクロスフェード
+        const fade = Math.min(256, Math.floor(len / 8));
+        for (let i = 0; i < fade; i++) {
+          const t = i / fade;
+          data[len - fade + i] = data[len - fade + i] * (1 - t) + data[i] * t;
+        }
+
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+
+        const hp = ctx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.setValueAtTime(950, ctx.currentTime);
+        if (hp.Q && typeof hp.Q.setValueAtTime === "function") hp.Q.setValueAtTime(0.7, ctx.currentTime);
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(2200, ctx.currentTime);
+        if (bp.Q && typeof bp.Q.setValueAtTime === "function") bp.Q.setValueAtTime(1.35, ctx.currentTime);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+
+        src.connect(hp);
+        hp.connect(bp);
+        bp.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(ctx.currentTime);
+
+        nodes = { ctx, src, hp, bp, gain };
+        return nodes;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function clearIdle() {
+      if (idleTimer) {
+        clearTimeout(idleTimer);
+        idleTimer = null;
+      }
+    }
+
+    function silenceNow(tc) {
+      clearIdle();
+      active = false;
+      lastGain = 0;
+      if (!nodes) return;
+      try {
+        setParamSmooth(nodes.gain.gain, 0.0001, nodes.ctx.currentTime, tc || 0.018);
+      } catch (_) {}
+    }
+
+    function start() {
+      if (!state.soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+        try { ctx.resume(); } catch (_) {}
+      }
+      const n = ensureNodes(ctx);
+      if (!n) return;
+      active = true;
+      clearIdle();
+      const now = ctx.currentTime;
+      lastFreq = 2050;
+      lastGain = 0.03;
+      setParamSmooth(n.bp.frequency, lastFreq, now, 0.015);
+      setParamSmooth(n.gain.gain, lastGain, now, 0.012);
+      // ペン先を着けたまま動かない場合は45ms後にすぐ無音へ落とす
+      idleTimer = setTimeout(() => silenceNow(0.022), 45);
+    }
+
+    function move(info) {
+      if (!state.soundEnabled) {
+        if (active) silenceNow(0.012);
+        return;
+      }
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const n = ensureNodes(ctx);
+      if (!n) return;
+      active = true;
+      clearIdle();
+
+      const normSpeed = Math.max(0, Number(info && info.normSpeed) || 0);
+      const intensity = Math.min(1, Math.pow(normSpeed / 3.2, 0.72));
+      const targetFreq = Math.round(1900 + intensity * 1600); // 1900Hz(ゆっくり)〜3500Hz(素早い払い)
+      const targetGain = 0.032 + intensity * 0.135;           // 上品で心地よい紙擦れ音量
+      const now = ctx.currentTime;
+
+      lastFreq = targetFreq;
+      lastGain = targetGain;
+      setParamSmooth(n.bp.frequency, targetFreq, now, 0.018);
+      setParamSmooth(n.gain.gain, targetGain, now, 0.016);
+
+      // 65ms 移動が止まったら自然に消音（鳴りっぱなし防止）
+      idleTimer = setTimeout(() => silenceNow(0.024), 65);
+    }
+
+    function stop() {
+      silenceNow(0.018);
+    }
+
+    return {
+      start,
+      move,
+      stop,
+      getState: () => ({ active, hasNodes: Boolean(nodes), lastGain, lastFreq })
+    };
+  })();
+
+  // se01〜se08 統一サウンドルール（前の優しい音色を維持＋音量バランスを均一化）
   function playSe01() {
     // （se01）ホームなど画面全体が変わる時：「ポピピ↑」
-    playTone(523, 0.075, "triangle", 0, 1.0);
-    playTone(659, 0.075, "triangle", 0.06, 1.0);
-    playTone(784, 0.14, "triangle", 0.12, 1.0);
+    playTone(523, 0.07, "sine", 0, 1.0);
+    playTone(659, 0.07, "sine", 0.058, 1.0);
+    playTone(784, 0.14, "sine", 0.116, 1.0);
   }
   function playSe03() {
     // （se03 / se02）ウィンドウ開く・トグルON・ボタン押下時：「ポピ↑」
-    playTone(520, 0.075, "triangle", 0, 1.0);
-    playTone(740, 0.11, "triangle", 0.058, 1.0);
+    playTone(520, 0.07, "sine", 0, 1.0);
+    playTone(740, 0.105, "sine", 0.055, 1.0);
   }
   function playSe04() {
-    // （se04）ウィンドウ閉じる・トグルOFF：「ピポ↓」
-    playTone(740, 0.075, "triangle", 0, 1.0);
-    playTone(520, 0.11, "triangle", 0.058, 1.0);
+    // （se04）ウィンドウ閉じる・トグルOFF・もどす/けすボタン：「ピポ↓」
+    playTone(740, 0.07, "sine", 0, 1.0);
+    playTone(520, 0.105, "sine", 0.055, 1.0);
   }
   function playSe05() {
-    // （se05）問題をはじめるスタート音：「ポポピパ↑」（階段状に音程を上げる4音）
-    playTone(523, 0.075, "triangle", 0, 1.0);
-    playTone(587, 0.075, "triangle", 0.062, 1.0);
-    playTone(784, 0.085, "triangle", 0.124, 1.0);
-    playTone(1046, 0.17, "triangle", 0.19, 1.0);
+    // （se05）問題をはじめるスタート音：「ポポピパ↑」（階段状に音程を上げる優しい4音）
+    playTone(523, 0.075, "sine", 0, 1.0);
+    playTone(587, 0.075, "sine", 0.06, 1.0);
+    playTone(784, 0.09, "sine", 0.12, 1.0);
+    playTone(1046, 0.18, "sine", 0.185, 1.0);
   }
   function playSe06(combo) {
-    // （se06）正解音：「ピロリン」
+    // （se06）正解音：「ピロリン」（従来の澄んだ triangle 波＋自然な減衰）
     const boost = Math.min(Number(combo) || 0, 6) * 26;
-    playTone(523 + boost, 0.10, "triangle", 0, 1.0);
-    playTone(659 + boost, 0.10, "triangle", 0.068, 1.0);
-    playTone(784 + boost, 0.20, "triangle", 0.136, 1.0);
+    playTone(523 + boost, 0.11, "triangle", 0, 1.0);
+    playTone(659 + boost, 0.11, "triangle", 0.07, 1.0);
+    playTone(784 + boost, 0.20, "triangle", 0.14, 1.0);
   }
   function playSe07() {
-    // （se07）不正解音：「ペ↑ポポ↓」（最初に軽く上がってから2段下がる少し残念な音）
-    playTone(370, 0.055, "triangle", 0, 1.0);
-    playTone(440, 0.08, "triangle", 0.036, 1.0);
-    playTone(330, 0.105, "triangle", 0.122, 1.0);
-    playTone(262, 0.20, "triangle", 0.222, 1.0);
+    // （se07）不正解音：「ペ↑ポポ↓」（柔らかく少し残念な音）
+    playTone(370, 0.06, "sine", 0, 1.0);
+    playTone(440, 0.085, "sine", 0.038, 1.0);
+    playTone(330, 0.11, "sine", 0.12, 1.0);
+    playTone(262, 0.21, "sine", 0.22, 1.0);
   }
   function playSe08() {
-    // （se08）問題終了音（通常クリア・途中終了共通）：「ピポパポ」
-    [523, 659, 784, 1046].forEach((n, idx) => playTone(n, idx === 3 ? 0.24 : 0.15, "triangle", idx * 0.095, 1.0));
+    // （se08）問題終了音（通常クリア・途中終了共通）：「ピポパポ」（従来の軽やかな triangle 波＋自然な減衰）
+    [523, 659, 784, 1046].forEach((n, idx) => playTone(n, 0.22, "triangle", idx * 0.1, 1.0));
   }
 
   const sfx = {
@@ -3633,7 +3836,10 @@
     correct: playSe06,
     retry: playSe07,
     unlearned: playSe03,
-    clear: playSe08
+    clear: playSe08,
+    pencilStart: pencilSfx.start,
+    pencilMove: pencilSfx.move,
+    pencilStop: pencilSfx.stop
   };
 
   // ---------- 紙吹雪エフェクト ----------
@@ -4025,6 +4231,7 @@
   }
 
   function destroyHandwritingPads() {
+    pencilSfx.stop();
     state.hwPads.forEach((p) => p.destroy());
     state.hwPads = [];
     state.hwSwapButtons = [];
@@ -4111,9 +4318,16 @@
 
       const pad = HW.createPad(canvas, {
         onStrokeStart() {
-          // 書き始めた瞬間にヒントの発光誘導と確認吹き出しを停止
+          // 書き始めた瞬間にヒントの発光誘導と確認吹き出しを停止＋紙の筆記音を開始
           clearHintNudge();
           clearAllConfirmBubbles();
+          pencilSfx.start();
+        },
+        onStrokeMove(info) {
+          pencilSfx.move(info);
+        },
+        onStrokeEnd() {
+          pencilSfx.stop();
         },
         onChange(count) {
           strokeBadge.textContent = `${count}画`;
@@ -4131,11 +4345,11 @@
       });
 
       undoBtn.addEventListener("click", () => {
-        sfx.click();
+        sfx.modalClose();
         pad.undo();
       });
       clearBtn.addEventListener("click", () => {
-        sfx.click();
+        sfx.modalClose();
         pad.clear();
       });
 
@@ -4935,25 +5149,35 @@
     el.resultKicker.textContent = isMidwayQuit ? "GOOD WORK!" : "STAGE CLEAR!";
 
     let rank = isMidwayQuit ? "ここまでよくがんばったね！" : "ナイスチャレンジ！";
-    let starsIcon = "⭐";
+    let starCount = 1;
     let summary = `${gLabel}クリア状況：${mCount} / ${kTotal}字`;
 
     if (denom === 0) {
       rank = "チェック完了！";
-      starsIcon = "🌱";
+      starCount = 0;
       summary = `${unlearnedCount}問を「まだ習っていないかも」に登録しました。学校で習ったら図鑑から練習できるよ！`;
     } else if (!isMidwayQuit && rate === 1) {
       rank = "パーフェクト！熟語マスター！";
-      starsIcon = "⭐⭐⭐";
+      starCount = 3;
       summary = `挑戦した ${denom}問すべてクリア！${gLabel} ${mCount} / ${kTotal}字 達成！`;
     } else if (rate >= 0.7) {
       rank = isMidwayQuit ? "途中までバッチリがんばったね！" : "すごいぞ！漢字ナイト！";
-      starsIcon = "⭐⭐";
+      starCount = 2;
       summary = `たくさん書けたね！${gLabel} ${mCount} / ${kTotal}字 クリア中！`;
     }
 
     el.resultRank.textContent = rank;
-    el.resultStarsDisplay.textContent = starsIcon;
+    if (starCount === 0) {
+      el.resultStarsDisplay.textContent = "🌱";
+      el.resultStarsDisplay.setAttribute("aria-label", "チェック完了");
+    } else {
+      const starText = "★".repeat(starCount) + "☆".repeat(3 - starCount);
+      el.resultStarsDisplay.innerHTML = [1, 2, 3]
+        .map((n) => `<span class="result-star ${n <= starCount ? "is-filled" : "is-empty"}">${n <= starCount ? "★" : "☆"}</span>`)
+        .join("");
+      el.resultStarsDisplay.setAttribute("data-stars-text", starText);
+      el.resultStarsDisplay.setAttribute("aria-label", `星3つ中${starCount}つ（${starText}）`);
+    }
     el.resultSummary.textContent = summary;
     el.metricScore.textContent = `${correctCount} / ${denom}`;
     el.metricCombo.textContent = `${state.maxCombo}れんぞく`;
@@ -4981,14 +5205,15 @@
             : "🌱 まだ習っていないかも";
       let previewHtml = "";
       if (hasInkPreview) {
-        const showRef = outcome === "retry" || Boolean(strokeWarn);
+        // 正解・画数注意・間違いのすべてでお手本（正解）と自分の字を並べて表示
+        const showRef = true;
         const capCls = outcome === "retry" ? "is-miss" : "is-ok";
         const capTxt =
           outcome === "retry"
             ? formatForGrade("✍️ まちがえたときの{自分|じぶん}の{字|じ}をふりかえろう")
             : strokeWarn
               ? formatForGrade("⚠️ {画数|かくすう}ちがいがあった{自分|じぶん}の{字|じ}をたしかめよう")
-              : formatForGrade("✍️ あなたが{書|か}いた{字|じ}");
+              : formatForGrade("✍️ お{手本|てほん}と あなたが{書|か}いた{字|じ}");
         previewHtml = `
           <div class="mistake-inline-strip">
             <span class="mistake-inline-caption ${capCls}">${escapeHtml(capTxt)}</span>
@@ -6397,7 +6622,7 @@
       });
     });
 
-    // 効果音ON/OFF（設定画面内に統合・ON時=se03）
+    // 効果音ON/OFF（設定画面内に統合・ON時=se03、OFF時は筆記音も即停止）
     el.soundToggle.addEventListener("click", () => {
       state.soundEnabled = !state.soundEnabled;
       try {
@@ -6405,6 +6630,7 @@
       } catch (_) {}
       syncSoundUI();
       if (state.soundEnabled) sfx.modalOpen();
+      else pencilSfx.stop();
     });
 
     // トップ画面の各ステータスクリックで漢字図鑑モーダルの対応タブへ遷移
@@ -6555,7 +6781,7 @@
     el.revealBtn.addEventListener("click", revealAnswer);
     el.unlearnedBeforeBtn.addEventListener("click", handleUnlearnedBeforeAnswer);
     el.hwClearAllBtn.addEventListener("click", () => {
-      sfx.click();
+      sfx.modalClose();
       clearAllConfirmBubbles();
       state.hwPads.forEach((p) => p.clear());
       // ぜんぶけす後、5秒間書き始めなかったらヒントボタンをふんわり発光させる
@@ -6705,14 +6931,14 @@
         if (isInteractive && active !== el.backTitleBtn) return;
 
         e.preventDefault();
-        sfx.home();
+        sfx.clear();
         switchScreen("start");
       }
     });
 
-    // リザルトからホームへ
+    // リザルト最下部の「ホームへもどる」ボタンは se08（問題終了音）を鳴らしてホームへ戻る
     el.backTitleBtn.addEventListener("click", () => {
-      sfx.home();
+      sfx.clear();
       switchScreen("start");
     });
 
@@ -7326,18 +7552,24 @@
     isPlayHistoryGuardPushed: () => state.playHistoryGuardPushed
   };
 
-  // サウンド公開API（se01〜se08の検証・音量確認用）
+  // サウンド公開API（se01〜se08＆紙の筆記音の検証・音量確認用）
   window.KANJI_QUEST_SOUND_API = {
     baseGain: SFX_BASE_GAIN,
     calcLoudnessGain,
     playSe: (code, arg) => {
       if (typeof sfx[code] === "function") sfx[code](arg);
     },
+    pencil: {
+      start: pencilSfx.start,
+      move: pencilSfx.move,
+      stop: pencilSfx.stop,
+      getState: pencilSfx.getState
+    },
     rules: {
       se01: "ホームなど画面全体が変わる時（ポピピ↑）",
       se02: "ボタン押下時（se03を適用：ポピ↑）",
       se03: "ウィンドウ開く・トグルON・ボタン押下時（ポピ↑）",
-      se04: "ウィンドウ閉じる・トグルOFF（ピポ↓）",
+      se04: "ウィンドウ閉じる・トグルOFF・もどす/けすボタン（ピポ↓）",
       se05: "問題をはじめるスタート音（ポポピパ↑）",
       se06: "正解音（ピロリン）",
       se07: "不正解音（ペ↑ポポ↓）",

@@ -33,6 +33,7 @@
   --font-kanji: "Klee One", "UD Digi Kyokasho N", "UD Digi Kyokasho NK", "YuKyokasho", serif;
   --font-kanji-weight: 600;
   --font-kanji-offset-y: -0.06em;
+  --font-kanji-scale: 1;
 }
 
 * {
@@ -2075,7 +2076,8 @@ body.is-play-screen .judge-area {
   line-height: 1;
   color: #111827;
   font-weight: var(--font-kanji-weight);
-  transform: translateY(var(--font-kanji-offset-y, 0em));
+  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform-origin: center center;
 }
 
 .hw-compare-grid.is-long .hw-ref-char {
@@ -2346,7 +2348,8 @@ body.is-play-screen .judge-area {
   line-height: 1;
   color: #111827;
   font-weight: var(--font-kanji-weight);
-  transform: translateY(var(--font-kanji-offset-y, 0em));
+  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform-origin: center center;
 }
 
 .kanji-grid.is-long .kanji-char {
@@ -2531,9 +2534,27 @@ body.is-play-screen .judge-area {
 }
 
 .result-stars-display {
-  font-size: 34px;
-  letter-spacing: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 38px;
+  line-height: 1.1;
   margin-bottom: 8px;
+}
+
+.result-star {
+  display: inline-block;
+  line-height: 1;
+}
+
+.result-star.is-filled {
+  color: #f59e0b;
+  text-shadow: 0 2px 6px rgba(245, 158, 11, 0.32);
+}
+
+.result-star.is-empty {
+  color: #cbd5e1;
 }
 
 .result-summary {
@@ -2606,7 +2627,7 @@ body.is-play-screen .judge-area {
 
 .result-kanji-pill {
   font-family: var(--font-kanji);
-  font-size: 22px;
+  font-size: calc(22px * var(--font-kanji-scale, 1));
   font-weight: 700;
   min-width: 66px;
   text-align: center;
@@ -2863,7 +2884,7 @@ body.is-play-screen .judge-area {
 
 .lookup-kanji {
   font-family: var(--font-kanji);
-  font-size: 26px;
+  font-size: calc(26px * var(--font-kanji-scale, 1));
   font-weight: 700;
   color: var(--primary-dark);
   background: var(--primary-soft);
@@ -3331,7 +3352,8 @@ body.is-play-screen .judge-area {
   font-size: 54px;
   line-height: 1;
   color: #111827;
-  transform: translateY(var(--font-kanji-offset-y, 0em));
+  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform-origin: center center;
 }
 
 .font-option-list {
@@ -3886,7 +3908,8 @@ body.is-play-screen .judge-area {
 .pokedex-cell-char {
   display: inline-block;
   line-height: 1;
-  transform: translateY(var(--font-kanji-offset-y, 0em));
+  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform-origin: center center;
 }
 
 /* 漢字図鑑：クリックした漢字の単語例パネル */
@@ -3957,7 +3980,8 @@ body.is-play-screen .judge-area {
   font-size: 44px;
   line-height: 1;
   color: #111827;
-  transform: translateY(var(--font-kanji-offset-y, 0em));
+  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform-origin: center center;
 }
 
 .pokedex-detail-meta {
@@ -4007,7 +4031,7 @@ body.is-play-screen .judge-area {
 .pokedex-word-kanji {
   font-family: var(--font-kanji);
   font-weight: var(--font-kanji-weight);
-  font-size: 20px;
+  font-size: calc(20px * var(--font-kanji-scale, 1));
   min-width: 60px;
   text-align: center;
   padding: 3px 8px;
@@ -4464,7 +4488,8 @@ body.is-play-screen .judge-area {
   font-size: 44px;
   line-height: 1;
   color: #111827;
-  transform: translateY(var(--font-kanji-offset-y, 0em));
+  transform: translateY(var(--font-kanji-offset-y, 0em)) scale(var(--font-kanji-scale, 1));
+  transform-origin: center center;
 }
 
 .mistake-compare-grid.is-long .mistake-ref-char {
@@ -6769,7 +6794,7 @@ body.is-play-screen .judge-area {
 
   .a4-ans-kanji {
     font-family: var(--font-kanji);
-    font-size: 18pt;
+    font-size: calc(18pt * var(--font-kanji-scale, 1));
     font-weight: var(--font-kanji-weight);
     border: 1pt solid #000000;
     padding: 2px 8px;
