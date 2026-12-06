@@ -1,0 +1,813 @@
+// 漢字クエスト 設定・定数・学年別問題集パック・共有状態コンテナ・汎用ユーティリティ
+(function () {
+  "use strict";
+  const KQ = (window.KQ = window.KQ || {});
+
+  const HW = window.KANJI_HANDWRITING;
+
+  const APP_VERSION = "v2.5.1";
+
+  const APP_UPDATED_AT = "2026.12.06";
+
+  const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
+
+  // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
+  const APP_CHANGELOG = [
+    {
+      version: "v2.5.1",
+      date: "2026.12.06",
+      title: "内部コードの機能別モジュール分割（9ファイル化）＆小4問題データ命名統一",
+      items: [
+        "今後の大型アップデート（ホーム画面刷新・なぞり書き・読みクイズ・スタンプ帳など）に備え、約8,400行の単一スクリプトを機能別の9モジュール（js/config・fonts・sound・storage・parent・play・print・pokedex・app）へ分割しました。",
+        "小4問題データファイルを他学年と揃えて questions_g4.js へ統一し、小4・小5・小6すべての学年データを同一フォーマットで読み込む構造へ整理しました（操作感・保存データ・全機能は従来どおり100%互換です）。"
+      ]
+    },
+    {
+      version: "v2.5.0",
+      date: "2026.12.06",
+      title: "小5漢字問題集（全193字・400問）を追加＆高学年（小4・小5・小6）完全網羅",
+      items: [
+        "小学5年生の配当漢字（全193字・100%網羅）を収録した熟語問題集（全400問：「基本の熟語」317問＋「社会・科学・言葉」83問）を追加しました。",
+        "ホームの「学年をかえる」から、小4・小5・小6の3学年をいつでも切り替えられるようになりました（進捗・漢字図鑑・手書き記録・A4プリントは学年ごとに独立して管理されます）。",
+        "小5学習時の例文・ヒント・UI表記はすべて「1学年下ルール（小1〜小4既習漢字＋かな）」および標準画数辞書との完全一致を確認済みです。"
+      ]
+    },
+    {
+      version: "v2.4.1",
+      date: "2026.12.06",
+      title: "通常UIフォントを全デバイス・ローカル/オンライン共通の「Noto Sans JP」へ統一",
+      items: [
+        "画面の見出し・問題文・ボタン・説明文などに使われる通常UIフォントを、OSごとのシステムフォント依存から Google Fonts の標準日本語書体「Noto Sans JP（ウェイト400〜900対応可変フォント）」へ統一しました。",
+        "Windows・Mac・iPad・iPhone・Android やローカル／オンライン環境の違いによる文字の太さ・幅・字形のズレを解消し、すべてのボタン・セレクト・A4プリント印刷まで一貫した見やすさで表示されるようにしました。"
+      ]
+    },
+    {
+      version: "v2.4.0",
+      date: "2026.12.06",
+      title: "見本漢字フォントをオンライン共通5書体へ刷新＆全書体のマス中央・同サイズ自動調整",
+      items: [
+        "ローカル環境でもオンライン環境（PC・iPad・iPhone）でも完全に同じ書体で見本が表示されるよう、Google Fonts の漢字見本向け5書体（手書き教科書風 Klee One／毛筆風 Yuji Syuku／かわいい手書き風 Yomogi／スーパーPOP油性マジック風 Yusei Magic／UDゴシック BIZ UDPGothic）へ刷新しました。",
+        "5書体すべての実際の文字外形を自動計測して拡大率・縦中央位置・文字間をリアルタイムに最適化する仕組みを導入し、どの書体・端末でもマスの中央に同じ見やすいサイズでおさまるように調整しました。",
+        "以前のバージョンで旧フォント（UDデジタル教科書体・毛筆HG教科書体・明朝体）を選択していた保存データ・バックアップも、新しい5書体へ自動で安全に引き継がれるようにしました。"
+      ]
+    },
+    {
+      version: "v2.3.1",
+      date: "2026.12.06",
+      title: "スマホ学習画面の追従ヘッダー・HUD・問題エリアのスリムデザイン化",
+      items: [
+        "iPhone 13 などのスマホ画面で問題を解く際、上部追従ヘッダー・ステータスHUD・問題ボックスの縦幅をコンパクト化し、手書きスペースを広く使えるようにしました。",
+        "ステータスHUDのコース名・問題数・タイマー・コンボ・星や「ヒントを見る」ボタンが狭い幅で2行折り返し（縦割れ）しないよう完全1行レイアウトへ改善しました。",
+        "問題ボックス内の重複ガイド文をスマホ時は非表示にし、手書きエリア上部のガイドと「ぜんぶけす」ボタンも横1列へスッキリ整理しました。"
+      ]
+    },
+    {
+      version: "v2.3.0",
+      date: "2026.12.06",
+      title: "効果音・筆の独立音量調整（ON/OFF＋5段階スライダー）＆オンライン環境でのフォント変更不具合修正",
+      items: [
+        "設定画面で「効果音」と「筆のおと（手書き中の筆記音）」をそれぞれ独立してON/OFFおよび5段階（1〜5、最小値も無音ではなく低音量）のボリュームスライダーで音量調整できるようにしました。",
+        "UDデジタル教科書体・毛筆HG教科書体について、端末に本物フォントが搭載されている場合は @font-face のローカル解決補強で確実に適用しつつ、iPad・スマホやオンライン制限ブラウザなど非搭載環境でも専用の無料Webフォント（UDデジタル代替：Kiwi Maru、毛筆代替：Yuji Syuku、明朝体：BIZ UDPMincho）へ自動切替され全5書体の違いが反映されるように修正しました。"
+      ]
+    },
+    {
+      version: "v2.2.0",
+      date: "2026.12.06",
+      title: "連続コンボの永続記録＆ホーム表示・学習記録の秒数表記・UDフォント位置とボタン動作の改善",
+      items: [
+        "1回の問題数やコース・学年をまたいでも継続する「連続コンボ記録」と「過去最高コンボ数」を保存し、ホーム画面に表示するようにしました（過去30問以内に同じ漢字が出題された場合はコンボを増やさず据え置きにします）。",
+        "学習記録（学習分析）画面に表示される学習時間（今日・今月・トータル・日別グラフ・時間帯別・コース別・最近の学習記録）をすべて正確に秒数まで表示するようにしました。",
+        "問題の最終問題に回答した後の「つぎの問題へ すすむ」ボタンが「結果を見る」に表示変更されるようにしました。",
+        "1問目の「前の問題に戻る」ボタンを「ホームに戻る」へ変更し、押すとそのままホーム画面へ戻れるようにしました。",
+        "UDデジタル教科書体の見本がわずかに上寄りだった縦位置を中央へ微調整し、ホーム画面右下のバージョン表記を下詰め配置へ変更しました。"
+      ]
+    },
+    {
+      version: "v2.1.3",
+      date: "2026.12.06",
+      title: "見本漢字フォントのサイズ・縦位置・文字間の微調整",
+      items: [
+        "毛筆・HG教科書体の小さいプレビュー枠および熟語チップの文字間を負の字間補正で引き締め、他フォントと同じ間隔・枠幅に揃えました。",
+        "手書き教科書風（Klee One）とUDデジタル教科書体の見本が枠中央よりわずかに下に寄っていた縦位置を中央へ補正し、文字サイズも少し大きく見やすく調整しました。"
+      ]
+    },
+    {
+      version: "v2.1.2",
+      date: "2026.12.06",
+      title: "リザルトお手本常時表示・3段階星表記・毛筆体サイズ拡大・小6送り仮名修正・リザルトボタン音変更",
+      items: [
+        "リザルト画面の「今回のふりかえり」で、正解した手書き問題にもお手本（正解）と自分の字を並べて表示するようにしました。",
+        "リザルト画面の星評価を3段階の「★★★」「★★☆」「★☆☆」表記へ変更しました。",
+        "毛筆・HG教科書体の字面が枠に対して小さく見えないよう、表示サイズを約1.24倍へ拡大調整しました。",
+        "小6問題集で送り仮名が抜けていた問題（「宙返り」「手洗い」等を含む計14問）を、すべて送り仮名不要の正しい熟語問題へ修正しました。",
+        "リザルト画面最下部の「ホームへもどる」ボタンの効果音をse08（問題終了音）へ変更しました。"
+      ]
+    },
+    {
+      version: "v2.1.1",
+      date: "2026.12.06",
+      title: "効果音を優しい音色へ調整・手書き中の紙の筆記音追加・もどす/けすボタン音変更",
+      items: [
+        "すべての効果音を、以前の柔らかく自然な音色（丸い減衰）へ戻したうえで音量バランスを均一に整えました。",
+        "手書き入力中に、紙の上を鉛筆で書いているような自然な摩擦音（筆記速度に連動）が鳴るようにしました（効果音ON/OFF設定に連動）。",
+        "手書き入力の「もどす」「けす」「ぜんぶけす」ボタンおよび削除操作の効果音を「ピポ↓（se04）」へ変更しました。"
+      ]
+    },
+    {
+      version: "v2.1.0",
+      date: "2026.12.06",
+      title: "効果音の音量均一化＆ルール再設計・アップデート履歴に更新ボタン追加・ホーム表記統一",
+      items: [
+        "すべての効果音の音量を均一に聞き取りやすく調整し、波形・周波数バランスを最適化しました。",
+        "効果音の鳴らし分けを整理しました（ボタン押下を「ポピ↑」へ変更、トグルON/OFFで「ポピ↑／ピポ↓」を使い分け、問題開始音「ポポピパ↑」と不正解音「ペ↑ポポ↓」を新規追加）。",
+        "アップデート履歴画面からも「最新版に更新」ボタンでアプリを更新できるようにしました。",
+        "アプリ内の「タイトル」表記を「ホーム」へ統一しました。"
+      ]
+    },
+    {
+      version: "v2.0.1",
+      date: "2026.12.06",
+      title: "iPad・iPhoneでの指による手書き入力の不具合修正",
+      items: [
+        "iPadで指での手書き入力が反応せずペン入力のみ反応する不具合、およびiPhoneでまれに指入力が入らなくなる不具合を修正しました（指の接触サイズが手のひらと誤判定されていた基準を見直しました）。",
+        "描画中に画面端や枠外へ指が外れた場合でも入力が固まらないよう、ポインタ終了・自動復帰処理を強化しました。",
+        "Apple Pencil使用中（筆記直後）の手のひら誤タッチ防止およびペン優先割り込みは引き続き維持しています。"
+      ]
+    },
+    {
+      version: "v2.0.0",
+      date: "2026.12.06",
+      title: "小6漢字問題集（全191字・400問）の追加・学年切替対応・TOPバージョン配置変更",
+      items: [
+        "小学6年生の配当漢字（全191字・100%網羅）を収録した熟語問題集（全400問：「基本の熟語」318問＋「歴史・社会・言葉」82問）を追加しました。",
+        "トップ画面左上の「学年をかえる」から、小4と小6をいつでも切り替えられるようにしました。進捗・漢字図鑑・手書き記録・A4プリントは学年ごとに混ざらず独立して管理されます。",
+        "手書き認識の標準画数辞書を小学校教育漢字の全1,026字へ拡張しました。",
+        "トップ画面のバージョン表記を、右下の問題集印刷モード右端のスペースへ枠・アイコンなしのテキスト形式で配置しました（クリックで引き続きアップデート履歴を確認できます）。"
+      ]
+    },
+    {
+      version: "v1.11.0",
+      date: "2026.12.06",
+      title: "手書き記録の保護機能・全削除時の保護選択・暗証番号画面の自動スクロール",
+      items: [
+        "図鑑の手書き記録（一覧・クリア済み/にがて展開・拡大表示）で、消したくない記録を「保護」できる機能を追加しました。",
+        "保護した記録は個別削除や期限自動削除の対象外となり、最大保存件数を「0（保存しない）」にしても保護を解除するまで保持されます。",
+        "保護者向け機能の「手書き記録をすべて削除／リセット」実行時、保護データがある場合は「保護データを残して削除」か「保護データも含めてすべて削除」か選べるようにしました。",
+        "保護者向け機能で暗証番号の入力画面を開いた際、テンキー全体が画面内に表示されるよう自動スクロールするようにしました。",
+        "手書きデータはすべてお使いの端末（ブラウザ内）だけに保存され、サーバー容量を使用しない旨を設定画面に明記しました。"
+      ]
+    },
+    {
+      version: "v1.10.0",
+      date: "2026.12.06",
+      title: "手書き保存設定変更時の削除警告・保存件数候補の整理",
+      items: [
+        "手書き文字データの最大保存件数や保存期間を減らして既存データが削除される場合は、実行前に削除件数を明示した警告確認を表示するようにしました（キャンセル時は設定・データともに元のまま維持されます）。",
+        "最大保存件数の候補から「300件」「2,000件」を削除し、選びやすい6段階（保存しない・50・100・200・500・1,000件）へ整理しました。"
+      ]
+    },
+    {
+      version: "v1.9.0",
+      date: "2026.12.06",
+      title: "画面幅はみ出し修正・スマホ手入力追従・ブラウザバック中断確認・履歴表記改善",
+      items: [
+        "中間画面幅（641px〜760px前後）で手書き入力枠が横にはみ出す問題を修正し、全画面幅に収まるようにしました。",
+        "スマホ画面で手書き入力中にスクロールしても、ヘッダー・進捗・問題文が画面上部に追従表示されるようにしました。",
+        "スマホ画面の手書き入力枠サイズを微調整し、左右にスクロール用の余白を確保しました。",
+        "問題解答中にブラウザの戻る操作を行った際、中断確認ダイアログを表示し、OK時は前のページへ離脱せずホーム画面へ戻るようにしました。",
+        "アップデート履歴を保護者向けの一般漢字表記にし、見出し以外の詳細テキストを標準の太さへ変更しました。"
+      ]
+    },
+    {
+      version: "v1.8.0",
+      date: "2026.12.06",
+      title: "スマホ手書きレイアウト改善・保存200件/保存しない設定・保護者メニュー折りたたみ",
+      items: [
+        "スマホ学習時の手書き入力枠を縦1列レイアウトへ変更し、文字位置の入れ替えボタンを入力枠の下に配置しました。",
+        "トップ画面の学習時間カードから「ぶんせきグラフを見る」ラベルを削除しました。",
+        "手書き文字データの保存設定に「200件（標準）」と「保存しない（0件）」を追加しました。",
+        "保護者向け機能の全メニューを見出しのみの初期折りたたみ表示にし、クリックで展開できるようにしました。"
+      ]
+    },
+    {
+      version: "v1.7.0",
+      date: "2026.12.06",
+      title: "手書き記録の拡大表示・1件削除・直近4件展開・アップデート履歴",
+      items: [
+        "バージョン表記をクリックすると、過去のアップデート履歴を確認できるようになりました。",
+        "手書き記録を1件ずつ手動で削除できるボタンを追加しました。",
+        "手書き記録・クリア済み・にがて・リザルトの手書き画像をクリックすると、お手本と自分の字を大きく拡大比較できるようになりました。",
+        "クリア済み・にがてタブで、クリックした時だけ直近4件までの手書き履歴を展開表示できるようにしました。",
+        "図鑑メニューの並び順で、「クリアずみ」と「手書ききろく」の位置を入れ替えました。"
+      ]
+    },
+    {
+      version: "v1.6.0",
+      date: "2026.12.06",
+      title: "保護者確認を4桁暗証番号へ刷新・リセット機能の集約",
+      items: [
+        "保護者確認を4桁の暗証番号（テンキー入力）に変更し、初回設定と変更機能を追加しました。",
+        "暗証番号を忘れた時のための再設定用メールアドレス登録および再設定機能を追加しました。",
+        "学習時間リセット・手書き記録リセット・図鑑記録リセットをすべて保護者向け機能へ移設しました。"
+      ]
+    },
+    {
+      version: "v1.5.0",
+      date: "2026.12.06",
+      title: "全手書きSVG記録・2ペイン比較表示・保存設定追加",
+      items: [
+        "正解・画数違い・間違いを問わず、すべての手書き解答を軽量なSVGデータで自動記録するようにしました。",
+        "手書き記録を「お手本（せいかい）」と「あなたが書いた字」の2ペイン対比レイアウトにし、左右の段ズレを解消しました。",
+        "保護者向け機能に、手書きデータの最大保存件数・自動削除期間・ストレージ使用容量の目安表示を追加しました。"
+      ]
+    },
+    {
+      version: "v1.4.0",
+      date: "2026.12.06",
+      title: "間違い手書き振り返り・過去のにがて復習・範囲選択ブロック",
+      items: [
+        "間違えた時に自分が書いた手書きの字を残して振り返れるようにしました。",
+        "「クリアずみの問題もだす」ON時に、過去に苦手だった問題も復習できるようにしました。",
+        "全画面でドラッグ操作によるテキストの範囲選択が起きないようブロックしました。",
+        "印刷モードへ切り替える効果音をホーム復帰時と同じ3音サウンドに統一しました。"
+      ]
+    },
+    {
+      version: "v1.3.0",
+      date: "2026.12.06",
+      title: "保護者向け機能の整理・バージョン配置改善・iPad表示対策",
+      items: [
+        "データの保存・引き継ぎやGoogleスプレッドシート連携を保護者向け機能グループにまとめ、常用漢字化および説明の常時表示に対応しました。",
+        "バージョン表記を学習時間カードの下へ移動し、ページタイトルを「漢字クエスト｜小4漢字 マスターの道」に変更しました。",
+        "iPadホーム画面アプリ起動時の画面上端ぼやけ対策を実装しました。"
+      ]
+    },
+    {
+      version: "v1.2.0",
+      date: "2026.12.06",
+      title: "iPad手書き精度改善・アイコン刷新・効果音強化",
+      items: [
+        "iPadでの手書き読み取り精度を改善し、ダブルタップによる画面拡大を防止しました。",
+        "アプリアイコンをタイトル左上の漢字アイコンに統一し、バージョン表記と最新版更新ボタンを追加しました。",
+        "ウィンドウを開く音・閉じる音・ホームへ戻る3音サウンドを追加しました。"
+      ]
+    },
+    {
+      version: "v1.1.0",
+      date: "2026.12.06",
+      title: "学習時間分析・データ引き継ぎ・PWA対応",
+      items: [
+        "学習時間と解いた問題数の計測機能、および日別・時間帯別・コース別の分析グラフを追加しました。",
+        "ファイルや引き継ぎコードによるバックアップ・復元、Googleスプレッドシート連携、PWAホーム画面アプリに対応しました。"
+      ]
+    },
+    {
+      version: "v1.0.0",
+      date: "2026.12.05",
+      title: "漢字クエスト 小4（全202字・400問）初回公開",
+      items: [
+        "手書き入力・紙とえんぴつモード、A4プリント問題集、漢字図鑑、見本漢字フォント切替機能を搭載して公開しました。"
+      ]
+    }
+  ];
+
+  const STORAGE_KEY = "kanji_quest_g4_progress_v1";
+
+  const GRADE_STORAGE_KEY = "kanji_quest_study_grade_v1";
+
+  const SHEETS_STORAGE_KEY = "kanji_quest_g4_sheets_v1";
+
+  const MODE_STORAGE_KEY = "kanji_quest_g4_mode_v2";
+
+  const FONT_STORAGE_KEY = "kanji_quest_g4_font_v2";
+
+  const SOUND_STORAGE_KEY = "kanji_quest_g4_sound_v1";
+
+  const SFX_VOLUME_STORAGE_KEY = "kanji_quest_g4_sfx_vol_v1";
+
+  const PENCIL_SOUND_STORAGE_KEY = "kanji_quest_g4_pencil_sound_v1";
+
+  const PENCIL_VOLUME_STORAGE_KEY = "kanji_quest_g4_pencil_vol_v1";
+
+  const VOLUME_LEVEL_MIN = 1;
+
+  const VOLUME_LEVEL_MAX = 5;
+
+  const VOLUME_LEVEL_DEFAULT = 3;
+
+  // 5段階の聴感音量倍率（1=最小・低音量、3=標準1.0、5=最大）※最小値は無音(0)にしない
+  const VOLUME_LEVEL_SCALES = [0.24, 0.48, 1.0, 1.38, 1.78];
+
+  const STUDY_TIME_STORAGE_KEY = "kanji_quest_g4_study_time_v1";
+
+  const COMBO_STORAGE_KEY = "kanji_quest_g4_combo_v1";
+
+  const COMBO_RECENT_WINDOW = 30; // 過去30問以内に同じ漢字が出題された場合はコンボ加算を抑止
+
+  const SHEET_SYNC_STORAGE_KEY = "kanji_quest_g4_sheet_sync_v1";
+
+  const PARENT_AUTH_STORAGE_KEY = "kanji_quest_g4_parent_auth_v1";
+
+  const MISTAKE_STORAGE_KEY = "kanji_quest_g4_mistakes_v1"; // 旧キー（自動移行用）
+
+  const HW_LOG_STORAGE_KEY = "kanji_quest_g4_hw_logs_v1";
+
+  const HW_LOG_PREFS_KEY = "kanji_quest_g4_hw_log_prefs_v1";
+
+  const HW_LOG_ALLOWED_MAX = [0, 50, 100, 200, 500, 1000];
+
+  const HW_LOG_DEFAULT_MAX = 200;
+
+  const HW_LOG_ALLOWED_RETENTION = [0, 7, 30, 90, 180, 365];
+
+  const HW_ESTIMATED_BYTES_PER_ITEM = 1536; // 1問（約2文字・SVGベクター座標）あたりの容量目安（約1.5KB）
+
+  const STORAGE_QUOTA_BYTES = 5 * 1024 * 1024; // ブラウザlocalStorageの目安上限（5MB）
+
+  // 保護者向け：Googleスプレッドシート受信＆暗証番号再設定メール送信用 Google Apps Script テンプレートコード
+  const GAS_TEMPLATE_CODE = [
+    "// 漢字クエスト 学習きろく受信＆暗証番号再設定メール送信用 Google Apps Script",
+    "// 使い方：Googleスプレッドシートの「拡張機能」→「Apps Script」に貼り付けて保存し、",
+    "// 「デプロイ」→「新しいデプロイ」→「ウェブアプリ」（アクセスできるユーザー：全員）で公開してください。",
+    "function doPost(e) {",
+    '  var data = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : "{}");',
+    '  if (data.action === "sendPinReset" && data.email && data.code) {',
+    "    MailApp.sendEmail(",
+    "      String(data.email),",
+    '      "【漢字クエスト】保護者用 暗証番号の再設定コード",',
+    '      "暗証番号の再設定コードは「" + data.code + "」です。\\nアプリの画面に入力して、新しい4桁の暗証番号を設定してください。"',
+    "    );",
+    "    return ContentService.createTextOutput(JSON.stringify({ ok: true }))",
+    "      .setMimeType(ContentService.MimeType.JSON);",
+    "  }",
+    "  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();",
+    "  if (sheet.getLastRow() === 0) {",
+    "    sheet.appendRow([",
+    '      "送信日時", "種別", "学年", "コース",',
+    '      "今回といた問題数", "今回せいかい数", "今回の学習時間(分)",',
+    '      "累計クリア漢字数", "今日の学習(分)", "今日の問題数",',
+    '      "トータル学習(分)", "トータル問題数"',
+    "    ]);",
+    "  }",
+    "  sheet.appendRow([",
+    '    data.sentAt || Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy/MM/dd HH:mm"),',
+    '    data.eventLabel || "学習きろく",',
+    '    data.grade || "小4",',
+    '    data.courseLabel || "",',
+    "    data.sessionSolved || 0,",
+    "    data.sessionCorrect || 0,",
+    "    data.sessionMin || 0,",
+    "    data.masteredKanjiCount || 0,",
+    "    data.todayMin || 0,",
+    "    data.todaySolved || 0,",
+    "    data.totalMin || 0,",
+    "    data.totalSolved || 0",
+    "  ]);",
+    "  return ContentService.createTextOutput(JSON.stringify({ ok: true }))",
+    "    .setMimeType(ContentService.MimeType.JSON);",
+    "}"
+  ].join("\n");
+
+  // 学習分析グラフ用のコース定義（色・学年連動ラベル）
+  const STUDY_COURSE_META = [
+    { key: "general", labelTpl: "✏️ {基本|きほん}の{熟語|じゅくご}", color: "#1f8a70" },
+    { key: "prefecture", labelTpl: "🗾 {都道府県|とどうふけん}・{地名|ちめい}", color: "#3b5bdb" },
+    { key: "special", labelTpl: "🏛️ {歴史|れきし}・{社会|しゃかい}・{言葉|ことば}", color: "#7c3aed" },
+    { key: "review", labelTpl: "🔥 にがて{復習|ふくしゅう}", color: "#df5744" },
+    { key: "all", labelTpl: "📘 {全|ぜん}{問題|もんだい}ミックス", color: "#f59e0b" },
+    { key: "practice", labelTpl: "✍️ {漢字|かんじ}を{練習|れんしゅう}", color: "#8b5cf6" }
+  ];
+
+  // 文部科学省 学習指導要領（平成29年告示・2020年度全面実施）学年別漢字配当表 全1,026字
+  // 今後の学年変更に備え、学習中レベルの「1学年下」までの漢字に合わせてUI表記を自動変換するために使用
+  const ELEMENTARY_KANJI_BY_GRADE = {
+    1: "一右雨円王音下火花貝学気九休玉金空月犬見五口校左三山子四糸字耳七車手十出女小上森人水正生青夕石赤千川先早草足村大男竹中虫町天田土二日入年白八百文木本名目立力林六",
+    2: "引羽雲園遠何科夏家歌画回会海絵外角楽活間丸岩顔汽記帰弓牛魚京強教近兄形計元言原戸古午後語工公広交光考行高黄合谷国黒今才細作算止市矢姉思紙寺自時室社弱首秋週春書少場色食心新親図数西声星晴切雪船線前組走多太体台地池知茶昼長鳥朝直通弟店点電刀冬当東答頭同道読内南肉馬売買麦半番父風分聞米歩母方北毎妹万明鳴毛門夜野友用曜来里理話",
+    3: "悪安暗医委意育員院飲運泳駅央横屋温化荷界開階寒感漢館岸起期客究急級宮球去橋業曲局銀区苦具君係軽血決研県庫湖向幸港号根祭皿仕死使始指歯詩次事持式実写者主守取酒受州拾終習集住重宿所暑助昭消商章勝乗植申身神真深進世整昔全相送想息速族他打対待代第題炭短談着注柱丁帳調追定庭笛鉄転都度投豆島湯登等動童農波配倍箱畑発反坂板皮悲美鼻筆氷表秒病品負部服福物平返勉放味命面問役薬由油有遊予羊洋葉陽様落流旅両緑礼列練路和",
+    4: "愛案以衣位茨印英栄媛塩岡億加果貨課芽賀改械害街各覚潟完官管関観願岐希季旗器機議求泣給挙漁共協鏡競極熊訓軍郡群径景芸欠結建健験固功好香候康佐差菜最埼材崎昨札刷察参産散残氏司試児治滋辞鹿失借種周祝順初松笑唱焼照城縄臣信井成省清静席積折節説浅戦選然争倉巣束側続卒孫帯隊達単置仲沖兆低底的典伝徒努灯働特徳栃奈梨熱念敗梅博阪飯飛必票標不夫付府阜富副兵別辺変便包法望牧末満未民無約勇要養浴利陸良料量輪類令冷例連老労録",
+    5: "圧囲移因永営衛易益液演応往桜可仮価河過快解格確額刊幹慣眼紀基寄規喜技義逆久旧救居許境均禁句型経潔件険検限現減故個護効厚耕航鉱構興講告混査再災妻採際在財罪殺雑酸賛士支史志枝師資飼示似識質舎謝授修述術準序招証象賞条状常情織職制性政勢精製税責績接設絶祖素総造像増則測属率損貸態団断築貯張停提程適統堂銅導得毒独任燃能破犯判版比肥非費備評貧布婦武復複仏粉編弁保墓報豊防貿暴脈務夢迷綿輸余容略留領歴",
+    6: "胃異遺域宇映延沿恩我灰拡革閣割株干巻看簡危机揮貴疑吸供胸郷勤筋系敬警劇激穴券絹権憲源厳己呼誤后孝皇紅降鋼刻穀骨困砂座済裁策冊蚕至私姿視詞誌磁射捨尺若樹収宗就衆従縦縮熟純処署諸除承将傷障蒸針仁垂推寸盛聖誠舌宣専泉洗染銭善奏窓創装層操蔵臓存尊退宅担探誕段暖値宙忠著庁頂腸潮賃痛敵展討党糖届難乳認納脳派拝背肺俳班晩否批秘俵腹奮並陛閉片補暮宝訪亡忘棒枚幕密盟模訳郵優預幼欲翌乱卵覧裏律臨朗論"
+  };
+
+  const KANJI_GRADE_MAP = new Map();
+
+  Object.entries(ELEMENTARY_KANJI_BY_GRADE).forEach(([gStr, chars]) => {
+    const gNum = Number(gStr);
+    for (const ch of chars) KANJI_GRADE_MAP.set(ch, gNum);
+  });
+
+  const KANJI_CHAR_TEST_RE = /[\u3400-\u4DBF\u4E00-\u9FFF\u3005]/;
+
+  function getKanjiGrade(ch) {
+    return KANJI_GRADE_MAP.get(ch) || 7; // 小学校配当外は7（中学校以上）
+  }
+
+  // テンプレート中の {漢字表記|かな} を「学習中レベルの1学年下（studyGrade - 1）」までの漢字へ自動変換
+  function formatForGrade(template, studyGrade) {
+    const g = typeof studyGrade === "number" ? studyGrade : state.studyGrade;
+    const allowedGrade = Math.max(0, g - 1);
+    return String(template).replace(/\{([^|{}]+)\|([^{}]+)\}/g, (_, word, kana) => {
+      for (const ch of word) {
+        if (KANJI_CHAR_TEST_RE.test(ch) && getKanjiGrade(ch) > allowedGrade) {
+          return kana;
+        }
+      }
+      return word;
+    });
+  }
+
+  // 学年別問題集パックの統合（questions_g4.js / questions_g5.js / questions_g6.js を統一形式で読み込み）
+  const GRADE_PACKS = {};
+  const RAW_GRADE_DATA = Object.assign({}, window.KANJI_QUEST_GRADE_DATA || {});
+  if (!RAW_GRADE_DATA[4] && window.KANJI_QUEST_DATA) {
+    RAW_GRADE_DATA[4] = {
+      grade: 4,
+      kanjiList: window.KANJI_QUEST_DATA.grade4Kanji,
+      questions: window.KANJI_QUEST_DATA.questions,
+      subCourse: {
+        key: "prefecture",
+        labelTpl: "🗾 {都道府県|とどうふけん}・{地名|ちめい}",
+        plainLabel: "都道府県・地名",
+        tagTpl: "🗾 {都道府県|とどうふけん}・{地名|ちめい}"
+      }
+    };
+  }
+  Object.entries(RAW_GRADE_DATA).forEach(([gKey, rawPack]) => {
+    const gNum = Number(gKey);
+    if (!Number.isInteger(gNum) || gNum < 1 || gNum > 6 || !rawPack || !Array.isArray(rawPack.questions) || !Array.isArray(rawPack.kanjiList)) {
+      return;
+    }
+    const sub = rawPack.subCourse && typeof rawPack.subCourse === "object"
+      ? rawPack.subCourse
+      : {
+          key: "special",
+          labelTpl: "🏛️ {歴史|れきし}・{社会|しゃかい}・{言葉|ことば}",
+          plainLabel: "歴史・社会・言葉",
+          tagTpl: "🏛️ {歴史|れきし}・{社会|しゃかい}・{言葉|ことば}"
+        };
+    GRADE_PACKS[gNum] = {
+      grade: gNum,
+      kanjiList: rawPack.kanjiList.slice(),
+      kanjiSet: new Set(rawPack.kanjiList),
+      questions: rawPack.questions.slice(),
+      questionIdSet: new Set(rawPack.questions.map((q) => q.id)),
+      subCourse: {
+        key: sub.key || "special",
+        labelTpl: sub.labelTpl || "🏛️ {歴史|れきし}・{社会|しゃかい}・{言葉|ことば}",
+        plainLabel: sub.plainLabel || "歴史・社会・言葉",
+        tagTpl: sub.tagTpl || sub.labelTpl || "🏛️ {歴史|れきし}・{社会|しゃかい}・{言葉|ことば}"
+      }
+    };
+  });
+
+  // 全学年対応用カタログ（GRADE_PACKS に存在する学年を自動で選択可能にする）
+  const GRADE_CATALOG = [
+    { grade: 1, kanjiCount: 80 },
+    { grade: 2, kanjiCount: 160 },
+    { grade: 3, kanjiCount: 200 },
+    { grade: 4, kanjiCount: 202 },
+    { grade: 5, kanjiCount: 193 },
+    { grade: 6, kanjiCount: 191 }
+  ].map((item) => {
+    const pack = GRADE_PACKS[item.grade];
+    return {
+      grade: item.grade,
+      kanjiCount: pack ? pack.kanjiList.length : item.kanjiCount,
+      available: Boolean(pack),
+      questionCount: pack ? pack.questions.length : 0
+    };
+  });
+
+  const ALL_QUESTIONS = Object.values(GRADE_PACKS).flatMap((p) => p.questions);
+
+  const QUESTION_MAP = new Map(ALL_QUESTIONS.map((q) => [q.id, q]));
+
+  const ALL_GRADE_KANJI_SET = new Set(Object.values(GRADE_PACKS).flatMap((p) => p.kanjiList));
+
+  const ALL_ANSWER_CHARS = Array.from(
+    new Set([...ALL_GRADE_KANJI_SET, ...ALL_QUESTIONS.flatMap((q) => Array.from(q.kanji))])
+  );
+
+  function getActiveGradePack() {
+    return GRADE_PACKS[state.studyGrade] || GRADE_PACKS[4];
+  }
+
+  function getAvailableGradePacks() {
+    return Object.values(GRADE_PACKS).sort((a, b) => a.grade - b.grade);
+  }
+
+  function getQuestionGrade(qId) {
+    for (const pack of Object.values(GRADE_PACKS)) {
+      if (pack.questionIdSet.has(qId)) return pack.grade;
+    }
+    return 4;
+  }
+
+  function getSheetGrade(sheet) {
+    if (sheet && typeof sheet.grade === "number" && GRADE_PACKS[sheet.grade]) {
+      return sheet.grade;
+    }
+    if (sheet && Array.isArray(sheet.questionIds) && sheet.questionIds.length > 0) {
+      return getQuestionGrade(sheet.questionIds[0]);
+    }
+    return 4;
+  }
+
+  function isSubCourseQuestion(q, pack) {
+    const p = pack || getActiveGradePack();
+    return Boolean(q && p && q.category === p.subCourse.key);
+  }
+
+  function getActiveIdCount(idSet) {
+    const activeIds = getActiveGradePack().questionIdSet;
+    let cnt = 0;
+    idSet.forEach((id) => {
+      if (activeIds.has(id)) cnt += 1;
+    });
+    return cnt;
+  }
+
+  function getActiveHandwritingHistory() {
+    const activeIds = getActiveGradePack().questionIdSet;
+    return KQ.hwLog.history.filter((e) => e && activeIds.has(e.questionId));
+  }
+
+  // 永続化する学習記録（一度解いた問題・にがて・過去のにがて履歴・まだ習っていない・漢字ごとのにがて度）
+  const progress = {
+    solvedIds: new Set(),
+    reviewIds: new Set(),
+    pastReviewIds: new Set(), // 1度でも「にがて」になった問題ID（クリア済み問題も出すON時の過去のにがて復習用）
+    unlearnedIds: new Set(),
+    kanjiWeakness: {} // { "漢字": 回数 }
+  };
+
+  // 保護者向け：手書きデータ保存件数上限＆保存期間（自動削除）設定（0 = 保存しない、標準 = 200件）
+  const hwLogPrefs = {
+    maxItems: HW_LOG_DEFAULT_MAX,
+    retentionDays: 0 // 0 = 無期限（期間では削除しない）
+  };
+
+  // 永続化するA4プリント問題集の履歴（問題集Noで管理）
+  const sheetStore = {
+    nextSeq: 1,
+    sheets: [] // { no, createdAt, sourceLabel, questionIds }
+  };
+
+  // 永続化する学習時間・といた問題数ログ（日別・時間帯別・コース別・セッション履歴）
+  const studyLog = {
+    version: 2,
+    totalSec: 0,
+    daily: {}, // { "YYYY-MM-DD": seconds }
+    byHour: Array(24).fill(0), // 0時〜23時ごとの累計秒数
+    byCourse: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 },
+    totalSolved: 0,
+    dailySolved: {}, // { "YYYY-MM-DD": solvedQuestions }
+    byHourSolved: Array(24).fill(0), // 0時〜23時ごとの解いた問題数
+    byCourseSolved: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 },
+    sessions: [] // 最新順 [{ date, month, startAt, hour, course, sec, solved }]
+  };
+
+  // 永続化する連続コンボ記録（1回の問題数・コース・学年をまたいで継続＋過去30問の重複抑止履歴）
+  const comboStore = {
+    currentCombo: 0,
+    bestCombo: 0,
+    recentKanji: [] // 解答済み直近最大30問の熟語（古い順→末尾が最新）
+  };
+
+  // 学習時間常時カウント用トラッカー（問題画面・練習・こたえあわせ表示中は常にカウント）
+  const studyTracker = {
+    timerId: null,
+    lastTickMs: 0,
+    courseKey: "general",
+    sessionElapsedSec: 0,
+    activeSession: null,
+    unsavedSec: 0
+  };
+
+  // 保護者向け：Googleスプレッドシート自動連携設定
+  const sheetSync = {
+    url: "",
+    autoSend: true,
+    lastSentAt: ""
+  };
+
+  // ゲームセッション状態
+  const state = {
+    studyGrade: 4, // 現在の学習学年（1〜6）。トップ・メニュー・設定画面の漢字を1学年下（studyGrade - 1）までに自動調整
+    inputMode: "handwriting", // デフォルトは手書き入力（"handwriting" | "paper"）
+    kanjiFontId: "klee", // デフォルトは手書き教科書風（Klee One）
+    course: "general", // "general" | "review" | "prefecture" | "all"
+    includeSolved: false, // 一度解いた問題も出題するスイッチ（デフォルトOFF）
+    questionCount: 10,
+    soundEnabled: true,
+    sfxVolumeLevel: VOLUME_LEVEL_DEFAULT,
+    pencilSoundEnabled: true,
+    pencilVolumeLevel: VOLUME_LEVEL_DEFAULT,
+    targetCount: 10,
+    completedCount: 0, // 実際に挑戦した問題数（「まだ習っていないかも」は増えない）
+    currentQuestion: null,
+    reserveQueue: [], // 補充用の出題キュー
+    isPracticeMode: false, // 図鑑・学習記録からのピンポイント練習中か
+    practiceReturnTab: "pokedex", // 練習終了後に戻す図鑑タブ
+    practiceReturnChar: null, // 練習終了後に戻す選択中漢字
+    stars: 0,
+    combo: 0,
+    maxCombo: 0,
+    lastComboSuppressed: false, // 過去30問以内の同一漢字重複によりコンボ加算が据え置きになったか
+    hintOpen: false,
+    hintNudgeTimer: null, // 5秒間書き始めなかった時のヒントぴくぴく用タイマー
+    answered: false,
+    unlearnedPreview: false, // 回答前に「まだ習っていないかも」を押して解説確認中か
+    transitioning: false,
+    hwPads: [], // 手書き入力モードの1文字ずつCanvasパッド一覧
+    hwRecognizing: false, // 手書き文字の読み取り中フラグ
+    hwAutoJudged: false, // 手書き自動判定で現在問題が記録済みか
+    hwCurrentOutcome: null, // 手書き自動判定／訂正後の現在ステータス（"correct" | "retry" | null）
+    hwCurrentStrokeWarn: false, // 手書き自動判定で画数違い注意が出ているか
+    confirmEmptyReveal: false, // 未入力こたえあわせの2段階確認吹き出し表示中か
+    confirmQuit: false, // 途中終了の2段階確認吹き出し表示中か
+    results: [], // { question, outcome: "correct" | "retry" | "unlearned" }
+    history: [], // 前の問題へ戻るための巻き戻しスタック
+    activeModalTab: "pokedex",
+    hwLogFilter: "all", // "all" | "retry" | "correct" | "stroke"
+    analyticsRange: "7d", // "7d" | "14d" | "month"
+    analyticsMetric: "time", // "time" | "solved"
+    pokedexSort: "order", // "order"（あいうえお順） | "weak"（にがて順）
+    selectedPokedexChar: null, // 漢字図鑑で単語例を表示中の漢字
+    activePrintTab: "create",
+    draftSheet: null, // 印刷前の仮問題集 { sourceLabel, questionIds, registeredNo }
+    expandedAnswerNos: new Set(), // こたえタブで画面表示を開いている問題集No
+    expandedHwHistoryKeys: new Set(), // クリアずみ・にがてタブで展開している手書き履歴キー（"tab:qId"）
+    zoomQuestionId: null,
+    zoomHwEntryId: null,
+    zoomHwEntrySnapshot: null,
+    hwClearChoiceFeedbackEl: null, // 一括削除3択モーダルからの結果表示先要素
+    playHistoryGuardPushed: false, // プレイ中のブラウザバック検出用 History ガード投入済みフラグ
+    parentUnlocked: false, // 設定画面の保護者向け機能ロック解除状態（モーダルを閉じると自動で再ロック）
+    resultShownAt: 0 // リザルト画面表示時刻（直後の誤連打防止用）
+  };
+
+  // 保護者向け：4桁暗証番号＆再設定用メールアドレス認証状態（ハッシュのみ永続保存）
+  const parentAuth = {
+    pinHash: "",
+    recoveryEmailHash: "",
+    recoveryEmailMask: ""
+  };
+
+  const pinFlow = {
+    mode: "unlock", // "unlock" | "setup1" | "setup2" | "reset1" | "reset2"
+    buffer: "",
+    firstPin: "",
+    failCount: 0,
+    lockUntilMs: 0,
+    pendingCode: "",
+    pendingCodeExpireMs: 0
+  };
+
+  const changePinFlow = {
+    active: false,
+    step: "current", // "current" | "new1" | "new2"
+    buffer: "",
+    firstPin: ""
+  };
+
+  function measureUtf8Bytes(str) {
+    if (!str) return 0;
+    try {
+      if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(str).length;
+    } catch (_) {}
+    return str.length * 2;
+  }
+
+  function formatByteSize(bytes) {
+    const b = Math.max(0, Number(bytes) || 0);
+    if (b < 1024) return `${Math.round(b)} B`;
+    if (b < 1024 * 1024) return `約 ${Math.max(1, Math.round(b / 1024))} KB`;
+    return `約 ${(b / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  // ---------- ユーティリティ ----------
+  function shuffle(array) {
+    const copy = array.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function escapeHtml(text) {
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatDateTime(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    const hh = String(date.getHours()).padStart(2, "0");
+    const mm = String(date.getMinutes()).padStart(2, "0");
+    return `${y}/${m}/${d} ${hh}:${mm}`;
+  }
+
+  function formatJapaneseDate(date) {
+    return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+  }
+
+  // 画面遷移時にスクロール位置を保持せず必ず画面トップへ頭出しする
+  function scrollToTop() {
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    } catch (_) {
+      window.scrollTo(0, 0);
+    }
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    });
+  }
+
+  // 手書き履歴の可変ストア＆DOM参照コンテナ（全モジュールで共有）
+  const hwLog = { history: [], seq: 0 };
+  const el = {};
+
+  Object.assign(KQ, {
+    HW,
+    APP_VERSION,
+    APP_UPDATED_AT,
+    HW_INLINE_HISTORY_LIMIT,
+    APP_CHANGELOG,
+    STORAGE_KEY,
+    GRADE_STORAGE_KEY,
+    SHEETS_STORAGE_KEY,
+    MODE_STORAGE_KEY,
+    FONT_STORAGE_KEY,
+    SOUND_STORAGE_KEY,
+    SFX_VOLUME_STORAGE_KEY,
+    PENCIL_SOUND_STORAGE_KEY,
+    PENCIL_VOLUME_STORAGE_KEY,
+    VOLUME_LEVEL_MIN,
+    VOLUME_LEVEL_MAX,
+    VOLUME_LEVEL_DEFAULT,
+    VOLUME_LEVEL_SCALES,
+    STUDY_TIME_STORAGE_KEY,
+    COMBO_STORAGE_KEY,
+    COMBO_RECENT_WINDOW,
+    SHEET_SYNC_STORAGE_KEY,
+    PARENT_AUTH_STORAGE_KEY,
+    MISTAKE_STORAGE_KEY,
+    HW_LOG_STORAGE_KEY,
+    HW_LOG_PREFS_KEY,
+    HW_LOG_ALLOWED_MAX,
+    HW_LOG_DEFAULT_MAX,
+    HW_LOG_ALLOWED_RETENTION,
+    HW_ESTIMATED_BYTES_PER_ITEM,
+    STORAGE_QUOTA_BYTES,
+    GAS_TEMPLATE_CODE,
+    STUDY_COURSE_META,
+    ELEMENTARY_KANJI_BY_GRADE,
+    KANJI_GRADE_MAP,
+    KANJI_CHAR_TEST_RE,
+    getKanjiGrade,
+    formatForGrade,
+    GRADE_PACKS,
+    GRADE_CATALOG,
+    ALL_QUESTIONS,
+    QUESTION_MAP,
+    ALL_GRADE_KANJI_SET,
+    ALL_ANSWER_CHARS,
+    getActiveGradePack,
+    getAvailableGradePacks,
+    getQuestionGrade,
+    getSheetGrade,
+    isSubCourseQuestion,
+    getActiveIdCount,
+    getActiveHandwritingHistory,
+    progress,
+    hwLogPrefs,
+    sheetStore,
+    studyLog,
+    comboStore,
+    studyTracker,
+    sheetSync,
+    state,
+    parentAuth,
+    pinFlow,
+    changePinFlow,
+    measureUtf8Bytes,
+    formatByteSize,
+    shuffle,
+    escapeHtml,
+    formatDateTime,
+    formatJapaneseDate,
+    scrollToTop,
+    hwLog,
+    el
+  });
+})();

@@ -1,12 +1,12 @@
 {
   "name": "kanji-quest-k8m4p9",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "private": true,
   "type": "module",
   "description": "漢字クエスト（小4・小5・小6漢字 マスターの道） - 書いておぼえる小学生の漢字・熟語学習PWA",
   "scripts": {
     "dev": "cf dev",
-    "build": "node -e \"import('fs').then(fs=>{fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});for(const f of ['index.html','styles.css','questions.js','questions_g5.js','questions_g6.js','handwriting.js','app.js','manifest.webmanifest','sw.js','robots.txt','_headers','icons']){if(fs.existsSync(f))fs.cpSync(f,'dist/'+f,{recursive:true});}})\"",
+    "build": "node -e \"import('fs').then(fs=>{fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});for(const f of ['index.html','styles.css','questions_g4.js','questions_g5.js','questions_g6.js','handwriting.js','js','manifest.webmanifest','sw.js','robots.txt','_headers','icons']){if(fs.existsSync(f))fs.cpSync(f,'dist/'+f,{recursive:true});}})\"",
     "deploy": "npm run build && npx cf deploy dist"
   },
   "devDependencies": {
