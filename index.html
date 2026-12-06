@@ -172,11 +172,11 @@
           <button type="button" id="home-tab-write" class="home-mode-tab is-active" role="tab" aria-selected="true" aria-controls="home-panel-write" data-home-tab="write">
             <span class="home-mode-tab-main" data-grade-tpl="✍️ {漢字|かんじ}を{書|か}く">✍️ 漢字を書く</span>
           </button>
-          <button type="button" id="home-tab-reading" class="home-mode-tab is-soon" role="tab" aria-selected="false" aria-controls="home-panel-reading" data-home-tab="reading">
+          <button type="button" id="home-tab-reading" class="home-mode-tab is-soon" role="tab" aria-selected="false" aria-disabled="true" data-home-tab="reading" disabled>
             <span class="home-mode-tab-main" data-grade-tpl="📖 {読|よ}みクイズ">📖 読みクイズ</span>
             <span class="tab-soon-tag">じゅんびちゅう</span>
           </button>
-          <button type="button" id="home-tab-tracing" class="home-mode-tab is-soon" role="tab" aria-selected="false" aria-controls="home-panel-tracing" data-home-tab="tracing">
+          <button type="button" id="home-tab-tracing" class="home-mode-tab is-soon" role="tab" aria-selected="false" aria-disabled="true" data-home-tab="tracing" disabled>
             <span class="home-mode-tab-main" data-grade-tpl="✨ なぞり{練習|れんしゅう}">✨ なぞりれんしゅう</span>
             <span class="tab-soon-tag">じゅんびちゅう</span>
           </button>
@@ -251,71 +251,20 @@
           </button>
         </div>
 
-        <div id="home-panel-reading" class="home-tab-panel home-soon-panel hidden" role="tabpanel" aria-labelledby="home-tab-reading">
-          <div class="soon-card-inner">
-            <span class="soon-pill" data-grade-tpl="Phase 3（v2.7.0）で{登場|とうじょう}{予定|よてい}">Phase 3（v2.7.0）でとうじょうよてい</span>
-            <h3 class="soon-title" data-grade-tpl="📖 {漢字|かんじ}の「{読|よ}み」4{択|たく}スピードクイズ">📖 漢字の「読み」4たくスピードクイズ</h3>
-            <p class="soon-desc" data-grade-tpl="{小|しょう}4〜{小|しょう}6の{全|ぜん}1,200{問|もん}の{例文|れいぶん}から、{熟語|じゅくご}のよみがなをテンポよく{答|こた}えるモードです。コンボや{学習|がくしゅう}{時間|じかん}にも{記録|きろく}されます！">小4〜小6の全1,200問のれいぶんから、じゅくごのよみがなをテンポよく答えるモードです。コンボや学習時間にもきろくされます！</p>
-            <button type="button" class="secondary-btn soon-back-btn" data-back-write-tab="true" data-grade-tpl="✍️ {漢字|かんじ}を{書|か}くにもどる">✍️ 漢字を書くにもどる</button>
-          </div>
-        </div>
-
-        <div id="home-panel-tracing" class="home-tab-panel home-soon-panel hidden" role="tabpanel" aria-labelledby="home-tab-tracing">
-          <div class="soon-card-inner">
-            <span class="soon-pill" data-grade-tpl="Phase 3（v2.7.0）で{登場|とうじょう}{予定|よてい}">Phase 3（v2.7.0）でとうじょうよてい</span>
-            <h3 class="soon-title" data-grade-tpl="✨ うすいお{手本|てほん}「なぞり{書|が}き」{練習|れんしゅう}">✨ うすいお手本「なぞり書き」れんしゅう</h3>
-            <p class="soon-desc" data-grade-tpl="えらんでいる5{書体|しょたい}のお{手本|てほん}{漢字|かんじ}をうすくマスに{重|かさ}ねて、とめ・はね・バランスをなぞって{練習|れんしゅう}できるモードです！">えらんでいる5しょたいのお手本漢字をうすくマスにかさねて、とめ・はね・バランスをなぞってれんしゅうできるモードです！</p>
-            <button type="button" class="secondary-btn soon-back-btn" data-back-write-tab="true" data-grade-tpl="✍️ {漢字|かんじ}を{書|か}くにもどる">✍️ 漢字を書くにもどる</button>
-          </div>
-        </div>
       </section>
 
-      <!-- 層3：コレクション＆図鑑ドック＋印刷・バージョン -->
-      <section class="home-dock-card" aria-label="コレクションと図鑑">
-        <div class="home-dock-grid">
-          <button id="dock-stamp-btn" class="home-dock-btn is-soon" type="button" data-dock-action="stamp" data-grade-title-tpl="スタンプ{帳|ちょう}（つぎのアップデートで{登場|とうじょう}）" title="スタンプちょう">
-            <div class="dock-head">
-              <span class="dock-icon" aria-hidden="true">📅</span>
-              <span class="dock-badge is-soon">NEXT</span>
-            </div>
-            <strong class="dock-title" data-grade-tpl="スタンプ{帳|ちょう}">スタンプちょう</strong>
-            <span id="dock-stamp-meta" class="dock-meta" data-grade-tpl="0{日|にち}{連続|れんぞく}">0日れんぞく</span>
-          </button>
-
-          <button id="dock-badge-btn" class="home-dock-btn is-soon" type="button" data-dock-action="badge" data-grade-title-tpl="バッジ・{称号|しょうごう}（つぎのアップデートで{登場|とうじょう}）" title="バッジ・しょうごう">
-            <div class="dock-head">
-              <span class="dock-icon" aria-hidden="true">🏅</span>
-              <span class="dock-badge is-soon">NEXT</span>
-            </div>
-            <strong class="dock-title" data-grade-tpl="バッジ・{称号|しょうごう}">バッジ・しょうごう</strong>
-            <span id="dock-badge-meta" class="dock-meta" data-grade-tpl="みならい">みならい</span>
-          </button>
-
-          <button id="dock-theme-btn" class="home-dock-btn is-soon" type="button" data-dock-action="theme" data-grade-title-tpl="きせかえ（つぎのアップデートで{登場|とうじょう}）" title="きせかえ">
-            <div class="dock-head">
-              <span class="dock-icon" aria-hidden="true">🎨</span>
-              <span class="dock-badge is-soon">NEXT</span>
-            </div>
-            <strong class="dock-title">きせかえ</strong>
-            <span id="dock-theme-meta" class="dock-meta" data-grade-tpl="フォント5しゅ">フォント5しゅ</span>
-          </button>
-
-          <button id="dock-pokedex-btn" class="home-dock-btn is-ready" type="button" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{開|ひら}く" title="漢字ずかんを開く">
-            <div class="dock-head">
-              <span class="dock-icon" aria-hidden="true">📚</span>
-              <span class="dock-badge is-ready" data-grade-tpl="オープン">オープン</span>
-            </div>
-            <strong class="dock-title" data-grade-tpl="{漢字|かんじ}{図鑑|ずかん}">漢字ずかん</strong>
-            <span id="dock-pokedex-meta" class="dock-meta" data-grade-tpl="0 / 202{字|じ}">0 / 202字</span>
-          </button>
-        </div>
-
-        <div id="home-dock-notice" class="home-dock-notice hidden" role="status" aria-live="polite"></div>
-
+      <!-- 層3：漢字ずかん・問題集印刷・バージョン -->
+      <section class="home-dock-card" aria-label="ずかんといんさつ">
         <div class="print-entry-bar">
-          <button id="open-print-mode-btn" class="print-entry-btn" type="button">
-            <span data-grade-tpl="🖨️ {問題集|もんだいしゅう}{印刷|いんさつ}モード">🖨️ 問題集いんさつモード</span>
-          </button>
+          <span class="print-entry-actions">
+            <button id="dock-pokedex-btn" class="dock-pokedex-inline" type="button" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{開|ひら}く" title="漢字ずかんを開く">
+              <span data-grade-tpl="📚 {漢字|かんじ}{図鑑|ずかん}">📚 漢字ずかん</span>
+              <span id="dock-pokedex-meta" class="dock-inline-meta" data-grade-tpl="0 / 202{字|じ}">0 / 202字</span>
+            </button>
+            <button id="open-print-mode-btn" class="print-entry-btn" type="button">
+              <span data-grade-tpl="🖨️ {問題集|もんだいしゅう}{印刷|いんさつ}モード">🖨️ 問題集いんさつモード</span>
+            </button>
+          </span>
           <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.6.0（2026.12.06）</button>
         </div>
       </section>

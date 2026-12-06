@@ -199,7 +199,6 @@
     }
     if (target === "start") {
       setHomeTab("write", { silent: true });
-      hideHomeDockNotice();
       updateStartDashboard();
     }
     // 画面遷移時に前のボタンにフォーカスが残ってEnter/Spaceが誤爆しないよう解除
@@ -242,80 +241,26 @@
   }
 
   function setHomeTab(tab, opts) {
-    const validTab = tab === "reading" || tab === "tracing" ? tab : "write";
-    KQ.state.homeTab = validTab;
+    let targetTab = tab === "reading" || tab === "tracing" ? tab : "write";
+    // 「じゅんびちゅう」などで無効化（disabled）されているタブは選択させない
+    if (KQ.el.homeModeTabs) {
+      const targetBtn = Array.from(KQ.el.homeModeTabs).find((b) => b.dataset.homeTab === targetTab);
+      if (targetBtn && (targetBtn.disabled || targetBtn.getAttribute("aria-disabled") === "true")) {
+        targetTab = "write";
+      }
+    }
+    KQ.state.homeTab = targetTab;
     if (KQ.el.homeModeTabs) {
       KQ.el.homeModeTabs.forEach((btn) => {
-        const active = btn.dataset.homeTab === validTab;
+        const active = btn.dataset.homeTab === targetTab;
         btn.classList.toggle("is-active", active);
         btn.setAttribute("aria-selected", String(active));
       });
     }
-    if (KQ.el.homePanelWrite) KQ.el.homePanelWrite.classList.toggle("hidden", validTab !== "write");
-    if (KQ.el.homePanelReading) KQ.el.homePanelReading.classList.toggle("hidden", validTab !== "reading");
-    if (KQ.el.homePanelTracing) KQ.el.homePanelTracing.classList.toggle("hidden", validTab !== "tracing");
+    if (KQ.el.homePanelWrite) KQ.el.homePanelWrite.classList.toggle("hidden", targetTab !== "write");
     if (!(opts && opts.silent)) {
       KQ.sfx.click();
     }
-  }
-
-  function hideHomeDockNotice() {
-    if (!KQ.el.homeDockNotice) return;
-    KQ.el.homeDockNotice.classList.add("hidden");
-    KQ.el.homeDockNotice.dataset.activeAction = "";
-    if (KQ.el.homeDockActionBtns) {
-      KQ.el.homeDockActionBtns.forEach((b) => b.classList.remove("is-active"));
-    }
-  }
-
-  function handleHomeDockAction(action) {
-    if (!KQ.el.homeDockNotice || !action) return;
-    const isSameOpen =
-      !KQ.el.homeDockNotice.classList.contains("hidden") &&
-      KQ.el.homeDockNotice.dataset.activeAction === action;
-    if (isSameOpen) {
-      KQ.sfx.modalClose();
-      hideHomeDockNotice();
-      return;
-    }
-
-    const pack = KQ.getActiveGradePack();
-    const masteredCount = KQ.getMasteredKanjiSet(pack).size;
-    const totalCount = pack.kanjiList.length;
-    const summary = KQ.getStudySummary();
-    const rank = getKanjiRankTitle(masteredCount, totalCount);
-    const goal = KQ.DAILY_STAMP_GOAL || 5;
-    const remainForGoal = Math.max(0, goal - summary.todaySolved);
-
-    let msgHtml = "";
-    let extraBtnHtml = "";
-    if (action === "stamp") {
-      const goalStatus = remainForGoal === 0
-        ? KQ.formatForGrade(`{今日|きょう}の${goal}{問|もん}クリア！`)
-        : KQ.formatForGrade(`{今日|きょう}あと${remainForGoal}{問|もん}でもくひょうクリア！`);
-      msgHtml = KQ.formatForGrade(`📅 <strong>スタンプ{帳|ちょう}</strong>（Phase 4で{登場|とうじょう}）：いま <strong>${summary.streakDays}{日|にち}{連続|れんぞく}</strong>・${goalStatus}`);
-    } else if (action === "badge") {
-      const nextMsg = rank.nextRemaining > 0
-        ? KQ.formatForGrade(`つぎの{称号|しょうごう}まであと <strong>${rank.nextRemaining}{字|じ}</strong>！`)
-        : KQ.formatForGrade(`さいこうランクを{達成|たっせい}しました！`);
-      msgHtml = KQ.formatForGrade(`🏅 <strong>バッジ・{称号|しょうごう}</strong>（Phase 4で{登場|とうじょう}）：いまは「<strong>${rank.titleTpl}</strong>」・${nextMsg}`);
-    } else if (action === "theme") {
-      const font = KQ.KANJI_FONTS.find((f) => f.id === KQ.state.kanjiFontId) || KQ.KANJI_FONTS[0];
-      msgHtml = KQ.formatForGrade(`🎨 <strong>きせかえ</strong>（Phase 4で{登場|とうじょう}）：いまのお{手本|てほん}は「<strong>${KQ.escapeHtml(KQ.formatForGrade(font.name))}</strong>」です。テーマ・ペンきせかえを{準備|じゅんび}ちゅう！`);
-      extraBtnHtml = `<button type="button" class="dock-notice-link" data-dock-open-settings="true">${KQ.formatForGrade("⚙️ フォントをえらぶ")}</button>`;
-    } else {
-      return;
-    }
-
-    KQ.el.homeDockNotice.innerHTML = `<div class="dock-notice-text">${msgHtml}</div><div class="dock-notice-actions">${extraBtnHtml}<button type="button" class="dock-notice-close" data-dock-close="true" aria-label="とじる">✕</button></div>`;
-    KQ.el.homeDockNotice.dataset.activeAction = action;
-    KQ.el.homeDockNotice.classList.remove("hidden");
-    if (KQ.el.homeDockActionBtns) {
-      KQ.el.homeDockActionBtns.forEach((btn) => {
-        btn.classList.toggle("is-active", btn.dataset.dockAction === action);
-      });
-    }
-    KQ.sfx.modalOpen();
   }
 
   function updateStartDashboard() {
@@ -376,9 +321,7 @@
       });
     }
 
-    // 下段ドックのメタ表示更新
-    if (KQ.el.dockStampMeta) KQ.el.dockStampMeta.textContent = `${timeSummary.streakDays}${dayUnit}${comboUnit}`;
-    if (KQ.el.dockBadgeMeta) KQ.el.dockBadgeMeta.textContent = KQ.formatForGrade(rank.shortTpl);
+    // 下段メニューのメタ表示更新
     if (KQ.el.dockPokedexMeta) {
       KQ.el.dockPokedexMeta.textContent = `${mastered.size} / ${pack.kanjiList.length}${KQ.formatForGrade("{字|じ}")}`;
     }
@@ -1615,8 +1558,6 @@
     switchScreen,
     getKanjiRankTitle,
     setHomeTab,
-    hideHomeDockNotice,
-    handleHomeDockAction,
     updateStartDashboard,
     getCourseLabel,
     startGame,

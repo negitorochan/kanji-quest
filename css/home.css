@@ -654,9 +654,15 @@
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.home-mode-tab:hover {
+.home-mode-tab:hover:not(:disabled) {
   color: var(--ink);
   background: rgba(255, 255, 255, 0.72);
+}
+
+.home-mode-tab:disabled,
+.home-mode-tab[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.68;
 }
 
 .home-mode-tab.is-active {
@@ -687,202 +693,61 @@
   gap: 16px;
 }
 
-.home-soon-panel {
-  padding: 8px 0 4px;
-}
-
-.soon-card-inner {
-  padding: 24px 20px;
-  border-radius: var(--radius-md);
-  border: 1.5px dashed #b8d8ce;
-  background: linear-gradient(135deg, #ffffff 0%, #f5fbf8 100%);
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-.soon-pill {
-  display: inline-block;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: #92400e;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.soon-title {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 900;
-  color: var(--ink);
-}
-
-.soon-desc {
-  margin: 0;
-  max-width: 480px;
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--ink-muted);
-}
-
-.soon-back-btn {
-  margin-top: 4px;
-}
-
-/* 層3：コレクション＆図鑑ドックカード */
+/* 層3：漢字ずかん・問題集印刷・バージョンカード */
 .home-dock-card {
   background: var(--bg-card);
   border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 18px 22px;
+  padding: 14px 22px;
   box-shadow: var(--shadow-md);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
 }
 
-.home-dock-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+.home-dock-card .print-entry-bar {
+  padding-top: 0;
+  border-top: none;
 }
 
-.home-dock-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1.5px solid var(--border);
-  background: var(--bg-soft);
-  color: var(--ink);
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-}
-
-.home-dock-btn:hover {
-  transform: translateY(-2px);
-  border-color: #b8d8ce;
-  box-shadow: var(--shadow-sm);
-}
-
-.home-dock-btn.is-ready {
-  background: linear-gradient(135deg, #ffffff 0%, #ecf9f4 100%);
-  border-color: #9fd8c6;
-}
-
-.home-dock-btn.is-ready:hover {
-  border-color: var(--primary);
-}
-
-.home-dock-btn.is-active {
-  border-color: #f59e0b;
-  background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
-}
-
-.dock-head {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.dock-icon {
-  font-size: 20px;
-  line-height: 1;
-}
-
-.dock-badge {
-  font-size: 10px;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 999px;
-  letter-spacing: 0.03em;
-}
-
-.dock-badge.is-soon {
-  background: var(--accent-soft);
-  color: #92400e;
-}
-
-.dock-badge.is-ready {
-  background: var(--primary-soft);
-  color: var(--primary-dark);
-}
-
-.dock-title {
-  font-size: 14px;
-  font-weight: 900;
-  color: var(--ink);
-}
-
-.dock-meta {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-muted);
-}
-
-.home-dock-notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid #f3d57a;
-  background: #fffbeb;
-  color: #7c4700;
-  font-size: 13px;
-  line-height: 1.5;
-  animation: fadeSlideIn 0.16s ease-out;
-}
-
-.dock-notice-text {
-  flex: 1 1 240px;
-}
-
-.dock-notice-actions {
+.print-entry-actions {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dock-pokedex-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
-}
-
-.dock-notice-link {
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1.5px solid #e5b84b;
-  background: #ffffff;
-  color: #7c4700;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.dock-notice-link:hover {
-  background: var(--accent-soft);
-}
-
-.dock-notice-close {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 1px solid #e5c97b;
-  background: #ffffff;
-  color: #7c4700;
+  min-width: 180px;
+  padding: 10px 20px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #9fd8c6;
+  background: linear-gradient(135deg, #ffffff 0%, #ecf9f4 100%);
+  color: var(--ink);
   font-family: inherit;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.dock-pokedex-inline:hover {
+  transform: translateY(-1px);
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.dock-inline-meta {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--primary-dark);
+  border: 1px solid #bce4d7;
+  white-space: nowrap;
 }
 
 /* ---------- ホーム画面 レスポンシブ ---------- */
@@ -948,7 +813,6 @@
   }
   .mode-grid,
   .course-grid { grid-template-columns: 1fr; }
-  .home-dock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   .home-mode-tabs {
     gap: 4px;
@@ -960,7 +824,17 @@
   }
 
   .home-dock-card {
-    padding: 16px;
+    padding: 14px 16px;
+  }
+
+  .print-entry-actions {
+    width: 100%;
+  }
+
+  .dock-pokedex-inline,
+  .print-entry-btn {
+    flex: 1 1 140px;
+    min-width: 0;
   }
 
   .print-entry-bar {

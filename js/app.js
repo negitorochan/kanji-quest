@@ -64,14 +64,6 @@
 
     homeModeTabs: document.querySelectorAll(".home-mode-tab"),
     homePanelWrite: document.getElementById("home-panel-write"),
-    homePanelReading: document.getElementById("home-panel-reading"),
-    homePanelTracing: document.getElementById("home-panel-tracing"),
-    homeBackWriteBtns: document.querySelectorAll("[data-back-write-tab]"),
-    homeDockActionBtns: document.querySelectorAll("[data-dock-action]"),
-    homeDockNotice: document.getElementById("home-dock-notice"),
-    dockStampMeta: document.getElementById("dock-stamp-meta"),
-    dockBadgeMeta: document.getElementById("dock-badge-meta"),
-    dockThemeMeta: document.getElementById("dock-theme-meta"),
     dockPokedexMeta: document.getElementById("dock-pokedex-meta"),
 
     modeButtons: document.querySelectorAll(".mode-option"),
@@ -308,43 +300,14 @@
 
   // ---------- イベント登録 ----------
   function bindEvents() {
-    // チャレンジ方法（紙とえんぴつ / 手書き入力）選択
+    // 学習モードタブ選択（準備中 disabled タブは押下不可）
     if (KQ.el.homeModeTabs) {
       KQ.el.homeModeTabs.forEach((tabBtn) => {
         tabBtn.addEventListener("click", () => {
+          if (tabBtn.disabled || tabBtn.getAttribute("aria-disabled") === "true") return;
           KQ.setHomeTab(tabBtn.dataset.homeTab);
           tabBtn.blur();
         });
-      });
-    }
-    if (KQ.el.homeBackWriteBtns) {
-      KQ.el.homeBackWriteBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          KQ.setHomeTab("write");
-          btn.blur();
-        });
-      });
-    }
-    if (KQ.el.homeDockActionBtns) {
-      KQ.el.homeDockActionBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          KQ.handleHomeDockAction(btn.dataset.dockAction);
-        });
-      });
-    }
-    if (KQ.el.homeDockNotice) {
-      KQ.el.homeDockNotice.addEventListener("click", (e) => {
-        const closeTarget = e.target && e.target.closest ? e.target.closest("[data-dock-close]") : null;
-        if (closeTarget) {
-          KQ.sfx.modalClose();
-          KQ.hideHomeDockNotice();
-          return;
-        }
-        const openSettingsTarget = e.target && e.target.closest ? e.target.closest("[data-dock-open-settings]") : null;
-        if (openSettingsTarget) {
-          KQ.hideHomeDockNotice();
-          KQ.openSettingsModal();
-        }
       });
     }
 
@@ -1511,8 +1474,6 @@
       const mastered = KQ.getMasteredKanjiSet(pack);
       return KQ.getKanjiRankTitle(mastered.size, pack.kanjiList.length);
     },
-    handleDockAction: KQ.handleHomeDockAction,
-    hideDockNotice: KQ.hideHomeDockNotice,
     getDailyGoalProgress: () => {
       const summary = KQ.getStudySummary();
       const goal = KQ.DAILY_STAMP_GOAL || 5;
