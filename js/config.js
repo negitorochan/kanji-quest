@@ -5,14 +5,35 @@
 
   const HW = window.KANJI_HANDWRITING;
 
-  const APP_VERSION = "v2.5.2";
+  const APP_VERSION = "v2.6.0";
 
   const APP_UPDATED_AT = "2026.12.06";
 
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
+  const DAILY_STAMP_GOAL = 5; // 1日のスタンプ目標問題数
+
+  // 学習漢字達成数に応じたランク称号（学年表記ルール対応テンプレート）
+  const HOME_RANK_TITLES = [
+    { minRatio: 0, titleTpl: "🌱 {漢字|かんじ}みならい", shortTpl: "みならい" },
+    { minCount: 1, titleTpl: "🧭 {漢字|かんじ}たんけんか", shortTpl: "たんけんか" },
+    { minRatio: 0.15, titleTpl: "⚔️ {漢字|かんじ}チャレンジャー", shortTpl: "チャレンジャー" },
+    { minRatio: 0.35, titleTpl: "🛡️ {漢字|かんじ}ナイト", shortTpl: "ナイト" },
+    { minRatio: 0.6, titleTpl: "🌟 {漢字|かんじ}マイスター", shortTpl: "マイスター" },
+    { minRatio: 0.85, titleTpl: "👑 {漢字|かんじ}マスター", shortTpl: "マスター" },
+    { minRatio: 1, titleTpl: "🏆 グランドマスター", shortTpl: "グランドマスター" }
+  ];
 
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.6.0",
+      date: "2026.12.06",
+      title: "ホーム画面を3層ダッシュボードへ刷新＆CSSを5ファイルへ機能分割",
+      items: [
+        "ホーム画面を「上：きょうの冒険サマリー（称号・達成率％・連続学習・5問目標ドット）」「中：3モード学習スタート（漢字を書く・読みクイズ予告・なぞり練習予告）」「下：コレクション＆図鑑ドック」の3層レイアウトへ刷新しました。",
+        "約7,100行あった styles.css を役割別の5ファイル（css/base・home・play・modals・print）へ分割し、単一HTMLプレビューの自動結合ビルドも複数CSSに対応させました。"
+      ]
+    },
     {
       version: "v2.5.2",
       date: "2026.12.06",
@@ -603,6 +624,7 @@
   // ゲームセッション状態
   const state = {
     studyGrade: 4, // 現在の学習学年（1〜6）。トップ・メニュー・設定画面の漢字を1学年下（studyGrade - 1）までに自動調整
+    homeTab: "write", // ホーム画面の選択中モードタブ（"write" | "reading" | "tracing"）
     inputMode: "handwriting", // デフォルトは手書き入力（"handwriting" | "paper"）
     kanjiFontId: "klee", // デフォルトは手書き教科書風（Klee One）
     course: "general", // "general" | "review" | "prefecture" | "all"
@@ -751,6 +773,8 @@
     APP_VERSION,
     APP_UPDATED_AT,
     HW_INLINE_HISTORY_LIMIT,
+    DAILY_STAMP_GOAL,
+    HOME_RANK_TITLES,
     APP_CHANGELOG,
     STORAGE_KEY,
     GRADE_STORAGE_KEY,

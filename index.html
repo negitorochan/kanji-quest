@@ -16,7 +16,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&family=Noto+Sans+JP:wght@400..900&family=Yomogi&family=Yuji+Syuku&family=Yusei+Magic&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2.5.2" />
+  <link rel="stylesheet" href="css/base.css?v=2.6.0" />
+  <link rel="stylesheet" href="css/home.css?v=2.6.0" />
+  <link rel="stylesheet" href="css/play.css?v=2.6.0" />
+  <link rel="stylesheet" href="css/modals.css?v=2.6.0" />
+  <link rel="stylesheet" href="css/print.css?v=2.6.0" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -65,17 +69,21 @@
       </div>
     </header>
 
-    <!-- 1. スタート画面 -->
+    <!-- 1. スタート画面（3層ダッシュボード：冒険サマリー・3モード学習・コレクションドック） -->
     <main id="screen-start" class="screen">
-      <!-- 達成状況カード -->
-      <section class="dashboard-card">
+      <!-- 層1：きょうの冒険サマリー -->
+      <section class="dashboard-card home-hero-card" aria-label="きょうの冒険サマリー">
+        <div class="dash-top-row">
+          <button id="grade-switch-btn" class="grade-switch-btn" type="button" data-grade-title-tpl="{学年|がくねん}をかえる" title="学年をかえる">
+            <span aria-hidden="true">🎓</span>
+            <span id="grade-switch-label" data-grade-tpl="{学年|がくねん}をかえる：{小|しょう}4">学年をかえる：小4</span>
+            <span class="grade-switch-caret" aria-hidden="true">▾</span>
+          </button>
+          <span id="home-title-badge" class="home-title-badge" data-grade-tpl="🌱 {漢字|かんじ}みならい">🌱 漢字みならい</span>
+        </div>
+
         <div class="dash-head">
           <div class="dash-title-group">
-            <button id="grade-switch-btn" class="grade-switch-btn" type="button" data-grade-title-tpl="{学年|がくねん}をかえる" title="学年をかえる">
-              <span aria-hidden="true">🎓</span>
-              <span id="grade-switch-label" data-grade-tpl="{学年|がくねん}をかえる：{小|しょう}4">学年をかえる：小4</span>
-              <span class="grade-switch-caret" aria-hidden="true">▾</span>
-            </button>
             <h2 id="dash-title" class="dash-title" data-grade-tpl="{小|しょう}4{漢字|かんじ} マスターの{道|みち}">小4漢字 マスターの道</h2>
           </div>
           <button id="dash-mastery-btn" class="mastery-ring-box dash-link-box" type="button" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{開|ひら}く" title="漢字ずかんを開く">
@@ -84,27 +92,34 @@
           </button>
         </div>
 
-        <div class="progress-track dash-progress">
-          <div id="dash-kanji-bar" class="progress-fill"></div>
+        <div class="dash-progress-row">
+          <div class="progress-track dash-progress">
+            <div id="dash-kanji-bar" class="progress-fill"></div>
+          </div>
+          <span id="dash-kanji-pct" class="dash-progress-pct">0%</span>
         </div>
 
-        <div class="dash-stats-grid">
-          <button type="button" class="dash-stat is-remain" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{見|み}る" title="漢字ずかんを見る">
-            <span class="dash-stat-label" data-grade-tpl="のこり（{未出題|みしゅつだい}）">のこり（みしゅつだい）</span>
-            <strong id="stat-remain" class="dash-stat-val">400問</strong>
-          </button>
-          <button type="button" class="dash-stat is-solved" data-open-pokedex="solved" data-grade-title-tpl="クリア{済|ず}みの{問題|もんだい}を{見|み}る" title="クリアずみの問題を見る">
-            <span class="dash-stat-label" data-grade-tpl="⭕ クリア{済|ず}み">⭕ クリアずみ</span>
-            <strong id="stat-solved" class="dash-stat-val">0問</strong>
-          </button>
-          <button type="button" class="dash-stat is-review" data-open-pokedex="review" data-grade-title-tpl="にがてな{問題|もんだい}を{見|み}る" title="にがてな問題を見る">
-            <span class="dash-stat-label">🔁 にがて</span>
-            <strong id="stat-review" class="dash-stat-val">0問</strong>
-          </button>
-          <button type="button" class="dash-stat is-unlearned" data-open-pokedex="unlearned" data-grade-title-tpl="まだ{習|なら}っていないかもリストを{見|み}る" title="まだ習っていないかもリストを見る">
-            <span class="dash-stat-label" data-grade-tpl="🌱 まだ{習|なら}っていないかも">🌱 まだ習っていないかも</span>
-            <strong id="stat-unlearned" class="dash-stat-val">0問</strong>
-          </button>
+        <!-- 連続コンボ＆きょうの5問スタンプ目標（1回の問題数やコースをまたいで継続） -->
+        <div class="dash-combo-grid" aria-label="連続コンボと連続学習記録">
+          <div class="dash-combo-cell is-current">
+            <span class="dash-combo-label" data-grade-tpl="🔥 {現在|げんざい}のコンボ">🔥 げんざいのコンボ</span>
+            <strong id="stat-combo-current" class="dash-combo-val">0れんぞく</strong>
+          </div>
+          <div class="dash-combo-cell is-best">
+            <span class="dash-combo-label" data-grade-tpl="🏆 {過去|かこ}{最高|さいこう}コンボ">🏆 かこさいこうコンボ</span>
+            <strong id="stat-combo-best" class="dash-combo-val">0れんぞく</strong>
+          </div>
+          <div class="dash-combo-cell is-streak">
+            <span class="dash-combo-label" data-grade-tpl="📅 {連続|れんぞく}{学習|がくしゅう}">📅 れんぞくがくしゅう</span>
+            <strong id="stat-streak-days" class="dash-combo-val">0日れんぞく</strong>
+            <div id="home-daily-dots" class="daily-goal-dots" aria-label="きょうの5問もくひょう">
+              <span class="daily-goal-dot" data-goal-step="1" aria-hidden="true"></span>
+              <span class="daily-goal-dot" data-goal-step="2" aria-hidden="true"></span>
+              <span class="daily-goal-dot" data-goal-step="3" aria-hidden="true"></span>
+              <span class="daily-goal-dot" data-goal-step="4" aria-hidden="true"></span>
+              <span class="daily-goal-dot" data-goal-step="5" aria-hidden="true"></span>
+            </div>
+          </div>
         </div>
 
         <!-- 学習時間・といた問題数サマリー（クリックで学習分析グラフを開く） -->
@@ -131,93 +146,177 @@
           </div>
         </button>
 
-        <!-- 連続コンボ記録（1回の問題数やコースをまたいで継続） -->
-        <div class="dash-combo-grid" aria-label="連続コンボ記録">
-          <div class="dash-combo-cell is-current">
-            <span class="dash-combo-label" data-grade-tpl="🔥 {現在|げんざい}のコンボ">🔥 げんざいのコンボ</span>
-            <strong id="stat-combo-current" class="dash-combo-val">0れんぞく</strong>
+        <div class="dash-stats-grid">
+          <button type="button" class="dash-stat is-remain" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{見|み}る" title="漢字ずかんを見る">
+            <span class="dash-stat-label" data-grade-tpl="のこり（{未出題|みしゅつだい}）">のこり（みしゅつだい）</span>
+            <strong id="stat-remain" class="dash-stat-val">400問</strong>
+          </button>
+          <button type="button" class="dash-stat is-solved" data-open-pokedex="solved" data-grade-title-tpl="クリア{済|ず}みの{問題|もんだい}を{見|み}る" title="クリアずみの問題を見る">
+            <span class="dash-stat-label" data-grade-tpl="⭕ クリア{済|ず}み">⭕ クリアずみ</span>
+            <strong id="stat-solved" class="dash-stat-val">0問</strong>
+          </button>
+          <button type="button" class="dash-stat is-review" data-open-pokedex="review" data-grade-title-tpl="にがてな{問題|もんだい}を{見|み}る" title="にがてな問題を見る">
+            <span class="dash-stat-label">🔁 にがて</span>
+            <strong id="stat-review" class="dash-stat-val">0問</strong>
+          </button>
+          <button type="button" class="dash-stat is-unlearned" data-open-pokedex="unlearned" data-grade-title-tpl="まだ{習|なら}っていないかもリストを{見|み}る" title="まだ習っていないかもリストを見る">
+            <span class="dash-stat-label" data-grade-tpl="🌱 まだ{習|なら}っていないかも">🌱 まだ習っていないかも</span>
+            <strong id="stat-unlearned" class="dash-stat-val">0問</strong>
+          </button>
+        </div>
+      </section>
+
+      <!-- 層2：3モード学習スタート -->
+      <section class="config-card home-play-card" aria-label="学習モード選択と出題設定">
+        <div class="home-mode-tabs" role="tablist" aria-label="学習モード">
+          <button type="button" id="home-tab-write" class="home-mode-tab is-active" role="tab" aria-selected="true" aria-controls="home-panel-write" data-home-tab="write">
+            <span class="home-mode-tab-main" data-grade-tpl="✍️ {漢字|かんじ}を{書|か}く">✍️ 漢字を書く</span>
+          </button>
+          <button type="button" id="home-tab-reading" class="home-mode-tab is-soon" role="tab" aria-selected="false" aria-controls="home-panel-reading" data-home-tab="reading">
+            <span class="home-mode-tab-main" data-grade-tpl="📖 {読|よ}みクイズ">📖 読みクイズ</span>
+            <span class="tab-soon-tag">じゅんびちゅう</span>
+          </button>
+          <button type="button" id="home-tab-tracing" class="home-mode-tab is-soon" role="tab" aria-selected="false" aria-controls="home-panel-tracing" data-home-tab="tracing">
+            <span class="home-mode-tab-main" data-grade-tpl="✨ なぞり{練習|れんしゅう}">✨ なぞりれんしゅう</span>
+            <span class="tab-soon-tag">じゅんびちゅう</span>
+          </button>
+        </div>
+
+        <div id="home-panel-write" class="home-tab-panel" role="tabpanel" aria-labelledby="home-tab-write">
+          <div class="config-group">
+            <h3 class="config-label" data-grade-tpl="チャレンジ{方法|ほうほう}を えらぶ">チャレンジほうほうを えらぶ</h3>
+            <div class="mode-grid" role="radiogroup" aria-label="チャレンジ方法">
+              <button type="button" class="mode-option is-selected" data-mode="handwriting" aria-checked="true" role="radio">
+                <span class="mode-title" data-grade-tpl="✍️ {手書|てが}き{入力|にゅうりょく}（iPad・マウス）">✍️ 手書き入力（iPad・マウス）</span>
+                <span class="mode-meta" data-grade-tpl="{画面|がめん}に1{文字|もじ}ずつ{書|か}いて{自動|じどう}で{答|こた}え{合|あ}わせ">画面に1文字ずつ書いて自動で答え合わせ</span>
+              </button>
+              <button type="button" class="mode-option" data-mode="paper" aria-checked="false" role="radio">
+                <span class="mode-title" data-grade-tpl="✏️ {紙|かみ}とえんぴつ">✏️ 紙とえんぴつ</span>
+                <span class="mode-meta" data-grade-tpl="{紙|かみ}に{書|か}いて{目|め}でたしかめる">紙に書いて目でたしかめる</span>
+              </button>
+            </div>
           </div>
-          <div class="dash-combo-cell is-best">
-            <span class="dash-combo-label" data-grade-tpl="🏆 {過去|かこ}{最高|さいこう}コンボ">🏆 かこさいこうコンボ</span>
-            <strong id="stat-combo-best" class="dash-combo-val">0れんぞく</strong>
+
+          <div class="config-group">
+            <div class="config-label-row">
+              <h3 class="config-label" data-grade-tpl="{出題|しゅつだい}コースを えらぶ">出題コースを えらぶ</h3>
+              <button id="include-solved-switch" class="toggle-switch" type="button" role="switch" aria-checked="false">
+                <span class="toggle-switch-label" data-grade-tpl="クリア{済|ず}みの{問題|もんだい}もだす">クリアずみの問題もだす</span>
+                <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+              </button>
+            </div>
+            <div class="course-grid" role="radiogroup" aria-label="出題コース">
+              <button type="button" class="course-option is-selected" data-course="general" aria-checked="true" role="radio">
+                <span class="course-title" data-grade-tpl="✏️ {基本|きほん}の{熟語|じゅくご}">✏️ きほんのじゅくご</span>
+                <span class="course-meta" id="course-meta-general">のこり 0問</span>
+              </button>
+              <button type="button" class="course-option" data-course="review" aria-checked="false" role="radio">
+                <span class="course-title" data-grade-tpl="🔥 にがて{復習|ふくしゅう}">🔥 にがてふくしゅう</span>
+                <span class="course-meta" id="course-meta-review">0問</span>
+              </button>
+              <button type="button" class="course-option" data-course="prefecture" aria-checked="false" role="radio">
+                <span id="course-title-sub" class="course-title" data-grade-tpl="🗾 {都道府県|とどうふけん}・{地名|ちめい}">🗾 とどうふけん・地名</span>
+                <span class="course-meta" id="course-meta-prefecture">のこり 0問</span>
+              </button>
+              <button type="button" class="course-option" data-course="all" aria-checked="false" role="radio">
+                <span class="course-title" data-grade-tpl="📘 {全|ぜん}{問題|もんだい}ミックス">📘 全問題ミックス</span>
+                <span class="course-meta" id="course-meta-all">のこり 400問</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="config-group">
+            <h3 class="config-label" data-grade-tpl="1{回|かい}の{問題数|もんだいすう}">1回の問題数</h3>
+            <div class="count-grid" role="radiogroup" aria-label="問題数">
+              <button type="button" class="count-option" data-count="5" aria-checked="false" role="radio">
+                <strong data-grade-tpl="5{問|もん}">5問</strong>
+                <span>さくっと</span>
+              </button>
+              <button type="button" class="count-option is-selected" data-count="10" aria-checked="true" role="radio">
+                <strong data-grade-tpl="10{問|もん}">10問</strong>
+                <span>ちょうどいい</span>
+              </button>
+              <button type="button" class="count-option" data-count="20" aria-checked="false" role="radio">
+                <strong data-grade-tpl="20{問|もん}">20問</strong>
+                <span>たっぷり</span>
+              </button>
+            </div>
+          </div>
+
+          <p id="start-empty-notice" class="empty-notice hidden"></p>
+
+          <button id="start-btn" class="primary-btn start-btn has-key-hint" type="button">
+            <span data-grade-tpl="{問題|もんだい}をはじめる！ ▶">問題をはじめる！ ▶</span>
+            <kbd class="key-badge">Enter / Space</kbd>
+          </button>
+        </div>
+
+        <div id="home-panel-reading" class="home-tab-panel home-soon-panel hidden" role="tabpanel" aria-labelledby="home-tab-reading">
+          <div class="soon-card-inner">
+            <span class="soon-pill" data-grade-tpl="Phase 3（v2.7.0）で{登場|とうじょう}{予定|よてい}">Phase 3（v2.7.0）でとうじょうよてい</span>
+            <h3 class="soon-title" data-grade-tpl="📖 {漢字|かんじ}の「{読|よ}み」4{択|たく}スピードクイズ">📖 漢字の「読み」4たくスピードクイズ</h3>
+            <p class="soon-desc" data-grade-tpl="{小|しょう}4〜{小|しょう}6の{全|ぜん}1,200{問|もん}の{例文|れいぶん}から、{熟語|じゅくご}のよみがなをテンポよく{答|こた}えるモードです。コンボや{学習|がくしゅう}{時間|じかん}にも{記録|きろく}されます！">小4〜小6の全1,200問のれいぶんから、じゅくごのよみがなをテンポよく答えるモードです。コンボや学習時間にもきろくされます！</p>
+            <button type="button" class="secondary-btn soon-back-btn" data-back-write-tab="true" data-grade-tpl="✍️ {漢字|かんじ}を{書|か}くにもどる">✍️ 漢字を書くにもどる</button>
+          </div>
+        </div>
+
+        <div id="home-panel-tracing" class="home-tab-panel home-soon-panel hidden" role="tabpanel" aria-labelledby="home-tab-tracing">
+          <div class="soon-card-inner">
+            <span class="soon-pill" data-grade-tpl="Phase 3（v2.7.0）で{登場|とうじょう}{予定|よてい}">Phase 3（v2.7.0）でとうじょうよてい</span>
+            <h3 class="soon-title" data-grade-tpl="✨ うすいお{手本|てほん}「なぞり{書|が}き」{練習|れんしゅう}">✨ うすいお手本「なぞり書き」れんしゅう</h3>
+            <p class="soon-desc" data-grade-tpl="えらんでいる5{書体|しょたい}のお{手本|てほん}{漢字|かんじ}をうすくマスに{重|かさ}ねて、とめ・はね・バランスをなぞって{練習|れんしゅう}できるモードです！">えらんでいる5しょたいのお手本漢字をうすくマスにかさねて、とめ・はね・バランスをなぞってれんしゅうできるモードです！</p>
+            <button type="button" class="secondary-btn soon-back-btn" data-back-write-tab="true" data-grade-tpl="✍️ {漢字|かんじ}を{書|か}くにもどる">✍️ 漢字を書くにもどる</button>
           </div>
         </div>
       </section>
 
-      <!-- 出題設定カード -->
-      <section class="config-card">
-        <div class="config-group">
-          <h3 class="config-label" data-grade-tpl="チャレンジ{方法|ほうほう}を えらぶ">チャレンジほうほうを えらぶ</h3>
-          <div class="mode-grid" role="radiogroup" aria-label="チャレンジ方法">
-            <button type="button" class="mode-option is-selected" data-mode="handwriting" aria-checked="true" role="radio">
-              <span class="mode-title" data-grade-tpl="✍️ {手書|てが}き{入力|にゅうりょく}（iPad・マウス）">✍️ 手書き入力（iPad・マウス）</span>
-              <span class="mode-meta" data-grade-tpl="{画面|がめん}に1{文字|もじ}ずつ{書|か}いて{自動|じどう}で{答|こた}え{合|あ}わせ">画面に1文字ずつ書いて自動で答え合わせ</span>
-            </button>
-            <button type="button" class="mode-option" data-mode="paper" aria-checked="false" role="radio">
-              <span class="mode-title" data-grade-tpl="✏️ {紙|かみ}とえんぴつ">✏️ 紙とえんぴつ</span>
-              <span class="mode-meta" data-grade-tpl="{紙|かみ}に{書|か}いて{目|め}でたしかめる">紙に書いて目でたしかめる</span>
-            </button>
-          </div>
+      <!-- 層3：コレクション＆図鑑ドック＋印刷・バージョン -->
+      <section class="home-dock-card" aria-label="コレクションと図鑑">
+        <div class="home-dock-grid">
+          <button id="dock-stamp-btn" class="home-dock-btn is-soon" type="button" data-dock-action="stamp" data-grade-title-tpl="スタンプ{帳|ちょう}（つぎのアップデートで{登場|とうじょう}）" title="スタンプちょう">
+            <div class="dock-head">
+              <span class="dock-icon" aria-hidden="true">📅</span>
+              <span class="dock-badge is-soon">NEXT</span>
+            </div>
+            <strong class="dock-title" data-grade-tpl="スタンプ{帳|ちょう}">スタンプちょう</strong>
+            <span id="dock-stamp-meta" class="dock-meta" data-grade-tpl="0{日|にち}{連続|れんぞく}">0日れんぞく</span>
+          </button>
+
+          <button id="dock-badge-btn" class="home-dock-btn is-soon" type="button" data-dock-action="badge" data-grade-title-tpl="バッジ・{称号|しょうごう}（つぎのアップデートで{登場|とうじょう}）" title="バッジ・しょうごう">
+            <div class="dock-head">
+              <span class="dock-icon" aria-hidden="true">🏅</span>
+              <span class="dock-badge is-soon">NEXT</span>
+            </div>
+            <strong class="dock-title" data-grade-tpl="バッジ・{称号|しょうごう}">バッジ・しょうごう</strong>
+            <span id="dock-badge-meta" class="dock-meta" data-grade-tpl="みならい">みならい</span>
+          </button>
+
+          <button id="dock-theme-btn" class="home-dock-btn is-soon" type="button" data-dock-action="theme" data-grade-title-tpl="きせかえ（つぎのアップデートで{登場|とうじょう}）" title="きせかえ">
+            <div class="dock-head">
+              <span class="dock-icon" aria-hidden="true">🎨</span>
+              <span class="dock-badge is-soon">NEXT</span>
+            </div>
+            <strong class="dock-title">きせかえ</strong>
+            <span id="dock-theme-meta" class="dock-meta" data-grade-tpl="フォント5しゅ">フォント5しゅ</span>
+          </button>
+
+          <button id="dock-pokedex-btn" class="home-dock-btn is-ready" type="button" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{開|ひら}く" title="漢字ずかんを開く">
+            <div class="dock-head">
+              <span class="dock-icon" aria-hidden="true">📚</span>
+              <span class="dock-badge is-ready" data-grade-tpl="オープン">オープン</span>
+            </div>
+            <strong class="dock-title" data-grade-tpl="{漢字|かんじ}{図鑑|ずかん}">漢字ずかん</strong>
+            <span id="dock-pokedex-meta" class="dock-meta" data-grade-tpl="0 / 202{字|じ}">0 / 202字</span>
+          </button>
         </div>
 
-        <div class="config-group">
-          <div class="config-label-row">
-            <h3 class="config-label" data-grade-tpl="{出題|しゅつだい}コースを えらぶ">出題コースを えらぶ</h3>
-            <button id="include-solved-switch" class="toggle-switch" type="button" role="switch" aria-checked="false">
-              <span class="toggle-switch-label" data-grade-tpl="クリア{済|ず}みの{問題|もんだい}もだす">クリアずみの問題もだす</span>
-              <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
-            </button>
-          </div>
-          <div class="course-grid" role="radiogroup" aria-label="出題コース">
-            <button type="button" class="course-option is-selected" data-course="general" aria-checked="true" role="radio">
-              <span class="course-title" data-grade-tpl="✏️ {基本|きほん}の{熟語|じゅくご}">✏️ きほんのじゅくご</span>
-              <span class="course-meta" id="course-meta-general">のこり 0問</span>
-            </button>
-            <button type="button" class="course-option" data-course="review" aria-checked="false" role="radio">
-              <span class="course-title" data-grade-tpl="🔥 にがて{復習|ふくしゅう}">🔥 にがてふくしゅう</span>
-              <span class="course-meta" id="course-meta-review">0問</span>
-            </button>
-            <button type="button" class="course-option" data-course="prefecture" aria-checked="false" role="radio">
-              <span id="course-title-sub" class="course-title" data-grade-tpl="🗾 {都道府県|とどうふけん}・{地名|ちめい}">🗾 とどうふけん・地名</span>
-              <span class="course-meta" id="course-meta-prefecture">のこり 0問</span>
-            </button>
-            <button type="button" class="course-option" data-course="all" aria-checked="false" role="radio">
-              <span class="course-title" data-grade-tpl="📘 {全|ぜん}{問題|もんだい}ミックス">📘 全問題ミックス</span>
-              <span class="course-meta" id="course-meta-all">のこり 400問</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="config-group">
-          <h3 class="config-label" data-grade-tpl="1{回|かい}の{問題数|もんだいすう}">1回の問題数</h3>
-          <div class="count-grid" role="radiogroup" aria-label="問題数">
-            <button type="button" class="count-option" data-count="5" aria-checked="false" role="radio">
-              <strong data-grade-tpl="5{問|もん}">5問</strong>
-              <span>さくっと</span>
-            </button>
-            <button type="button" class="count-option is-selected" data-count="10" aria-checked="true" role="radio">
-              <strong data-grade-tpl="10{問|もん}">10問</strong>
-              <span>ちょうどいい</span>
-            </button>
-            <button type="button" class="count-option" data-count="20" aria-checked="false" role="radio">
-              <strong data-grade-tpl="20{問|もん}">20問</strong>
-              <span>たっぷり</span>
-            </button>
-          </div>
-        </div>
-
-        <p id="start-empty-notice" class="empty-notice hidden"></p>
-
-        <button id="start-btn" class="primary-btn start-btn has-key-hint" type="button">
-          <span data-grade-tpl="{問題|もんだい}をはじめる！ ▶">問題をはじめる！ ▶</span>
-          <kbd class="key-badge">Enter / Space</kbd>
-        </button>
+        <div id="home-dock-notice" class="home-dock-notice hidden" role="status" aria-live="polite"></div>
 
         <div class="print-entry-bar">
           <button id="open-print-mode-btn" class="print-entry-btn" type="button">
             <span data-grade-tpl="🖨️ {問題集|もんだいしゅう}{印刷|いんさつ}モード">🖨️ 問題集いんさつモード</span>
           </button>
-          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.5.2（2026.12.06）</button>
+          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.6.0（2026.12.06）</button>
         </div>
       </section>
     </main>
@@ -917,7 +1016,7 @@
         </section>
       </div>
       <div class="settings-version-foot">
-        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.5.2（2026.12.06）</button>
+        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.6.0（2026.12.06）</button>
         <button id="app-reload-btn" class="version-reload-btn" type="button" data-grade-tpl="🔄 さいしんばんにこうしん">🔄 さいしんばんにこうしん</button>
       </div>
     </div>
@@ -1059,24 +1158,24 @@
       </div>
       <div id="changelog-list" class="changelog-body"></div>
       <div class="changelog-foot">
-        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.5.2（2026.12.06）</span>
+        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.6.0（2026.12.06）</span>
         <button id="changelog-reload-btn" class="version-reload-btn" type="button" title="キャッシュを更新して最新版を再読み込みします">🔄 最新版に更新</button>
       </div>
     </div>
   </div>
 
-  <script src="questions_g4.js?v=2.5.2"></script>
-  <script src="questions_g5.js?v=2.5.2"></script>
-  <script src="questions_g6.js?v=2.5.2"></script>
-  <script src="handwriting.js?v=2.5.2"></script>
-  <script src="js/config.js?v=2.5.2"></script>
-  <script src="js/fonts.js?v=2.5.2"></script>
-  <script src="js/sound.js?v=2.5.2"></script>
-  <script src="js/storage.js?v=2.5.2"></script>
-  <script src="js/parent.js?v=2.5.2"></script>
-  <script src="js/play.js?v=2.5.2"></script>
-  <script src="js/print.js?v=2.5.2"></script>
-  <script src="js/pokedex.js?v=2.5.2"></script>
-  <script src="js/app.js?v=2.5.2"></script>
+  <script src="questions_g4.js?v=2.6.0"></script>
+  <script src="questions_g5.js?v=2.6.0"></script>
+  <script src="questions_g6.js?v=2.6.0"></script>
+  <script src="handwriting.js?v=2.6.0"></script>
+  <script src="js/config.js?v=2.6.0"></script>
+  <script src="js/fonts.js?v=2.6.0"></script>
+  <script src="js/sound.js?v=2.6.0"></script>
+  <script src="js/storage.js?v=2.6.0"></script>
+  <script src="js/parent.js?v=2.6.0"></script>
+  <script src="js/play.js?v=2.6.0"></script>
+  <script src="js/print.js?v=2.6.0"></script>
+  <script src="js/pokedex.js?v=2.6.0"></script>
+  <script src="js/app.js?v=2.6.0"></script>
 </body>
 </html>

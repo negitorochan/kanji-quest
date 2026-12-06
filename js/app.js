@@ -41,6 +41,8 @@
 
     dashKanjiCount: document.getElementById("dash-kanji-count"),
     dashKanjiTotal: document.getElementById("dash-kanji-total"),
+    dashKanjiPct: document.getElementById("dash-kanji-pct"),
+    homeTitleBadge: document.getElementById("home-title-badge"),
     dashTitle: document.getElementById("dash-title"),
     dashMasteryLabel: document.getElementById("dash-mastery-label"),
     dashKanjiBar: document.getElementById("dash-kanji-bar"),
@@ -57,6 +59,20 @@
     statSolvedTotal: document.getElementById("stat-solved-total"),
     statComboCurrent: document.getElementById("stat-combo-current"),
     statComboBest: document.getElementById("stat-combo-best"),
+    statStreakDays: document.getElementById("stat-streak-days"),
+    homeDailyDots: document.getElementById("home-daily-dots"),
+
+    homeModeTabs: document.querySelectorAll(".home-mode-tab"),
+    homePanelWrite: document.getElementById("home-panel-write"),
+    homePanelReading: document.getElementById("home-panel-reading"),
+    homePanelTracing: document.getElementById("home-panel-tracing"),
+    homeBackWriteBtns: document.querySelectorAll("[data-back-write-tab]"),
+    homeDockActionBtns: document.querySelectorAll("[data-dock-action]"),
+    homeDockNotice: document.getElementById("home-dock-notice"),
+    dockStampMeta: document.getElementById("dock-stamp-meta"),
+    dockBadgeMeta: document.getElementById("dock-badge-meta"),
+    dockThemeMeta: document.getElementById("dock-theme-meta"),
+    dockPokedexMeta: document.getElementById("dock-pokedex-meta"),
 
     modeButtons: document.querySelectorAll(".mode-option"),
     includeSolvedSwitch: document.getElementById("include-solved-switch"),
@@ -293,6 +309,45 @@
   // ---------- イベント登録 ----------
   function bindEvents() {
     // チャレンジ方法（紙とえんぴつ / 手書き入力）選択
+    if (KQ.el.homeModeTabs) {
+      KQ.el.homeModeTabs.forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+          KQ.setHomeTab(tabBtn.dataset.homeTab);
+          tabBtn.blur();
+        });
+      });
+    }
+    if (KQ.el.homeBackWriteBtns) {
+      KQ.el.homeBackWriteBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          KQ.setHomeTab("write");
+          btn.blur();
+        });
+      });
+    }
+    if (KQ.el.homeDockActionBtns) {
+      KQ.el.homeDockActionBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          KQ.handleHomeDockAction(btn.dataset.dockAction);
+        });
+      });
+    }
+    if (KQ.el.homeDockNotice) {
+      KQ.el.homeDockNotice.addEventListener("click", (e) => {
+        const closeTarget = e.target && e.target.closest ? e.target.closest("[data-dock-close]") : null;
+        if (closeTarget) {
+          KQ.sfx.modalClose();
+          KQ.hideHomeDockNotice();
+          return;
+        }
+        const openSettingsTarget = e.target && e.target.closest ? e.target.closest("[data-dock-open-settings]") : null;
+        if (openSettingsTarget) {
+          KQ.hideHomeDockNotice();
+          KQ.openSettingsModal();
+        }
+      });
+    }
+
     KQ.el.modeButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         KQ.state.inputMode = btn.dataset.mode === "handwriting" ? "handwriting" : "paper";
@@ -682,8 +737,9 @@
       const active = document.activeElement;
       const isInteractive = active && ["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA"].includes(active.tagName);
 
-      // 1. スタート画面：「もんだいを はじめる！」を実行
+      // 1. スタート画面：「もんだいを はじめる！」を実行（「漢字を書く」タブ選択時のみ）
       if (!KQ.el.screenStart.classList.contains("hidden")) {
+        if (KQ.state.homeTab !== "write") return;
         if (isInteractive && active !== KQ.el.startBtn) return;
         if (!KQ.el.startBtn.disabled) {
           e.preventDefault();
@@ -1444,6 +1500,29 @@
   window.KANJI_QUEST_HW_API = {
     getStrokeCount: (ch) => KQ.HW.getStandardStrokeCount(ch),
     evalChar: KQ.HW.evalChar
+  };
+
+  // ホーム画面3層ダッシュボード公開API
+  window.KANJI_QUEST_HOME_API = {
+    getHomeTab: () => KQ.state.homeTab,
+    setHomeTab: KQ.setHomeTab,
+    getRankTitle: () => {
+      const pack = KQ.getActiveGradePack();
+      const mastered = KQ.getMasteredKanjiSet(pack);
+      return KQ.getKanjiRankTitle(mastered.size, pack.kanjiList.length);
+    },
+    handleDockAction: KQ.handleHomeDockAction,
+    hideDockNotice: KQ.hideHomeDockNotice,
+    getDailyGoalProgress: () => {
+      const summary = KQ.getStudySummary();
+      const goal = KQ.DAILY_STAMP_GOAL || 5;
+      return {
+        todaySolved: summary.todaySolved,
+        goal,
+        streakDays: summary.streakDays,
+        cleared: summary.todaySolved >= goal
+      };
+    }
   };
 
   init();

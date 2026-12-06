@@ -85,13 +85,28 @@ function main() {
     iconCount++;
   }
 
-  // 4. styles.css?v=... をインライン <style> に展開（$ 特殊置換誤解釈防止のため関数置換を使用）
-  const styleLinkRe = /<link\s+rel="stylesheet"\s+href="styles\.css(?:\?[^"]*)?"\s*\/>/;
-  if (!styleLinkRe.test(html)) {
-    throw new Error("styles.css の <link> が見つかりません");
+  // 4. ローカルの <link rel="stylesheet" href="...css">（外部 https:// 以外）を記述順に結合して単一 <style> に展開
+  const localCssTagRe = /^[ \t]*<link\s+rel="stylesheet"\s+href="((?!https?:\/\/)[^"]+\.css)(?:\?[^"]*)?"\s*\/>[ \t]*$/gm;
+  const cssMatches = [...html.matchAll(localCssTagRe)];
+  if (cssMatches.length === 0) {
+    throw new Error("ローカルの CSS <link> が見つかりません");
   }
-  const stylesCss = fs.readFileSync(path.join(rootDir, "styles.css"), "utf8");
-  html = html.replace(styleLinkRe, () => `<style>\n${stylesCss}\n  </style>`);
+  const cssChunks = [];
+  const bundledCssFiles = [];
+  for (const cm of cssMatches) {
+    const relCssPath = cm[1].split("?")[0];
+    const absCssPath = path.join(rootDir, relCssPath);
+    if (!fs.existsSync(absCssPath)) {
+      throw new Error(`CSSファイルが見つかりません: ${absCssPath}`);
+    }
+    const cssCode = fs.readFileSync(absCssPath, "utf8");
+    cssChunks.push(`/* ===== ${relCssPath} ===== */\n${cssCode}`);
+    bundledCssFiles.push(relCssPath);
+  }
+  const bundledCss = cssChunks.join("\n\n");
+  const cssBlockStart = cssMatches[0].index;
+  const cssBlockEnd = cssMatches[cssMatches.length - 1].index + cssMatches[cssMatches.length - 1][0].length;
+  html = `${html.slice(0, cssBlockStart)}  <style>\n${bundledCss}\n  </style>${html.slice(cssBlockEnd)}`;
 
   // 5. ローカルの <script src="..."></script>（外部 https:// 以外）を記述順に連結
   const localScriptTagRe = /^[ \t]*<script\s+src="((?!https?:\/\/)[^"]+)"\s*><\/script>[ \t]*$/gm;
@@ -137,6 +152,7 @@ function main() {
   }
   const leftoverChecks = [
     /styles\.css\?v=/,
+    /href="css\//,
     /src="questions_/,
     /src="js\//,
     /src="handwriting\.js/,
@@ -153,7 +169,7 @@ function main() {
   const sizeKb = (Buffer.byteLength(html, "utf8") / 1024).toFixed(1);
   console.log(
     `[build-preview] 生成完了: ${outPath}\n` +
-      `  サイズ: ${sizeKb} KB / 結合アセット: CSS 1 + JS ${bundledFiles.length} (${bundledFiles.join(", ")}) + アイコン ${iconCount}`
+      `  サイズ: ${sizeKb} KB / 結合アセット: CSS ${bundledCssFiles.length} (${bundledCssFiles.join(", ")}) + JS ${bundledFiles.length} (${bundledFiles.join(", ")}) + アイコン ${iconCount}`
   );
 }
 

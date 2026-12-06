@@ -198,6 +198,8 @@
       destroyHandwritingPads();
     }
     if (target === "start") {
+      setHomeTab("write", { silent: true });
+      hideHomeDockNotice();
       updateStartDashboard();
     }
     // 画面遷移時に前のボタンにフォーカスが残ってEnter/Spaceが誤爆しないよう解除
@@ -208,7 +210,114 @@
     KQ.scrollToTop();
   }
 
-  // ---------- スタート画面の進捗反映 ----------
+  // ---------- スタート画面の進捗反映＆3層ホーム制御 ----------
+  function getKanjiRankTitle(masteredCount, totalCount) {
+    const count = Math.max(0, Number(masteredCount) || 0);
+    const total = Math.max(0, Number(totalCount) || 0);
+    const ratio = total > 0 ? count / total : 0;
+    const tiers = KQ.HOME_RANK_TITLES || [];
+    let currentIdx = 0;
+    for (let i = 0; i < tiers.length; i++) {
+      const t = tiers[i];
+      const matched = t.minCount !== undefined
+        ? count >= t.minCount
+        : (t.minRatio >= 1 ? (total > 0 && count >= total) : ratio >= t.minRatio);
+      if (matched) currentIdx = i;
+    }
+    const current = tiers[currentIdx] || { titleTpl: "🌱 {漢字|かんじ}みならい", shortTpl: "みならい" };
+    let nextRemaining = 0;
+    if (currentIdx + 1 < tiers.length && total > 0) {
+      const next = tiers[currentIdx + 1];
+      const nextNeed = next.minCount !== undefined
+        ? next.minCount
+        : (next.minRatio >= 1 ? total : Math.ceil(total * next.minRatio));
+      nextRemaining = Math.max(1, nextNeed - count);
+    }
+    return {
+      index: currentIdx,
+      titleTpl: current.titleTpl,
+      shortTpl: current.shortTpl,
+      nextRemaining
+    };
+  }
+
+  function setHomeTab(tab, opts) {
+    const validTab = tab === "reading" || tab === "tracing" ? tab : "write";
+    KQ.state.homeTab = validTab;
+    if (KQ.el.homeModeTabs) {
+      KQ.el.homeModeTabs.forEach((btn) => {
+        const active = btn.dataset.homeTab === validTab;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", String(active));
+      });
+    }
+    if (KQ.el.homePanelWrite) KQ.el.homePanelWrite.classList.toggle("hidden", validTab !== "write");
+    if (KQ.el.homePanelReading) KQ.el.homePanelReading.classList.toggle("hidden", validTab !== "reading");
+    if (KQ.el.homePanelTracing) KQ.el.homePanelTracing.classList.toggle("hidden", validTab !== "tracing");
+    if (!(opts && opts.silent)) {
+      KQ.sfx.click();
+    }
+  }
+
+  function hideHomeDockNotice() {
+    if (!KQ.el.homeDockNotice) return;
+    KQ.el.homeDockNotice.classList.add("hidden");
+    KQ.el.homeDockNotice.dataset.activeAction = "";
+    if (KQ.el.homeDockActionBtns) {
+      KQ.el.homeDockActionBtns.forEach((b) => b.classList.remove("is-active"));
+    }
+  }
+
+  function handleHomeDockAction(action) {
+    if (!KQ.el.homeDockNotice || !action) return;
+    const isSameOpen =
+      !KQ.el.homeDockNotice.classList.contains("hidden") &&
+      KQ.el.homeDockNotice.dataset.activeAction === action;
+    if (isSameOpen) {
+      KQ.sfx.modalClose();
+      hideHomeDockNotice();
+      return;
+    }
+
+    const pack = KQ.getActiveGradePack();
+    const masteredCount = KQ.getMasteredKanjiSet(pack).size;
+    const totalCount = pack.kanjiList.length;
+    const summary = KQ.getStudySummary();
+    const rank = getKanjiRankTitle(masteredCount, totalCount);
+    const goal = KQ.DAILY_STAMP_GOAL || 5;
+    const remainForGoal = Math.max(0, goal - summary.todaySolved);
+
+    let msgHtml = "";
+    let extraBtnHtml = "";
+    if (action === "stamp") {
+      const goalStatus = remainForGoal === 0
+        ? KQ.formatForGrade(`{今日|きょう}の${goal}{問|もん}クリア！`)
+        : KQ.formatForGrade(`{今日|きょう}あと${remainForGoal}{問|もん}でもくひょうクリア！`);
+      msgHtml = KQ.formatForGrade(`📅 <strong>スタンプ{帳|ちょう}</strong>（Phase 4で{登場|とうじょう}）：いま <strong>${summary.streakDays}{日|にち}{連続|れんぞく}</strong>・${goalStatus}`);
+    } else if (action === "badge") {
+      const nextMsg = rank.nextRemaining > 0
+        ? KQ.formatForGrade(`つぎの{称号|しょうごう}まであと <strong>${rank.nextRemaining}{字|じ}</strong>！`)
+        : KQ.formatForGrade(`さいこうランクを{達成|たっせい}しました！`);
+      msgHtml = KQ.formatForGrade(`🏅 <strong>バッジ・{称号|しょうごう}</strong>（Phase 4で{登場|とうじょう}）：いまは「<strong>${rank.titleTpl}</strong>」・${nextMsg}`);
+    } else if (action === "theme") {
+      const font = KQ.KANJI_FONTS.find((f) => f.id === KQ.state.kanjiFontId) || KQ.KANJI_FONTS[0];
+      msgHtml = KQ.formatForGrade(`🎨 <strong>きせかえ</strong>（Phase 4で{登場|とうじょう}）：いまのお{手本|てほん}は「<strong>${KQ.escapeHtml(KQ.formatForGrade(font.name))}</strong>」です。テーマ・ペンきせかえを{準備|じゅんび}ちゅう！`);
+      extraBtnHtml = `<button type="button" class="dock-notice-link" data-dock-open-settings="true">${KQ.formatForGrade("⚙️ フォントをえらぶ")}</button>`;
+    } else {
+      return;
+    }
+
+    KQ.el.homeDockNotice.innerHTML = `<div class="dock-notice-text">${msgHtml}</div><div class="dock-notice-actions">${extraBtnHtml}<button type="button" class="dock-notice-close" data-dock-close="true" aria-label="とじる">✕</button></div>`;
+    KQ.el.homeDockNotice.dataset.activeAction = action;
+    KQ.el.homeDockNotice.classList.remove("hidden");
+    if (KQ.el.homeDockActionBtns) {
+      KQ.el.homeDockActionBtns.forEach((btn) => {
+        btn.classList.toggle("is-active", btn.dataset.dockAction === action);
+      });
+    }
+    KQ.sfx.modalOpen();
+  }
+
   function updateStartDashboard() {
     const pack = KQ.getActiveGradePack();
     const mastered = KQ.getMasteredKanjiSet(pack);
@@ -226,6 +335,13 @@
     if (KQ.el.dashKanjiTotal) KQ.el.dashKanjiTotal.textContent = String(pack.kanjiList.length);
     const pct = pack.kanjiList.length > 0 ? Math.round((mastered.size / pack.kanjiList.length) * 100) : 0;
     KQ.el.dashKanjiBar.style.width = `${pct}%`;
+    if (KQ.el.dashKanjiPct) KQ.el.dashKanjiPct.textContent = `${pct}%`;
+
+    // ランク称号ピルの更新
+    const rank = getKanjiRankTitle(mastered.size, pack.kanjiList.length);
+    if (KQ.el.homeTitleBadge) {
+      KQ.el.homeTitleBadge.textContent = KQ.formatForGrade(rank.titleTpl);
+    }
 
     const qUnit = KQ.formatForGrade("{問|もん}");
     KQ.el.statRemain.textContent = `${unseenAll}${qUnit}`;
@@ -242,10 +358,30 @@
     if (KQ.el.statSolvedMonth) KQ.el.statSolvedMonth.textContent = `${timeSummary.monthSolved}${qUnit}`;
     if (KQ.el.statSolvedTotal) KQ.el.statSolvedTotal.textContent = `${timeSummary.totalSolved}${qUnit}`;
 
-    // ホーム画面の現在のコンボ数＆過去最高コンボ数を更新
+    // ホーム画面の現在のコンボ数＆過去最高コンボ数＆連続学習日数を更新
     const comboUnit = KQ.formatForGrade("{連続|れんぞく}");
+    const dayUnit = KQ.formatForGrade("{日|にち}");
     if (KQ.el.statComboCurrent) KQ.el.statComboCurrent.textContent = `${KQ.comboStore.currentCombo}${comboUnit}`;
     if (KQ.el.statComboBest) KQ.el.statComboBest.textContent = `${KQ.comboStore.bestCombo}${comboUnit}`;
+    if (KQ.el.statStreakDays) KQ.el.statStreakDays.textContent = `${timeSummary.streakDays}${dayUnit}${comboUnit}`;
+
+    // きょうの5問スタンプ目標ドット更新
+    const dailyGoal = KQ.DAILY_STAMP_GOAL || 5;
+    if (KQ.el.homeDailyDots) {
+      const filledCount = Math.min(dailyGoal, Math.max(0, timeSummary.todaySolved));
+      KQ.el.homeDailyDots.classList.toggle("is-goal-clear", filledCount >= dailyGoal);
+      const dots = KQ.el.homeDailyDots.querySelectorAll(".daily-goal-dot");
+      dots.forEach((dot, idx) => {
+        dot.classList.toggle("is-filled", idx < filledCount);
+      });
+    }
+
+    // 下段ドックのメタ表示更新
+    if (KQ.el.dockStampMeta) KQ.el.dockStampMeta.textContent = `${timeSummary.streakDays}${dayUnit}${comboUnit}`;
+    if (KQ.el.dockBadgeMeta) KQ.el.dockBadgeMeta.textContent = KQ.formatForGrade(rank.shortTpl);
+    if (KQ.el.dockPokedexMeta) {
+      KQ.el.dockPokedexMeta.textContent = `${mastered.size} / ${pack.kanjiList.length}${KQ.formatForGrade("{字|じ}")}`;
+    }
 
     const prefix = KQ.state.includeSolved ? KQ.formatForGrade("{対象|たいしょう} ") : "のこり ";
     KQ.el.courseMetaAll.textContent = `${prefix}${availAll}${qUnit}`;
@@ -1477,6 +1613,10 @@
     pushPlayHistoryGuard,
     handlePlayPopState,
     switchScreen,
+    getKanjiRankTitle,
+    setHomeTab,
+    hideHomeDockNotice,
+    handleHomeDockAction,
     updateStartDashboard,
     getCourseLabel,
     startGame,

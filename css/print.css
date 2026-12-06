@@ -1,0 +1,536 @@
+/* ==========================================================================
+   漢字クエスト A4プリント問題集・番号検索・印刷用スタイル
+   ========================================================================== */
+/* ==========================================================================
+   A4プリント作成＆問題集No検索画面
+   ========================================================================== */
+.print-card {
+  overflow: hidden;
+}
+
+.print-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--bg-soft);
+  border-bottom: 1.5px solid var(--border);
+}
+
+.print-tab-btn {
+  padding: 14px 12px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.print-tab-btn.is-active {
+  background: #ffffff;
+  color: var(--primary-dark);
+  border-bottom-color: var(--primary);
+}
+
+.print-pane {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.print-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.select-field {
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.generated-panel,
+.lookup-result-panel {
+  border-top: 1.5px dashed var(--border);
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.generated-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sheet-no-badge {
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  border: 1.5px solid #c5d2f7;
+}
+
+.sheet-no-badge strong {
+  font-size: 17px;
+  letter-spacing: 0.05em;
+}
+
+.gen-sheet-meta {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.generated-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sheet-preview-box {
+  background: #ffffff;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.preview-q-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+
+.preview-q-grid.is-single {
+  grid-template-columns: 1fr;
+}
+
+.preview-q-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-bottom: 1px dotted var(--border);
+  font-size: 14px;
+}
+
+.preview-q-text {
+  flex: 1;
+}
+
+.preview-q-num {
+  font-weight: 800;
+  color: var(--ink-muted);
+  margin-right: 4px;
+}
+
+.preview-q-target {
+  font-weight: 800;
+  color: var(--highlight-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.preview-boxes {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.preview-box-cell {
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid #9ca3af;
+  border-radius: 3px;
+  position: relative;
+}
+
+/* 検索フォーム */
+.lookup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lookup-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.lookup-input {
+  flex: 1;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.lookup-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: #ffffff;
+}
+
+.lookup-answer-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lookup-answer-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  border: 1.5px solid var(--border);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.lookup-answer-card.is-weak {
+  border-color: #f4a28c;
+  background: #fff7f5;
+}
+
+.lookup-num {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  min-width: 26px;
+}
+
+.lookup-kanji {
+  font-family: var(--font-kanji);
+  font-size: calc(26px * var(--font-kanji-scale, 1));
+  letter-spacing: var(--font-kanji-tracking, 0em);
+  font-weight: 700;
+  color: var(--primary-dark);
+  background: var(--primary-soft);
+  border: 1.5px solid var(--primary);
+  border-radius: 8px;
+  padding: 4px 10px;
+  flex-shrink: 0;
+  cursor: zoom-in;
+  line-height: 1.15;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.lookup-kanji:hover {
+  transform: scale(1.06);
+  box-shadow: 0 4px 12px rgba(31, 138, 112, 0.2);
+}
+
+.lookup-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.lookup-reading {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+
+.lookup-sentence {
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.weak-toggle-btn {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--ink-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.weak-toggle-btn:hover {
+  border-color: var(--danger);
+  color: #a93222;
+}
+
+.weak-toggle-btn.is-active {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: #b42318;
+}
+
+
+.history-answer-drawer {
+  border-top: 1.5px dashed var(--border);
+  padding-top: 12px;
+  animation: fadeSlideIn 0.2s ease;
+}
+
+/* 印刷ページ下部のホームに戻るバー */
+.print-bottom-bar {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+.print-home-btn {
+  max-width: 320px;
+  background: var(--bg-card);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+
+@media (max-width: 640px) {
+  .print-controls,
+  .preview-q-grid,
+  .lookup-answer-list { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   A4印刷専用レイアウト（@media print）
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0;
+    padding: 0;
+  }
+
+  .app-shell,
+  .modal-backdrop,
+  .ios-edge-blur-fix,
+  #confetti-canvas {
+    display: none !important;
+  }
+
+  #print-sheet-area {
+    display: block !important;
+    width: 100%;
+    padding: 0 2.5mm;
+    box-sizing: border-box;
+    color: #000000;
+    font-family: var(--font-ui);
+  }
+
+  .a4-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 2px solid #000000;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+  }
+
+  .a4-title {
+    margin: 0;
+    font-size: 16pt;
+    font-weight: 800;
+  }
+
+  .a4-sub {
+    margin: 2px 0 0;
+    font-size: 9pt;
+    color: #333333;
+  }
+
+  .a4-sheet-no {
+    border: 1.6pt solid #000000;
+    padding: 4px 10px;
+    font-size: 12pt;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+  }
+
+  .a4-meta-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 10pt;
+    margin-bottom: 12px;
+  }
+
+  .a4-name-line {
+    flex: 1;
+    border-bottom: 1px solid #000000;
+    padding-bottom: 2px;
+  }
+
+  .a4-score-box {
+    border: 1.2pt solid #000000;
+    padding: 3px 14px;
+    font-weight: 700;
+  }
+
+  /* 問題用紙グリッド（2列×10問＝20問がA4 1枚にぴったり収まる） */
+  .a4-q-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 8mm;
+    row-gap: 4.5mm;
+  }
+
+  .a4-q-grid.is-single {
+    grid-template-columns: 1fr;
+    row-gap: 6mm;
+  }
+
+  .a4-q-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    border-bottom: 0.6pt solid #cccccc;
+    padding: 0 0.5mm 4mm 0;
+    break-inside: avoid;
+  }
+
+  .a4-q-left {
+    flex: 1;
+    min-width: 0;
+    font-size: 9.8pt;
+    line-height: 1.45;
+  }
+
+  .a4-q-grid.is-single .a4-q-left {
+    font-size: 12pt;
+  }
+
+  .a4-q-num {
+    font-weight: 800;
+    margin-right: 4px;
+  }
+
+  .a4-q-target {
+    font-weight: 900;
+    text-decoration: underline;
+    text-decoration-thickness: 1.4pt;
+    text-underline-offset: 2pt;
+    padding: 0 2px;
+  }
+
+  /* 手書き用十字リーダー線つきマス目（右端切れを防ぐため幅と線幅を安定化） */
+  .a4-write-boxes {
+    display: flex;
+    gap: 1.5mm;
+    flex-shrink: 0;
+  }
+
+  .a4-box {
+    position: relative;
+    width: 12mm;
+    height: 12mm;
+    border: 1.2pt solid #000000;
+    box-sizing: border-box;
+  }
+
+  .a4-q-grid.is-single .a4-box {
+    width: 14.5mm;
+    height: 14.5mm;
+  }
+
+  .a4-box::before,
+  .a4-box::after {
+    content: "";
+    position: absolute;
+  }
+
+  .a4-box::before {
+    left: 50%;
+    top: 1mm;
+    bottom: 1mm;
+    border-left: 0.5pt dashed #999999;
+  }
+
+  .a4-box::after {
+    top: 50%;
+    left: 1mm;
+    right: 1mm;
+    border-top: 0.5pt dashed #999999;
+  }
+
+  /* 解答用紙グリッド */
+  .a4-ans-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    column-gap: 8mm;
+    row-gap: 4mm;
+  }
+
+  .a4-ans-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 0.6pt solid #cccccc;
+    padding-bottom: 3mm;
+    break-inside: avoid;
+  }
+
+  .a4-ans-num {
+    font-size: 10pt;
+    font-weight: 800;
+    min-width: 24px;
+  }
+
+  .a4-ans-kanji {
+    font-family: var(--font-kanji);
+    font-size: calc(18pt * var(--font-kanji-scale, 1));
+    letter-spacing: var(--font-kanji-tracking, 0em);
+    font-weight: var(--font-kanji-weight);
+    border: 1pt solid #000000;
+    padding: 2px 8px;
+    min-width: 22mm;
+    text-align: center;
+  }
+
+  .a4-ans-detail {
+    font-size: 8.8pt;
+    line-height: 1.35;
+  }
+
+  .a4-ans-reading {
+    font-weight: 700;
+  }
+
+  .a4-footer {
+    margin-top: 8mm;
+    text-align: right;
+    font-size: 8.5pt;
+    color: #444444;
+  }
+}
+
