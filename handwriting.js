@@ -41,6 +41,7 @@
     let activePointerType = "";
     let strokeStartOrigin = 0;
     let strokeDownPerfMs = 0;
+    let lastPointerActivityPerfMs = 0;
     let lastPointTime = -1;
     let logicalSize = 200;
     let dpr = 1;
@@ -98,12 +99,19 @@
 
     function isLikelyPalmTouch(e) {
       if (e.pointerType !== "touch") return false;
-      // 明らかに手のひら・小指側面とわかる広い接触面積を除外
-      if ((typeof e.width === "number" && e.width > 30) || (typeof e.height === "number" && e.height > 30)) {
+      const nowPerf = performance.now();
+      const sincePen = lastGlobalPenActiveAt > 0 ? nowPerf - lastGlobalPenActiveAt : Infinity;
+      // Apple Pencil で筆記中・別マスへ移動した直後（1.5秒以内）の手のひら・誤タッチを全マス共通で除外
+      if (sincePen < 1500) {
         return true;
       }
-      // Apple Pencil で筆記中・別マスへ移動した直後（1.5秒以内）の手のひらタッチを全マス共通で除外
-      if (lastGlobalPenActiveAt > 0 && performance.now() - lastGlobalPenActiveAt < 1500) {
+      // iPad/iPhone の通常の指タッチ（WebKitでは直径 35〜60px 前後になる）を誤除外しないよう、
+      // 明らかな手のひらベタ置き（ペン使用直後は 72px超、通常指入力時は 96px超）のみ除外
+      const palmThreshold = sincePen < 10000 ? 72 : 96;
+      if (
+        (typeof e.width === "number" && e.width > palmThreshold) ||
+        (typeof e.height === "number" && e.height > palmThreshold)
+      ) {
         return true;
       }
       return false;
@@ -169,23 +177,85 @@
       ctx.restore();
     }
 
+    function releaseCaptureSafe(pid) {
+      if (pid === null || pid === undefined) return;
+      try {
+        if (typeof canvas.hasPointerCapture === "function" && canvas.hasPointerCapture(pid)) {
+          canvas.releasePointerCapture(pid);
+        }
+      } catch (_) {}
+    }
+
+    // 進行中のストロークを安全に終了・確定（または破棄）してポインタロックを確実に解放
+    function concludeActiveStroke(mode) {
+      if (activePointerId === null && !currentStroke) return;
+      const prevId = activePointerId;
+      const prevType = activePointerType;
+      const stroke = currentStroke;
+      const nowPerf = performance.now();
+      if (prevType === "pen") lastGlobalPenActiveAt = nowPerf;
+      releaseCaptureSafe(prevId);
+
+      currentStroke = null;
+      activePointerId = null;
+      activePointerType = "";
+      lastPointerActivityPerfMs = 0;
+
+      if (stroke && stroke.length > 0 && mode !== "discard") {
+        const isCanceled = mode === "cancel";
+        const spanSq = strokeSpanSq(stroke);
+        const holdMs = Math.max(0, nowPerf - strokeDownPerfMs);
+        // iPadOS の誤ジェスチャーキャンセル時の極小ノイズ画（移動4px未満）は破棄
+        const isTinyCancelNoise = isCanceled && spanSq < 16;
+        // ペン使用直後（5秒以内）に指が一瞬かすった極短タップ（1点・18ms未満）のみ破棄（指入力時の意図した点画は保持）
+        const isAccidentalTouchTap =
+          prevType === "touch" &&
+          stroke.length === 1 &&
+          holdMs < 18 &&
+          lastGlobalPenActiveAt > 0 &&
+          nowPerf - lastGlobalPenActiveAt < 5000;
+
+        if (!isTinyCancelNoise && !isAccidentalTouchTap) {
+          strokes.push(stroke);
+        }
+      }
+      redraw();
+      onChange(strokes.length);
+    }
+
     function handlePointerDown(e) {
       if (disabled) return;
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      const nowPerf = performance.now();
+
       if (e.pointerType === "pen") {
-        lastGlobalPenActiveAt = performance.now();
+        lastGlobalPenActiveAt = nowPerf;
+        // 手のひらや指が先に画面へ着地していても、Apple Pencil が触れたら即座にペン描画を優先する
+        if (activePointerId !== null && activePointerType === "touch") {
+          concludeActiveStroke("discard");
+        }
       } else if (isLikelyPalmTouch(e)) {
-        e.preventDefault();
+        if (e.cancelable !== false) e.preventDefault();
         return;
       }
-      // 既に別のペン/指で描画中なら無視（iPadのパームリジェクション補助）
-      if (activePointerId !== null) return;
 
-      e.preventDefault();
+      if (activePointerId !== null) {
+        // iOS/iPadOS で pointerup が取りこぼされて詰まったゴーストポインタを自動回復
+        const staleMs = lastPointerActivityPerfMs > 0 ? nowPerf - lastPointerActivityPerfMs : 0;
+        if (activePointerId === e.pointerId || staleMs > 1200) {
+          concludeActiveStroke("commit");
+        } else {
+          // 現実に別指で描画中なら2本目以降を無視
+          return;
+        }
+      }
+
+      if (e.cancelable !== false) e.preventDefault();
       resize();
       activePointerId = e.pointerId;
       activePointerType = e.pointerType || "";
-      strokeDownPerfMs = performance.now();
+      strokeDownPerfMs = nowPerf;
+      lastPointerActivityPerfMs = nowPerf;
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch (_) {}
@@ -198,8 +268,10 @@
 
     function handlePointerMove(e) {
       if (disabled || activePointerId !== e.pointerId || !currentStroke) return;
-      e.preventDefault();
-      if (e.pointerType === "pen") lastGlobalPenActiveAt = performance.now();
+      if (e.cancelable !== false) e.preventDefault();
+      const nowPerf = performance.now();
+      lastPointerActivityPerfMs = nowPerf;
+      if (e.pointerType === "pen") lastGlobalPenActiveAt = nowPerf;
 
       // マスサイズに比例した最小距離閾値で過剰な微細ノイズ点を抑えつつ滑らかに記録
       const minStep = Math.max(2.0, logicalSize * 0.011);
@@ -221,61 +293,58 @@
     }
 
     function finishStroke(e) {
-      if (activePointerId !== e.pointerId || !currentStroke) return;
-      e.preventDefault();
-      const nowPerf = performance.now();
-      if (activePointerType === "pen") lastGlobalPenActiveAt = nowPerf;
-      try {
-        if (canvas.hasPointerCapture(e.pointerId)) {
-          canvas.releasePointerCapture(e.pointerId);
-        }
-      } catch (_) {}
-
-      const isCanceled = e.type === "pointercancel";
-      const spanSq = strokeSpanSq(currentStroke);
-      const holdMs = Math.max(0, nowPerf - strokeDownPerfMs);
-      // iPadOS の誤ジェスチャーキャンセル時の極小ノイズ画（移動4px未満）は破棄
-      const isTinyCancelNoise = isCanceled && spanSq < 16;
-      // ペン使用直後（5秒以内）に指が一瞬かすった極短タップ（1点・18ms未満）のみ破棄（指入力時の意図した点画は保持）
-      const isAccidentalTouchTap =
-        activePointerType === "touch" &&
-        currentStroke.length === 1 &&
-        holdMs < 18 &&
-        lastGlobalPenActiveAt > 0 &&
-        nowPerf - lastGlobalPenActiveAt < 5000;
-
-      if (!isTinyCancelNoise && !isAccidentalTouchTap) {
-        strokes.push(currentStroke);
+      if (activePointerId === null || activePointerId !== e.pointerId || !currentStroke) return;
+      if (e.type !== "lostpointercapture" && e.cancelable !== false) {
+        e.preventDefault();
       }
-      currentStroke = null;
-      activePointerId = null;
-      activePointerType = "";
-      redraw();
-      onChange(strokes.length);
+      concludeActiveStroke(e.type === "pointercancel" ? "cancel" : "commit");
     }
 
-    // iPad Safari での画面スクロール・ピンチ拡大・長押し選択を確実に防ぐ
+    function handleWindowPointerEnd(e) {
+      if (activePointerId === null || activePointerId !== e.pointerId || !currentStroke) return;
+      concludeActiveStroke(e.type === "pointercancel" ? "cancel" : "commit");
+    }
+
+    function handleWindowBlurOrHide() {
+      if (activePointerId !== null || currentStroke) {
+        concludeActiveStroke("commit");
+      }
+    }
+
+    // iPad/iPhone Safari での画面スクロール・ピンチ拡大・長押し選択を確実に防ぐ
     function blockTouch(e) {
-      if (!disabled) e.preventDefault();
+      if (!disabled && e.cancelable !== false) e.preventDefault();
     }
 
     canvas.addEventListener("pointerdown", handlePointerDown);
     canvas.addEventListener("pointermove", handlePointerMove);
     canvas.addEventListener("pointerup", finishStroke);
     canvas.addEventListener("pointercancel", finishStroke);
+    canvas.addEventListener("lostpointercapture", finishStroke);
     canvas.addEventListener("touchstart", blockTouch, { passive: false });
     canvas.addEventListener("touchmove", blockTouch, { passive: false });
     canvas.addEventListener("gesturestart", blockTouch, { passive: false });
     canvas.addEventListener("gesturechange", blockTouch, { passive: false });
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("pointerup", handleWindowPointerEnd);
+      window.addEventListener("pointercancel", handleWindowPointerEnd);
+      window.addEventListener("blur", handleWindowBlurOrHide);
+    }
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", handleWindowBlurOrHide);
+    }
 
     resize();
 
     return {
       resize,
       clear() {
+        releaseCaptureSafe(activePointerId);
         strokes.length = 0;
         currentStroke = null;
         activePointerId = null;
+        activePointerType = "";
+        lastPointerActivityPerfMs = 0;
         redraw();
         onChange(0);
       },
@@ -295,6 +364,7 @@
         return strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y, t: p.t })));
       },
       setStrokes(nextStrokes) {
+        releaseCaptureSafe(activePointerId);
         strokes.length = 0;
         if (Array.isArray(nextStrokes)) {
           for (let i = 0; i < nextStrokes.length; i++) {
@@ -303,6 +373,8 @@
         }
         currentStroke = null;
         activePointerId = null;
+        activePointerType = "";
+        lastPointerActivityPerfMs = 0;
         redraw();
         onChange(strokes.length);
       },
@@ -311,20 +383,37 @@
       },
       setDisabled(flag) {
         disabled = Boolean(flag);
+        if (disabled && (activePointerId !== null || currentStroke)) {
+          concludeActiveStroke("commit");
+        }
       },
       toDataURL() {
         // 答え合わせ比較用の高解像度画像（背景透明・筆跡くっきり）
         return canvas.toDataURL("image/png");
       },
       destroy() {
+        releaseCaptureSafe(activePointerId);
+        currentStroke = null;
+        activePointerId = null;
+        activePointerType = "";
+        lastPointerActivityPerfMs = 0;
         canvas.removeEventListener("pointerdown", handlePointerDown);
         canvas.removeEventListener("pointermove", handlePointerMove);
         canvas.removeEventListener("pointerup", finishStroke);
         canvas.removeEventListener("pointercancel", finishStroke);
+        canvas.removeEventListener("lostpointercapture", finishStroke);
         canvas.removeEventListener("touchstart", blockTouch);
         canvas.removeEventListener("touchmove", blockTouch);
         canvas.removeEventListener("gesturestart", blockTouch);
         canvas.removeEventListener("gesturechange", blockTouch);
+        if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+          window.removeEventListener("pointerup", handleWindowPointerEnd);
+          window.removeEventListener("pointercancel", handleWindowPointerEnd);
+          window.removeEventListener("blur", handleWindowBlurOrHide);
+        }
+        if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+          document.removeEventListener("visibilitychange", handleWindowBlurOrHide);
+        }
       }
     };
   }

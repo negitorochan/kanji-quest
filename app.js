@@ -5,11 +5,21 @@
   const DATA = window.KANJI_QUEST_DATA;
   const EXTRA_GRADE_DATA = window.KANJI_QUEST_GRADE_DATA || {};
   const HW = window.KANJI_HANDWRITING;
-  const APP_VERSION = "v2.0.0";
+  const APP_VERSION = "v2.0.1";
   const APP_UPDATED_AT = "2026.12.06";
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.0.1",
+      date: "2026.12.06",
+      title: "iPad・iPhoneでの指による手書き入力の不具合修正",
+      items: [
+        "iPadで指での手書き入力が反応せずペン入力のみ反応する不具合、およびiPhoneでまれに指入力が入らなくなる不具合を修正しました（指の接触サイズが手のひらと誤判定されていた基準を見直しました）。",
+        "描画中に画面端や枠外へ指が外れた場合でも入力が固まらないよう、ポインタ終了・自動復帰処理を強化しました。",
+        "Apple Pencil使用中（筆記直後）の手のひら誤タッチ防止およびペン優先割り込みは引き続き維持しています。"
+      ]
+    },
     {
       version: "v2.0.0",
       date: "2026.12.06",
