@@ -5,7 +5,7 @@
 
   const HW = window.KANJI_HANDWRITING;
 
-  const APP_VERSION = "v2.7.0";
+  const APP_VERSION = "v2.7.1";
 
   const APP_UPDATED_AT = "2026.12.08";
 
@@ -25,6 +25,16 @@
 
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.7.1",
+      date: "2026.12.08",
+      title: "🎨 モード別テーマカラー・難関4択・50音パネル入力を追加",
+      items: [
+        "学習モードに応じて画面全体のテーマカラー（漢字を書く：緑／読みクイズ：オレンジ／なぞり練習：青）が切り替わるようにしました。",
+        "読みクイズの4択を音訓シャッフル・類義熟語・1音変化の本格ひっかけ選択肢へ強化し、「4択クイズ」と「50音パネル入力（右上から『あいうえお』配列）」の2つのチャレンジ方法を選べるようにしました。",
+        "読みクイズの出題コース順を「漢字を書く」と統一し、読みクイズを終えてホームへ戻った時も選んだモードが維持されるよう改善しました。"
+      ]
+    },
     {
       version: "v2.7.0",
       date: "2026.12.08",
@@ -341,6 +351,8 @@
 
   const READING_STORAGE_KEY = "kanji_quest_g4_reading_v1";
 
+  const READING_MODE_STORAGE_KEY = "kanji_quest_g4_reading_mode_v1";
+
   const COMBO_STORAGE_KEY = "kanji_quest_g4_combo_v1";
 
   const COMBO_RECENT_WINDOW = 30; // 過去30問以内に同じ漢字が出題された場合はコンボ加算を抑止
@@ -644,10 +656,12 @@
     studyGrade: 4, // 現在の学習学年（1〜6）。トップ・メニュー・設定画面の漢字を1学年下（studyGrade - 1）までに自動調整
     homeTab: "write", // ホーム画面の選択中モードタブ（"write" | "reading" | "tracing"）
     quizMode: "write", // プレイ中のモード（"write" | "reading"）
-    readingCourse: "all", // 読みクイズの出題コース（"all" | "general" | "prefecture" | "review"）
+    readingInputMode: "choice", // 読みクイズのチャレンジ方法（"choice" | "kana"）
+    readingCourse: "general", // 読みクイズの出題コース（"general" | "review" | "prefecture" | "all"）
     readingCount: 10, // 読みクイズの1回問題数
     readingChoices: [], // 現在の読みクイズ4択配列
     readingSelectedIndex: -1, // 選択した選択肢インデックス（0〜3）
+    readingKanaInput: "", // 50音パネル入力中のひらがな文字列
     inputMode: "handwriting", // デフォルトは手書き入力（"handwriting" | "paper"）
     kanjiFontId: "klee", // デフォルトは手書き教科書風（Klee One）
     course: "general", // "general" | "review" | "prefecture" | "all"
@@ -814,6 +828,7 @@
     VOLUME_LEVEL_SCALES,
     STUDY_TIME_STORAGE_KEY,
     READING_STORAGE_KEY,
+    READING_MODE_STORAGE_KEY,
     COMBO_STORAGE_KEY,
     COMBO_RECENT_WINDOW,
     SHEET_SYNC_STORAGE_KEY,

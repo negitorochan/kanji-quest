@@ -85,6 +85,10 @@
       if (savedPencilVol !== null) {
         KQ.state.pencilVolumeLevel = KQ.clampVolumeLevel(savedPencilVol);
       }
+      const savedReadingMode = window.localStorage.getItem(KQ.READING_MODE_STORAGE_KEY);
+      if (savedReadingMode === "choice" || savedReadingMode === "kana") {
+        KQ.state.readingInputMode = savedReadingMode;
+      }
       const savedGrade = Number(window.localStorage.getItem(KQ.GRADE_STORAGE_KEY));
       if (Number.isInteger(savedGrade) && KQ.GRADE_PACKS[savedGrade]) {
         KQ.state.studyGrade = savedGrade;
@@ -1027,6 +1031,7 @@
       },
       prefs: {
         inputMode: KQ.state.inputMode,
+        readingInputMode: KQ.state.readingInputMode,
         kanjiFontId: KQ.state.kanjiFontId,
         soundEnabled: KQ.state.soundEnabled,
         sfxVolumeLevel: KQ.state.sfxVolumeLevel,
@@ -1130,6 +1135,10 @@
       if (data.prefs.inputMode === "handwriting" || data.prefs.inputMode === "paper") {
         KQ.state.inputMode = data.prefs.inputMode;
         try { window.localStorage.setItem(KQ.MODE_STORAGE_KEY, KQ.state.inputMode); } catch (_) {}
+      }
+      if (data.prefs.readingInputMode === "choice" || data.prefs.readingInputMode === "kana") {
+        KQ.state.readingInputMode = data.prefs.readingInputMode;
+        try { window.localStorage.setItem(KQ.READING_MODE_STORAGE_KEY, KQ.state.readingInputMode); } catch (_) {}
       }
       if (data.prefs.kanjiFontId) {
         KQ.state.kanjiFontId = KQ.normalizeKanjiFontId(data.prefs.kanjiFontId);

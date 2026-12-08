@@ -199,7 +199,8 @@
       if (KQ.el.readingStageArea) KQ.el.readingStageArea.classList.add("hidden");
     }
     if (target === "start") {
-      setHomeTab("write", { silent: true });
+      // 選択中の学習モード（書き／読み／なぞり）とテーマカラーをそのまま維持してホームへ戻る
+      setHomeTab(KQ.state.homeTab || "write", { silent: true });
       updateStartDashboard();
     }
     // 画面遷移時に前のボタンにフォーカスが残ってEnter/Spaceが誤爆しないよう解除
@@ -260,6 +261,9 @@
     }
     if (KQ.el.homePanelWrite) KQ.el.homePanelWrite.classList.toggle("hidden", targetTab !== "write");
     if (KQ.el.homePanelReading) KQ.el.homePanelReading.classList.toggle("hidden", targetTab !== "reading");
+    if (document && document.body) {
+      document.body.dataset.learningMode = targetTab;
+    }
     if (!(opts && opts.silent)) {
       KQ.sfx.click();
     }
@@ -334,6 +338,20 @@
       KQ.el.includeSolvedSwitch.classList.toggle("is-on", KQ.state.includeSolved);
       KQ.el.includeSolvedSwitch.setAttribute("aria-checked", String(KQ.state.includeSolved));
     }
+    if (KQ.el.courseButtons) {
+      KQ.el.courseButtons.forEach((b) => {
+        const active = b.dataset.course === KQ.state.course;
+        b.classList.toggle("is-selected", active);
+        b.setAttribute("aria-checked", String(active));
+      });
+    }
+    if (KQ.el.countButtons) {
+      KQ.el.countButtons.forEach((b) => {
+        const active = Number(b.dataset.count) === KQ.state.questionCount;
+        b.classList.toggle("is-selected", active);
+        b.setAttribute("aria-checked", String(active));
+      });
+    }
 
     const selectedAvailable = KQ.getAvailableQuestions(KQ.state.course).length;
     if (selectedAvailable === 0) {
@@ -375,6 +393,9 @@
     }
 
     KQ.state.quizMode = "write";
+    if (document && document.body) {
+      document.body.dataset.learningMode = "write";
+    }
     if (KQ.el.readingStageArea) KQ.el.readingStageArea.classList.add("hidden");
     if (KQ.el.questionBox) KQ.el.questionBox.classList.remove("hidden");
     if (KQ.el.beforeAnswerActions) KQ.el.beforeAnswerActions.classList.remove("hidden");

@@ -62,6 +62,7 @@
     homeModeTabs: document.querySelectorAll(".home-mode-tab"),
     homePanelWrite: document.getElementById("home-panel-write"),
     homePanelReading: document.getElementById("home-panel-reading"),
+    readingModeButtons: document.querySelectorAll(".reading-mode-option"),
     readingCourseButtons: document.querySelectorAll(".reading-course-option"),
     readingCourseTitleSub: document.getElementById("reading-course-title-sub"),
     readingMetaAll: document.getElementById("reading-meta-all"),
@@ -73,15 +74,15 @@
     readingStartBtn: document.getElementById("reading-start-btn"),
     dockPokedexMeta: document.getElementById("dock-pokedex-meta"),
 
-    modeButtons: document.querySelectorAll(".mode-option"),
+    modeButtons: Array.from(document.querySelectorAll(".mode-option")).filter((b) => !b.classList.contains("reading-mode-option")),
     includeSolvedSwitch: document.getElementById("include-solved-switch"),
-    courseButtons: document.querySelectorAll(".course-option"),
+    courseButtons: Array.from(document.querySelectorAll(".course-option")).filter((b) => !b.classList.contains("reading-course-option")),
     courseTitleSub: document.getElementById("course-title-sub"),
     courseMetaAll: document.getElementById("course-meta-all"),
     courseMetaGeneral: document.getElementById("course-meta-general"),
     courseMetaPrefecture: document.getElementById("course-meta-prefecture"),
     courseMetaReview: document.getElementById("course-meta-review"),
-    countButtons: document.querySelectorAll(".count-option"),
+    countButtons: Array.from(document.querySelectorAll(".count-option")).filter((b) => !b.classList.contains("reading-count-option")),
     startEmptyNotice: document.getElementById("start-empty-notice"),
     startBtn: document.getElementById("start-btn"),
     openPrintModeBtn: document.getElementById("open-print-mode-btn"),
@@ -145,8 +146,17 @@
     quitConfirmBubble: document.getElementById("quit-confirm-bubble"),
 
     readingStageArea: document.getElementById("reading-stage-area"),
+    readingStageTag: document.getElementById("reading-stage-tag"),
     readingSentence: document.getElementById("reading-sentence"),
     readingChoicesGrid: document.getElementById("reading-choices-grid"),
+    readingChoiceSubmitBtn: document.getElementById("reading-choice-submit-btn"),
+    readingKanaArea: document.getElementById("reading-kana-area"),
+    readingKanaDisplay: document.getElementById("reading-kana-display"),
+    readingKanaText: document.getElementById("reading-kana-text"),
+    readingKanaLen: document.getElementById("reading-kana-len"),
+    readingKanaPanel: document.getElementById("reading-kana-panel"),
+    readingKanaMods: document.getElementById("reading-kana-mods"),
+    readingKanaSubmitBtn: document.getElementById("reading-kana-submit-btn"),
     readingFeedbackBox: document.getElementById("reading-feedback-box"),
     readingNextBtn: document.getElementById("reading-next-btn"),
     readingNextBtnLabel: document.getElementById("reading-next-btn-label"),
@@ -348,32 +358,27 @@
       KQ.updateStartDashboard();
     });
 
-    // コース選択（選択後すぐにEnter/Spaceで開始できるようフォーカスを外す）
+    // コース選択（書き・読み共通で引き継ぐ。選択後すぐにEnter/Spaceで開始できるようフォーカスを外す）
     KQ.el.courseButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        KQ.state.course = btn.dataset.course;
-        KQ.el.courseButtons.forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle("is-selected", active);
-          b.setAttribute("aria-checked", String(active));
-        });
+        const nextCourse = btn.dataset.course || "general";
+        KQ.state.course = nextCourse;
+        KQ.state.readingCourse = nextCourse;
         btn.blur();
         KQ.sfx.click();
         KQ.updateStartDashboard();
       });
     });
 
-    // 問題数選択（選択後すぐにEnter/Spaceで開始できるようフォーカスを外す）
+    // 問題数選択（書き・読み共通で引き継ぐ。選択後すぐにEnter/Spaceで開始できるようフォーカスを外す）
     KQ.el.countButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        KQ.state.questionCount = Number(btn.dataset.count);
-        KQ.el.countButtons.forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle("is-selected", active);
-          b.setAttribute("aria-checked", String(active));
-        });
+        const nextCount = Number(btn.dataset.count) || 10;
+        KQ.state.questionCount = nextCount;
+        KQ.state.readingCount = nextCount;
         btn.blur();
         KQ.sfx.click();
+        KQ.updateStartDashboard();
       });
     });
 
@@ -568,23 +573,35 @@
 
     // クイズ開始（書き・読み）
     KQ.el.startBtn.addEventListener("click", () => KQ.startGame());
+    if (KQ.el.readingModeButtons) {
+      KQ.el.readingModeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          KQ.setReadingInputMode(btn.dataset.readingMode || "choice");
+          btn.blur();
+        });
+      });
+    }
     if (KQ.el.readingCourseButtons) {
       KQ.el.readingCourseButtons.forEach((btn) => {
         btn.addEventListener("click", () => {
-          KQ.state.readingCourse = btn.dataset.readingCourse || "all";
+          const nextCourse = btn.dataset.readingCourse || "general";
+          KQ.state.readingCourse = nextCourse;
+          KQ.state.course = nextCourse;
           btn.blur();
           KQ.sfx.click();
-          KQ.updateReadingStartUI();
+          KQ.updateStartDashboard();
         });
       });
     }
     if (KQ.el.readingCountButtons) {
       KQ.el.readingCountButtons.forEach((btn) => {
         btn.addEventListener("click", () => {
-          KQ.state.readingCount = Number(btn.dataset.readingCount) || 10;
+          const nextCount = Number(btn.dataset.readingCount) || 10;
+          KQ.state.readingCount = nextCount;
+          KQ.state.questionCount = nextCount;
           btn.blur();
           KQ.sfx.click();
-          KQ.updateReadingStartUI();
+          KQ.updateStartDashboard();
         });
       });
     }
@@ -595,8 +612,31 @@
       KQ.el.readingChoicesGrid.addEventListener("click", (e) => {
         const targetBtn = e.target && e.target.closest ? e.target.closest("[data-choice-index]") : null;
         if (!targetBtn || targetBtn.disabled) return;
-        KQ.submitReadingChoice(Number(targetBtn.dataset.choiceIndex));
+        KQ.selectReadingChoice(Number(targetBtn.dataset.choiceIndex));
       });
+    }
+    if (KQ.el.readingChoiceSubmitBtn) {
+      KQ.el.readingChoiceSubmitBtn.addEventListener("click", () => KQ.confirmReadingChoice());
+    }
+    if (KQ.el.readingKanaPanel) {
+      KQ.el.readingKanaPanel.addEventListener("click", (e) => {
+        const targetBtn = e.target && e.target.closest ? e.target.closest("[data-kana-char]") : null;
+        if (!targetBtn || targetBtn.disabled) return;
+        KQ.appendReadingKana(targetBtn.dataset.kanaChar);
+      });
+    }
+    if (KQ.el.readingKanaMods) {
+      KQ.el.readingKanaMods.addEventListener("click", (e) => {
+        const targetBtn = e.target && e.target.closest ? e.target.closest("[data-kana-action]") : null;
+        if (!targetBtn || targetBtn.disabled) return;
+        const action = targetBtn.dataset.kanaAction;
+        if (action === "backspace") KQ.backspaceReadingKana();
+        else if (action === "clear") KQ.clearReadingKana();
+        else KQ.transformReadingKana(action);
+      });
+    }
+    if (KQ.el.readingKanaSubmitBtn) {
+      KQ.el.readingKanaSubmitBtn.addEventListener("click", () => KQ.submitReadingKanaAnswer());
     }
     if (KQ.el.readingNextBtn) {
       KQ.el.readingNextBtn.addEventListener("click", () => KQ.proceedReadingNext());
@@ -743,12 +783,26 @@
       if (!KQ.el.manageModal.classList.contains("hidden")) return;
       if (!KQ.el.zoomModal.classList.contains("hidden")) return;
 
-      // プレイ画面での読みクイズ 1〜4 キー直接選択（未回答時のみ）
+      // プレイ画面での読みクイズ キー操作（4択: 1〜4で選択 / 50音入力: Backspace・Enter）
       if (KQ.el.screenStart.classList.contains("hidden") && !KQ.el.screenPlay.classList.contains("hidden")) {
-        if (KQ.state.quizMode === "reading" && !KQ.state.answered && /^[1-4]$/.test(e.key)) {
-          e.preventDefault();
-          KQ.submitReadingChoice(Number(e.key) - 1);
-          return;
+        if (KQ.state.quizMode === "reading" && !KQ.state.answered) {
+          if (KQ.state.readingInputMode === "choice" && /^[1-4]$/.test(e.key)) {
+            e.preventDefault();
+            KQ.selectReadingChoice(Number(e.key) - 1);
+            return;
+          }
+          if (KQ.state.readingInputMode === "kana") {
+            if (e.key === "Backspace") {
+              e.preventDefault();
+              KQ.backspaceReadingKana();
+              return;
+            }
+            if (e.key === "Enter" && KQ.state.readingKanaInput) {
+              e.preventDefault();
+              KQ.submitReadingKanaAnswer();
+              return;
+            }
+          }
         }
       }
 
@@ -781,12 +835,22 @@
       if (!KQ.el.screenPlay.classList.contains("hidden")) {
         if (KQ.state.transitioning || KQ.state.hwRecognizing) return;
         if (KQ.state.quizMode === "reading") {
+          if (!KQ.state.answered) {
+            if (KQ.state.readingInputMode === "choice" && KQ.state.readingSelectedIndex >= 0) {
+              const isOtherChoiceBtn =
+                isInteractive &&
+                active !== KQ.el.readingChoiceSubmitBtn &&
+                !(active.classList && active.classList.contains("reading-choice-btn"));
+              if (isOtherChoiceBtn) return;
+              e.preventDefault();
+              KQ.confirmReadingChoice();
+            }
+            return;
+          }
           const isOtherReadingBtn = isInteractive && active !== KQ.el.readingNextBtn;
           if (isOtherReadingBtn) return;
-          if (KQ.state.answered) {
-            e.preventDefault();
-            KQ.proceedReadingNext();
-          }
+          e.preventDefault();
+          KQ.proceedReadingNext();
           return;
         }
         const isOtherButton =
@@ -1321,6 +1385,7 @@
     KQ.syncParentAuthUI();
     KQ.initPwaSupport();
     bindEvents();
+    KQ.setHomeTab(KQ.state.homeTab || "write", { silent: true });
     KQ.updateStartDashboard();
     // オンライン共通5書体（Klee One / Yuji Syuku / Yomogi / Yusei Magic / BIZ UDPGothic）の読み込み＆自動中央揃えキャリブレーション
     KQ.ensureKanjiFontsLoaded();
@@ -1568,20 +1633,34 @@
   window.KANJI_QUEST_READING_API = {
     buildChoices: KQ.buildReadingChoices,
     start: KQ.startReadingQuiz,
+    selectChoice: KQ.selectReadingChoice,
+    confirmChoice: KQ.confirmReadingChoice,
     submitChoice: KQ.submitReadingChoice,
+    submitKanaAnswer: KQ.submitReadingKanaAnswer,
+    appendKana: KQ.appendReadingKana,
+    transformKana: KQ.transformReadingKana,
+    backspaceKana: KQ.backspaceReadingKana,
+    clearKana: KQ.clearReadingKana,
+    getKanaLayout: () => KQ.KANA_PANEL_ROWS.map((r) => r.slice()),
     next: KQ.proceedReadingNext,
     getProgress: () => ({
       solvedIds: Array.from(KQ.readingProgress.solvedIds),
       reviewIds: Array.from(KQ.readingProgress.reviewIds)
     }),
     getAvailableQuestions: KQ.getAvailableReadingQuestions,
+    getInputMode: () => KQ.state.readingInputMode,
+    setInputMode: KQ.setReadingInputMode,
     setCourse: (c) => {
-      KQ.state.readingCourse = c || "all";
-      KQ.updateReadingStartUI();
+      const nextCourse = c || "general";
+      KQ.state.readingCourse = nextCourse;
+      KQ.state.course = nextCourse;
+      KQ.updateStartDashboard();
     },
     setCount: (n) => {
-      KQ.state.readingCount = Number(n) || 10;
-      KQ.updateReadingStartUI();
+      const nextCount = Number(n) || 10;
+      KQ.state.readingCount = nextCount;
+      KQ.state.questionCount = nextCount;
+      KQ.updateStartDashboard();
     }
   };
 

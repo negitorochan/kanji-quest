@@ -16,11 +16,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&family=Noto+Sans+JP:wght@400..900&family=Yomogi&family=Yuji+Syuku&family=Yusei+Magic&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/base.css?v=2.7.0" />
-  <link rel="stylesheet" href="css/home.css?v=2.7.0" />
-  <link rel="stylesheet" href="css/play.css?v=2.7.0" />
-  <link rel="stylesheet" href="css/modals.css?v=2.7.0" />
-  <link rel="stylesheet" href="css/print.css?v=2.7.0" />
+  <link rel="stylesheet" href="css/base.css?v=2.7.1" />
+  <link rel="stylesheet" href="css/home.css?v=2.7.1" />
+  <link rel="stylesheet" href="css/play.css?v=2.7.1" />
+  <link rel="stylesheet" href="css/modals.css?v=2.7.1" />
+  <link rel="stylesheet" href="css/print.css?v=2.7.1" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -247,23 +247,37 @@
 
         <div id="home-panel-reading" class="home-tab-panel hidden" role="tabpanel" aria-labelledby="home-tab-reading">
           <div class="config-group">
+            <h3 class="config-label" data-grade-tpl="チャレンジ{方法|ほうほう}を えらぶ">チャレンジ方法を えらぶ</h3>
+            <div class="mode-grid" role="radiogroup" aria-label="読みクイズのチャレンジ方法">
+              <button type="button" class="reading-mode-option mode-option is-selected" data-reading-mode="choice" aria-checked="true" role="radio">
+                <span class="mode-title" data-grade-tpl="🔘 4{択|たく}クイズ">🔘 4択クイズ</span>
+                <span class="mode-meta" data-grade-tpl="4つの よみから さっと えらぶ">4つの よみから さっと えらぶ</span>
+              </button>
+              <button type="button" class="reading-mode-option mode-option" data-reading-mode="kana" aria-checked="false" role="radio">
+                <span class="mode-title" data-grade-tpl="⌨️ 50{音|おん}パネル{入力|にゅうりょく}">⌨️ 50音パネル入力</span>
+                <span class="mode-meta" data-grade-tpl="50{音|おん}パネルで じぶんで うつ">50音パネルで じぶんで うつ</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="config-group">
             <h3 class="config-label" data-grade-tpl="{出題|しゅつだい}コースを えらぶ">出題コースを えらぶ</h3>
             <div class="course-grid" role="radiogroup" aria-label="読みクイズの出題コース">
-              <button type="button" class="reading-course-option course-option is-selected" data-reading-course="all" aria-checked="true" role="radio">
-                <span class="course-title" data-grade-tpl="📘 {全|ぜん}{問題|もんだい}ミックス">📘 全問題ミックス</span>
-                <span class="course-meta" id="reading-meta-all">全 400問</span>
-              </button>
-              <button type="button" class="reading-course-option course-option" data-reading-course="general" aria-checked="false" role="radio">
+              <button type="button" class="reading-course-option course-option is-selected" data-reading-course="general" aria-checked="true" role="radio">
                 <span class="course-title" data-grade-tpl="✏️ {基本|きほん}の{熟語|じゅくご}">✏️ きほんのじゅくご</span>
                 <span class="course-meta" id="reading-meta-general">全 0問</span>
+              </button>
+              <button type="button" class="reading-course-option course-option" data-reading-course="review" aria-checked="false" role="radio">
+                <span class="course-title" data-grade-tpl="🔥 にがて{復習|ふくしゅう}">🔥 にがてふくしゅう</span>
+                <span class="course-meta" id="reading-meta-review">0問</span>
               </button>
               <button type="button" class="reading-course-option course-option" data-reading-course="prefecture" aria-checked="false" role="radio">
                 <span id="reading-course-title-sub" class="course-title" data-grade-tpl="🗾 {都道府県|とどうふけん}・{地名|ちめい}">🗾 とどうふけん・地名</span>
                 <span class="course-meta" id="reading-meta-sub">全 0問</span>
               </button>
-              <button type="button" class="reading-course-option course-option" data-reading-course="review" aria-checked="false" role="radio">
-                <span class="course-title" data-grade-tpl="🔥 にがて{復習|ふくしゅう}">🔥 にがてふくしゅう</span>
-                <span class="course-meta" id="reading-meta-review">0問</span>
+              <button type="button" class="reading-course-option course-option" data-reading-course="all" aria-checked="false" role="radio">
+                <span class="course-title" data-grade-tpl="📘 {全|ぜん}{問題|もんだい}ミックス">📘 全問題ミックス</span>
+                <span class="course-meta" id="reading-meta-all">全 400問</span>
               </button>
             </div>
           </div>
@@ -308,7 +322,7 @@
               <span data-grade-tpl="🖨️ {問題集|もんだいしゅう}{印刷|いんさつ}モード">🖨️ 問題集いんさつモード</span>
             </button>
           </span>
-          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.7.0（2026.12.08）</button>
+          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.7.1（2026.12.08）</button>
         </div>
       </section>
     </main>
@@ -472,7 +486,7 @@
           </div>
         </div>
 
-        <!-- 読みクイズ専用ステージ（4択スピードクイズ） -->
+        <!-- 読みクイズ専用ステージ（4択・50音パネル入力切替） -->
         <div id="reading-stage-area" class="reading-stage-area hidden">
           <div class="question-meta">
             <span id="reading-stage-tag" class="question-tag" data-grade-tpl="📖 あかわくの{漢字|かんじ}の よみがなを えらぼう">📖 あかわくの漢字の よみがなを えらぼう</span>
@@ -480,8 +494,40 @@
           <div class="reading-sentence-box">
             <p id="reading-sentence" class="reading-sentence"></p>
           </div>
-          <div id="reading-choices-grid" class="reading-choices-grid" role="group" aria-label="読みの選択肢"></div>
           <div id="reading-feedback-box" class="reading-feedback-box hidden" role="status" aria-live="polite"></div>
+          <div id="reading-choices-grid" class="reading-choices-grid" role="group" aria-label="読みの選択肢"></div>
+          <button id="reading-choice-submit-btn" class="primary-btn reading-choice-submit-btn has-key-hint hidden" type="button" disabled>
+            <span id="reading-choice-submit-label" data-grade-tpl="🔍 こたえあわせ">🔍 こたえあわせ</span>
+            <kbd class="key-badge">Enter / Space</kbd>
+          </button>
+          <div id="reading-kana-area" class="reading-kana-area hidden">
+            <div id="reading-kana-display" class="reading-kana-display" role="status" aria-live="polite" aria-label="入力中のよみがな">
+              <span id="reading-kana-text" class="reading-kana-text is-empty">したのパネルで よみがなをうとう</span>
+              <span id="reading-kana-len" class="reading-kana-len">0もじ</span>
+            </div>
+            <div class="kana-board">
+              <div id="reading-kana-panel" class="kana-panel-grid" role="group" aria-label="50音パネル"></div>
+              <div id="reading-kana-mods" class="kana-ops-col" role="group" aria-label="きごう・さくじょ">
+                <button type="button" class="kana-mod-btn is-action" data-kana-action="backspace">1もじけす</button>
+                <button type="button" class="kana-mod-btn is-action" data-kana-action="clear">ぜんぶけす</button>
+                <button type="button" class="kana-mod-btn is-mark is-dakuten" data-kana-action="dakuten" aria-label="だくてん">
+                  <svg class="kana-mark-svg" viewBox="0 0 40 40" width="30" height="30" aria-hidden="true">
+                    <path d="M10 9 L16 24 M23 9 L29 24" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" fill="none" />
+                  </svg>
+                </button>
+                <button type="button" class="kana-mod-btn is-mark is-handakuten" data-kana-action="handakuten" aria-label="はんだくてん">
+                  <svg class="kana-mark-svg" viewBox="0 0 40 40" width="30" height="30" aria-hidden="true">
+                    <circle cx="20" cy="20" r="11" stroke="currentColor" stroke-width="5.2" fill="none" />
+                  </svg>
+                </button>
+                <span class="kana-ops-spacer" aria-hidden="true"></span>
+              </div>
+            </div>
+            <button id="reading-kana-submit-btn" class="primary-btn reading-kana-submit-btn has-key-hint" type="button">
+              <span id="reading-kana-submit-label" data-grade-tpl="🔍 こたえあわせ">🔍 こたえあわせ</span>
+              <kbd class="key-badge">Enter</kbd>
+            </button>
+          </div>
           <button id="reading-next-btn" class="primary-btn reading-next-btn has-key-hint hidden" type="button">
             <span id="reading-next-btn-label" data-grade-tpl="つぎの{問題|もんだい}へ すすむ">つぎの問題へ すすむ</span>
             <kbd class="key-badge">Enter / Space</kbd>
@@ -1166,25 +1212,25 @@
       </div>
       <div id="changelog-list" class="changelog-body"></div>
       <div class="changelog-foot">
-        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.7.0（2026.12.08）</span>
+        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.7.1（2026.12.08）</span>
         <button id="changelog-reload-btn" class="version-reload-btn" type="button" title="キャッシュを更新して最新版を再読み込みします">🔄 最新版に更新</button>
       </div>
     </div>
   </div>
 
-  <script src="questions_g4.js?v=2.7.0"></script>
-  <script src="questions_g5.js?v=2.7.0"></script>
-  <script src="questions_g6.js?v=2.7.0"></script>
-  <script src="handwriting.js?v=2.7.0"></script>
-  <script src="js/config.js?v=2.7.0"></script>
-  <script src="js/fonts.js?v=2.7.0"></script>
-  <script src="js/sound.js?v=2.7.0"></script>
-  <script src="js/storage.js?v=2.7.0"></script>
-  <script src="js/parent.js?v=2.7.0"></script>
-  <script src="js/play.js?v=2.7.0"></script>
-  <script src="js/reading_quiz.js?v=2.7.0"></script>
-  <script src="js/print.js?v=2.7.0"></script>
-  <script src="js/pokedex.js?v=2.7.0"></script>
-  <script src="js/app.js?v=2.7.0"></script>
+  <script src="questions_g4.js?v=2.7.1"></script>
+  <script src="questions_g5.js?v=2.7.1"></script>
+  <script src="questions_g6.js?v=2.7.1"></script>
+  <script src="handwriting.js?v=2.7.1"></script>
+  <script src="js/config.js?v=2.7.1"></script>
+  <script src="js/fonts.js?v=2.7.1"></script>
+  <script src="js/sound.js?v=2.7.1"></script>
+  <script src="js/storage.js?v=2.7.1"></script>
+  <script src="js/parent.js?v=2.7.1"></script>
+  <script src="js/play.js?v=2.7.1"></script>
+  <script src="js/reading_quiz.js?v=2.7.1"></script>
+  <script src="js/print.js?v=2.7.1"></script>
+  <script src="js/pokedex.js?v=2.7.1"></script>
+  <script src="js/app.js?v=2.7.1"></script>
 </body>
 </html>

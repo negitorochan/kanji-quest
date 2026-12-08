@@ -4,10 +4,12 @@
 /* ---------- スタート画面：ダッシュボード ---------- */
 .dashboard-card {
   padding: 20px 22px;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fbf9 100%);
+  background: linear-gradient(180deg, #ffffff 0%, var(--mode-card-tint) 100%);
+  border-color: var(--mode-border-accent);
   display: flex;
   flex-direction: column;
   gap: 12px;
+  transition: background 0.22s ease, border-color 0.22s ease;
 }
 
 .dash-head {
@@ -42,7 +44,7 @@
   gap: 5px;
   padding: 4px 11px;
   border-radius: 999px;
-  border: 1.5px solid #bce4d7;
+  border: 1.5px solid var(--mode-border-accent);
   background: #ffffff;
   color: var(--primary-dark);
   font-family: inherit;
@@ -443,7 +445,7 @@
 .course-option:hover,
 .count-option:hover {
   transform: translateY(-1px);
-  border-color: #b8d8ce;
+  border-color: var(--mode-border-strong);
 }
 
 .mode-option.is-selected,
@@ -451,7 +453,7 @@
 .count-option.is-selected {
   border-color: var(--primary);
   background: var(--primary-soft);
-  box-shadow: 0 0 0 3px rgba(31, 138, 112, 0.14);
+  box-shadow: 0 0 0 3px var(--mode-ring-rgba);
 }
 
 .mode-title,
@@ -649,7 +651,7 @@
 .home-mode-tab.is-active {
   background: #ffffff;
   color: var(--primary-dark);
-  border-color: #bce4d7;
+  border-color: var(--mode-border-accent);
   box-shadow: var(--shadow-sm);
 }
 
@@ -704,8 +706,8 @@
   min-width: 180px;
   padding: 10px 20px;
   border-radius: var(--radius-md);
-  border: 1.5px solid #9fd8c6;
-  background: linear-gradient(135deg, #ffffff 0%, #ecf9f4 100%);
+  border: 1.5px solid var(--mode-border-strong);
+  background: linear-gradient(135deg, #ffffff 0%, var(--mode-bg-tint) 100%);
   color: var(--ink);
   font-family: inherit;
   font-size: 13px;
@@ -727,7 +729,7 @@
   border-radius: 999px;
   background: #ffffff;
   color: var(--primary-dark);
-  border: 1px solid #bce4d7;
+  border: 1px solid var(--mode-border-accent);
   white-space: nowrap;
 }
 

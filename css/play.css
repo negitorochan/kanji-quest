@@ -82,7 +82,7 @@
   height: 100%;
   width: 0%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #2bb695, #f59e0b);
+  background: linear-gradient(90deg, var(--primary-light), var(--accent));
   transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1596,6 +1596,7 @@
   background: var(--bg-soft);
   border: 1.5px solid var(--border);
   text-align: center;
+  transition: padding 0.22s ease, background 0.22s ease, border-color 0.22s ease;
 }
 
 .reading-sentence {
@@ -1604,6 +1605,7 @@
   font-weight: 700;
   line-height: 1.75;
   color: var(--ink);
+  transition: font-size 0.22s ease, line-height: 0.22s ease, color 0.22s ease;
 }
 
 .reading-target-kanji {
@@ -1620,6 +1622,42 @@
   line-height: 1.25;
   vertical-align: middle;
   box-shadow: 0 3px 0 rgba(225, 91, 71, 0.2);
+  transition: padding 0.2s ease, border-width 0.2s ease, font-size 0.2s ease;
+}
+
+/* 読みクイズ回答後：問題文を上部に小さく縮小し、その直下に答え＋次へボタンをコンパクトに表示 */
+.reading-stage-area.is-answered {
+  gap: 10px;
+}
+
+.reading-stage-area.is-answered .question-meta {
+  display: none;
+}
+
+.reading-stage-area.is-answered .reading-sentence-box {
+  padding: 8px 14px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.reading-stage-area.is-answered .reading-sentence {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.reading-stage-area.is-answered .reading-target-kanji {
+  padding: 0 7px 1px;
+  border-width: 1.5px;
+  border-radius: 7px;
+  font-size: 1.02em;
+  box-shadow: none;
+}
+
+.reading-stage-area.is-answered .kana-board {
+  opacity: 0.78;
 }
 
 .reading-choices-grid {
@@ -1683,71 +1721,93 @@
   word-break: keep-all;
 }
 
-.reading-choice-btn.is-correct {
+.reading-choice-btn.is-selected {
   border-color: var(--primary);
   background: var(--primary-soft);
   color: var(--primary-dark);
-  box-shadow: 0 0 0 3px rgba(31, 138, 112, 0.18);
+  box-shadow: 0 0 0 3px var(--mode-ring-rgba);
 }
 
-.reading-choice-btn.is-correct .reading-choice-key {
+.reading-choice-btn.is-selected .reading-choice-key {
   background: var(--primary);
   border-color: var(--primary);
   color: #ffffff;
 }
 
+.reading-choice-btn.is-correct {
+  border-color: #16a34a;
+  background: #ecfdf5;
+  color: #15803d;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22);
+}
+
+.reading-choice-btn.is-correct .reading-choice-key {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
+
 .reading-choice-btn.is-correct-reveal {
-  border-color: var(--primary);
-  background: #f0fbf6;
-  color: var(--primary-dark);
-  box-shadow: 0 0 0 2px rgba(31, 138, 112, 0.16);
+  border-color: #16a34a;
+  background: #ecfdf5;
+  color: #15803d;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.18);
 }
 
 .reading-choice-btn.is-wrong {
-  border-color: var(--danger);
-  background: var(--danger-soft);
-  color: #a93222;
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #b91c1c;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18);
 }
 
 .reading-choice-btn.is-wrong .reading-choice-key {
-  background: var(--danger);
-  border-color: var(--danger);
+  background: #dc2626;
+  border-color: #dc2626;
   color: #ffffff;
+}
+
+.reading-choice-submit-btn {
+  width: 100%;
 }
 
 .reading-feedback-box {
   padding: 14px 16px;
   border-radius: var(--radius-md);
-  border: 1.5px solid var(--border);
+  border: 2px solid var(--border);
   background: var(--bg-soft);
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 6px;
   animation: fadeSlideIn 0.16s ease-out;
 }
 
 .reading-feedback-box.is-correct {
-  border-color: #9fd8c6;
-  background: #effaf5;
+  border-color: #16a34a;
+  background: #ecfdf5;
 }
 
 .reading-feedback-box.is-wrong {
-  border-color: #f3b5ad;
-  background: #fff4f2;
+  border-color: #dc2626;
+  background: #fef2f2;
 }
 
 .reading-feedback-head {
-  font-size: 16px;
+  font-size: clamp(23px, 4vw, 30px);
   font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
   color: var(--ink);
 }
 
-.reading-feedback-box.is-correct .reading-feedback-head { color: var(--primary-dark); }
-.reading-feedback-box.is-wrong .reading-feedback-head { color: #a93222; }
+.reading-feedback-box.is-correct .reading-feedback-head { color: #15803d; }
+.reading-feedback-box.is-wrong .reading-feedback-head { color: #dc2626; }
 
 .reading-feedback-answer {
-  font-size: 16px;
-  font-weight: 800;
+  font-size: clamp(17px, 2.6vw, 20px);
+  font-weight: 900;
   color: var(--ink);
 }
 
@@ -1758,9 +1818,215 @@
 }
 
 .reading-feedback-note {
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.45;
   color: var(--ink-muted);
+}
+
+/* 読みクイズ：50音パネル入力エリア */
+.reading-kana-area {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reading-kana-display {
+  height: 68px;
+  min-height: 68px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  border: 2.5px solid var(--mode-border-strong);
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: inset 0 2px 5px rgba(32, 39, 54, 0.04);
+}
+
+.reading-kana-display.is-correct {
+  border-color: #16a34a;
+  background: #ecfdf5;
+}
+
+.reading-kana-display.is-wrong {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.reading-kana-text {
+  font-size: clamp(22px, 3.6vw, 28px);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: font-size 0.2s ease;
+}
+
+.reading-stage-area.is-answered .reading-kana-display {
+  height: 46px;
+  min-height: 46px;
+  padding: 0 14px;
+  transition: height 0.2s ease, min-height 0.2s ease;
+}
+
+.reading-stage-area.is-answered .reading-kana-text {
+  font-size: clamp(16px, 2.4vw, 19px);
+}
+
+.reading-kana-text.is-empty {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
+}
+
+.kana-cursor {
+  display: inline-block;
+  width: 2.5px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--primary);
+  border-radius: 2px;
+  animation: kanaBlink 1.1s steps(1) infinite;
+}
+
+@keyframes kanaBlink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+.reading-kana-len {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--primary-dark);
+  background: var(--primary-soft);
+  padding: 3px 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.kana-board {
+  display: grid;
+  grid-template-columns: minmax(0, 10fr) minmax(88px, 2.1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+.kana-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) 8px repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.kana-col-gap {
+  pointer-events: none;
+}
+
+.kana-key-btn {
+  min-height: 44px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: clamp(16px, 2.3vw, 20px);
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(32, 39, 54, 0.1);
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.kana-key-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.kana-key-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.kana-key-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.kana-key-spacer {
+  min-height: 44px;
+  pointer-events: none;
+}
+
+.kana-ops-col {
+  display: grid;
+  grid-template-rows: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.kana-ops-spacer {
+  pointer-events: none;
+}
+
+.kana-mod-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  border: 1.5px solid var(--mode-border-strong);
+  background: var(--mode-bg-tint);
+  color: var(--primary-dark);
+  font-family: inherit;
+  font-size: clamp(11px, 1.8vw, 13px);
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(32, 39, 54, 0.08);
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+
+.kana-mod-btn.is-mark {
+  padding: 2px;
+}
+
+.kana-mark-svg {
+  width: 30px;
+  height: 30px;
+  display: block;
+  pointer-events: none;
+}
+
+.kana-mod-btn:hover:not(:disabled) {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.kana-mod-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.kana-mod-btn.is-action {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+.kana-mod-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.reading-kana-submit-btn {
+  width: 100%;
 }
 
 .reading-next-btn {
@@ -2455,9 +2721,23 @@
   .kanji-grid.is-long .kanji-char { font-size: 68px; }
   .reading-sentence-box { padding: 14px 12px; }
   .reading-sentence { font-size: 18px; line-height: 1.6; }
+  .reading-stage-area.is-answered .reading-sentence-box { padding: 7px 10px; }
+  .reading-stage-area.is-answered .reading-sentence { font-size: 14px; line-height: 1.4; }
   .reading-choices-grid { gap: 8px; }
   .reading-choice-btn { min-height: 54px; padding: 10px 10px; font-size: 16px; gap: 6px; }
   .reading-choice-key { display: none; }
+  .reading-feedback-head { font-size: 22px; }
+  .reading-kana-display { height: 58px; min-height: 58px; padding: 0 12px; }
+  .reading-stage-area.is-answered .reading-kana-display { height: 42px; min-height: 42px; padding: 0 12px; }
+  .reading-stage-area.is-answered .reading-kana-text { font-size: 15px; }
+  .kana-board { grid-template-columns: minmax(0, 10fr) minmax(70px, 2.4fr); gap: 5px; }
+  .kana-panel-grid { grid-template-columns: repeat(5, minmax(0, 1fr)) 4px repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .kana-key-btn,
+  .kana-key-spacer { min-height: 38px; font-size: 15px; border-radius: 8px; }
+  .kana-ops-col { gap: 4px; }
+  .kana-mod-btn { min-height: 38px; font-size: 11px; padding: 4px 3px; border-radius: 8px; }
+  .kana-mod-btn.is-mark { padding: 2px; }
+  .kana-mark-svg { width: 26px; height: 26px; }
   .key-badge,
   .key-badge-dark { display: none; }
 }
