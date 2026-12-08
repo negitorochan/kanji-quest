@@ -235,6 +235,9 @@
     if (/^[っんーぁぃぅぇぉゃゅょゎ]/.test(cand)) return false;
     // 末尾が「っ」単独で終わる不自然な語形を除外
     if (/っ$/.test(cand)) return false;
+    // 日本語として不自然な拗音結合（「くょ」「けゃ」等）や促音・長音の連続を除外
+    if (/[^きしちにひみりぎじぢびぴ][ゃゅょ]/.test(cand)) return false;
+    if (/っ[っんーぁぃぅぇぉゃゅょゎ]|ーー|んっ/.test(cand)) return false;
     // 極端な長さ乖離を防止
     if (cand.length < 1 || cand.length > Math.max(8, answer.length + 3)) return false;
     return true;
@@ -833,7 +836,10 @@
     KQ.state.readingKanaInput = "";
 
     // 書き用の要素を隠し、読みクイズ専用エリアを表示する
-    if (KQ.el.stageCard) KQ.el.stageCard.classList.remove("is-revealed");
+    if (KQ.el.stageCard) {
+      KQ.el.stageCard.classList.remove("is-revealed");
+      KQ.el.stageCard.classList.add("is-reading-mode");
+    }
     if (KQ.el.readingStageArea) {
       KQ.el.readingStageArea.classList.remove("hidden");
       KQ.el.readingStageArea.classList.remove("is-answered");
@@ -894,6 +900,9 @@
       }
     }
 
+    if (KQ.el.readingSentenceBox) {
+      KQ.el.readingSentenceBox.classList.remove("is-correct", "is-wrong");
+    }
     if (KQ.el.readingFeedbackBox) {
       KQ.el.readingFeedbackBox.classList.add("hidden");
       KQ.el.readingFeedbackBox.classList.remove("is-correct", "is-wrong");
@@ -924,8 +933,11 @@
     KQ.state.readingSelectedIndex = typeof selectedIdx === "number" ? selectedIdx : -1;
     KQ.state.completedCount += 1;
 
-    if (KQ.el.stageCard) KQ.el.stageCard.classList.add("is-revealed");
     if (KQ.el.readingStageArea) KQ.el.readingStageArea.classList.add("is-answered");
+    if (KQ.el.readingSentenceBox) {
+      KQ.el.readingSentenceBox.classList.remove("is-correct", "is-wrong");
+      KQ.el.readingSentenceBox.classList.add(isCorrect ? "is-correct" : "is-wrong");
+    }
 
     if (isCorrect) {
       KQ.state.stars += 1;
@@ -967,24 +979,22 @@
       }
     }
 
-    // フィードバック（正解読み＆解説）を問題文直下へ大きく中央表示
+    // フィードバック（正解読み＆解説）を問題フォーム内へ大きく中央表示
     if (KQ.el.readingFeedbackBox) {
       KQ.el.readingFeedbackBox.classList.remove("hidden", "is-correct", "is-wrong");
       KQ.el.readingFeedbackBox.classList.add(isCorrect ? "is-correct" : "is-wrong");
       const titleText = isCorrect
         ? KQ.formatForGrade("⭕ せいかい！")
         : KQ.formatForGrade("❌ まちがい");
-      const yourInputHtml = !isCorrect && KQ.state.readingInputMode === "kana"
-        ? `<div class="reading-feedback-sub">${KQ.formatForGrade(`あなたの{入力|にゅうりょく}：「${KQ.escapeHtml(chosenReading)}」`)}</div>`
-        : "";
       const comboSuppressedHtml = isCorrect && KQ.state.lastComboSuppressed
         ? `<div class="reading-feedback-sub">${KQ.formatForGrade(`※ おなじ{漢字|かんじ}がつづいたため、コンボはそのままです`)}</div>`
         : "";
       const noteText = q.note ? `<div class="reading-feedback-note">${KQ.escapeHtml(q.note)}</div>` : "";
       KQ.el.readingFeedbackBox.innerHTML = `
-        <div class="reading-feedback-head">${titleText}</div>
-        <div class="reading-feedback-answer"><strong>${KQ.escapeHtml(q.kanji)}</strong>（${KQ.escapeHtml(q.reading)}）</div>
-        ${yourInputHtml}
+        <div class="reading-feedback-main">
+          <div class="reading-feedback-head">${titleText}</div>
+          <div class="reading-feedback-answer"><strong>${KQ.escapeHtml(q.kanji)}</strong>（${KQ.escapeHtml(q.reading)}）</div>
+        </div>
         ${comboSuppressedHtml}
         ${noteText}
       `;

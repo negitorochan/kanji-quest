@@ -147,6 +147,7 @@
 
     readingStageArea: document.getElementById("reading-stage-area"),
     readingStageTag: document.getElementById("reading-stage-tag"),
+    readingSentenceBox: document.getElementById("reading-sentence-box"),
     readingSentence: document.getElementById("reading-sentence"),
     readingChoicesGrid: document.getElementById("reading-choices-grid"),
     readingChoiceSubmitBtn: document.getElementById("reading-choice-submit-btn"),

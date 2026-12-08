@@ -1583,29 +1583,51 @@
   gap: 10px;
 }
 
-/* ---------- 読みクイズモード（4択スピードクイズ） ---------- */
+/* ---------- 読みクイズモード（4択・50音パネル入力） ---------- */
+.stage-card.is-reading-mode {
+  padding: 18px 20px;
+}
+
 .reading-stage-area {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
+}
+
+.reading-stage-area .question-meta {
+  margin-bottom: 0;
 }
 
 .reading-sentence-box {
-  padding: 20px 18px;
+  min-height: 164px;
+  padding: 18px 20px;
   border-radius: var(--radius-md);
   background: var(--bg-soft);
-  border: 1.5px solid var(--border);
+  border: 2px solid var(--border);
   text-align: center;
-  transition: padding 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.reading-sentence-box.is-correct {
+  border-color: #16a34a;
+  background: #ecfdf5;
+}
+
+.reading-sentence-box.is-wrong {
+  border-color: #dc2626;
+  background: #fef2f2;
 }
 
 .reading-sentence {
   margin: 0;
-  font-size: clamp(21px, 3.3vw, 28px);
+  font-size: clamp(23px, 3.5vw, 31px);
   font-weight: 700;
-  line-height: 1.75;
+  line-height: 1.65;
   color: var(--ink);
-  transition: font-size 0.22s ease, line-height: 0.22s ease, color 0.22s ease;
 }
 
 .reading-target-kanji {
@@ -1622,27 +1644,11 @@
   line-height: 1.25;
   vertical-align: middle;
   box-shadow: 0 3px 0 rgba(225, 91, 71, 0.2);
-  transition: padding 0.2s ease, border-width 0.2s ease, font-size 0.2s ease;
 }
 
-/* 読みクイズ回答後：問題文を上部に小さく縮小し、その直下に答え＋次へボタンをコンパクトに表示 */
-.reading-stage-area.is-answered {
-  gap: 10px;
-}
-
-.reading-stage-area.is-answered .question-meta {
-  display: none;
-}
-
-.reading-stage-area.is-answered .reading-sentence-box {
-  padding: 8px 14px;
-  background: var(--bg-soft);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
+/* 読みクイズ回答後：全体の枠サイズや上端位置は動かさず、問題フォーム内を最小限広げて答えを表示 */
 .reading-stage-area.is-answered .reading-sentence {
-  font-size: 15px;
+  font-size: clamp(16px, 2.2vw, 18px);
   line-height: 1.45;
   color: var(--ink-muted);
   font-weight: 600;
@@ -1772,30 +1778,37 @@
 }
 
 .reading-feedback-box {
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  border: 2px solid var(--border);
-  background: var(--bg-soft);
+  padding: 8px 0 0;
+  margin-top: 2px;
+  border: none;
+  border-top: 1.5px solid rgba(32, 39, 54, 0.12);
+  border-radius: 0;
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 6px;
-  animation: fadeSlideIn 0.16s ease-out;
+  gap: 4px;
 }
 
 .reading-feedback-box.is-correct {
-  border-color: #16a34a;
-  background: #ecfdf5;
+  border-top-color: rgba(22, 163, 74, 0.28);
 }
 
 .reading-feedback-box.is-wrong {
-  border-color: #dc2626;
-  background: #fef2f2;
+  border-top-color: rgba(220, 38, 38, 0.25);
+}
+
+.reading-feedback-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
 
 .reading-feedback-head {
-  font-size: clamp(23px, 4vw, 30px);
+  font-size: clamp(24px, 3.8vw, 30px);
   font-weight: 900;
   line-height: 1.2;
   letter-spacing: 0.04em;
@@ -1806,7 +1819,7 @@
 .reading-feedback-box.is-wrong .reading-feedback-head { color: #dc2626; }
 
 .reading-feedback-answer {
-  font-size: clamp(17px, 2.6vw, 20px);
+  font-size: clamp(18px, 2.6vw, 21px);
   font-weight: 900;
   color: var(--ink);
 }
@@ -1818,7 +1831,7 @@
 }
 
 .reading-feedback-note {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
   color: var(--ink-muted);
 }
@@ -1827,7 +1840,7 @@
 .reading-kana-area {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .reading-kana-display {
@@ -1863,18 +1876,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: font-size 0.2s ease;
-}
-
-.reading-stage-area.is-answered .reading-kana-display {
-  height: 46px;
-  min-height: 46px;
-  padding: 0 14px;
-  transition: height 0.2s ease, min-height 0.2s ease;
 }
 
 .reading-stage-area.is-answered .reading-kana-text {
-  font-size: clamp(16px, 2.4vw, 19px);
+  font-size: clamp(17px, 2.6vw, 21px);
 }
 
 .reading-kana-text.is-empty {
@@ -2445,6 +2450,82 @@
   }
 }
 
+/* iPad 8 横向き（1,080×810px・Safariツールバー込み実効700px〜）および高さ860px以下のタブレット/PCで、ボタンサイズを維持したまま1画面に収める */
+@media (min-width: 641px) and (max-height: 860px) {
+  .stage-card.is-reading-mode {
+    padding: 8px 18px 10px;
+  }
+
+  .reading-stage-area,
+  .reading-kana-area {
+    gap: 6px;
+  }
+
+  /* 回答前後ともタグ行を省き、ガタつきゼロで縦スペースを確保 */
+  .reading-stage-area .question-meta {
+    display: none;
+  }
+
+  .reading-sentence-box {
+    min-height: 148px;
+    padding: 14px 18px;
+    gap: 8px;
+  }
+
+  .reading-sentence {
+    font-size: clamp(22px, 3.1vw, 28px);
+    line-height: 1.55;
+  }
+
+  .reading-stage-area.is-answered .reading-sentence {
+    font-size: 15.5px;
+    line-height: 1.4;
+  }
+
+  .reading-feedback-box {
+    padding-top: 8px;
+    margin-top: 0;
+    gap: 4px;
+  }
+
+  .reading-feedback-head {
+    font-size: 25px;
+    line-height: 1.2;
+  }
+
+  .reading-feedback-answer {
+    font-size: 18px;
+  }
+
+  .reading-feedback-note {
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  .reading-kana-display {
+    height: 52px;
+    min-height: 52px;
+    padding: 0 14px;
+  }
+
+  .reading-kana-text {
+    font-size: 21px;
+  }
+
+  .reading-stage-area.is-answered .reading-kana-text {
+    font-size: 17px;
+  }
+
+  .kana-board {
+    gap: 8px;
+  }
+
+  .kana-panel-grid,
+  .kana-ops-col {
+    gap: 5px;
+  }
+}
+
 /* タブレット縦向き等で高さが860px以下になった場合も回答後画面をスクロール不要に収める */
 @media (min-width: 681px) and (max-width: 899px) and (max-height: 860px) {
   .stage-card.is-revealed {
@@ -2719,17 +2800,15 @@
   .kanji-char { font-size: 92px; }
   .kanji-grid.is-long .kanji-cell { width: 100px; height: 100px; }
   .kanji-grid.is-long .kanji-char { font-size: 68px; }
-  .reading-sentence-box { padding: 14px 12px; }
-  .reading-sentence { font-size: 18px; line-height: 1.6; }
-  .reading-stage-area.is-answered .reading-sentence-box { padding: 7px 10px; }
+  .reading-sentence-box { min-height: 120px; padding: 14px 12px; }
+  .reading-sentence { font-size: 18px; line-height: 1.55; }
   .reading-stage-area.is-answered .reading-sentence { font-size: 14px; line-height: 1.4; }
   .reading-choices-grid { gap: 8px; }
   .reading-choice-btn { min-height: 54px; padding: 10px 10px; font-size: 16px; gap: 6px; }
   .reading-choice-key { display: none; }
-  .reading-feedback-head { font-size: 22px; }
+  .reading-feedback-head { font-size: 21px; }
   .reading-kana-display { height: 58px; min-height: 58px; padding: 0 12px; }
-  .reading-stage-area.is-answered .reading-kana-display { height: 42px; min-height: 42px; padding: 0 12px; }
-  .reading-stage-area.is-answered .reading-kana-text { font-size: 15px; }
+  .reading-stage-area.is-answered .reading-kana-text { font-size: 16px; }
   .kana-board { grid-template-columns: minmax(0, 10fr) minmax(70px, 2.4fr); gap: 5px; }
   .kana-panel-grid { grid-template-columns: repeat(5, minmax(0, 1fr)) 4px repeat(5, minmax(0, 1fr)); gap: 4px; }
   .kana-key-btn,

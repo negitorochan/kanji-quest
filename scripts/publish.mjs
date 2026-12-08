@@ -144,8 +144,8 @@ if (stRes.status !== 0) {
   if (stRes.stderr) process.stderr.write(stRes.stderr);
   process.exit(stRes.status || 1);
 }
-const statusText = (stRes.stdout || "").trim();
-if (!statusText) {
+const statusText = (stRes.stdout || "").replace(/\r?\n+$/, "");
+if (!statusText.trim()) {
   console.log("変更されたファイルはありませんでした。すでに最新です。");
   process.exit(0);
 }

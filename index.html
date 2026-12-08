@@ -16,11 +16,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&family=Noto+Sans+JP:wght@400..900&family=Yomogi&family=Yuji+Syuku&family=Yusei+Magic&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/base.css?v=2.7.1" />
-  <link rel="stylesheet" href="css/home.css?v=2.7.1" />
-  <link rel="stylesheet" href="css/play.css?v=2.7.1" />
-  <link rel="stylesheet" href="css/modals.css?v=2.7.1" />
-  <link rel="stylesheet" href="css/print.css?v=2.7.1" />
+  <link rel="stylesheet" href="css/base.css?v=2.7.2" />
+  <link rel="stylesheet" href="css/home.css?v=2.7.2" />
+  <link rel="stylesheet" href="css/play.css?v=2.7.2" />
+  <link rel="stylesheet" href="css/modals.css?v=2.7.2" />
+  <link rel="stylesheet" href="css/print.css?v=2.7.2" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -322,7 +322,7 @@
               <span data-grade-tpl="🖨️ {問題集|もんだいしゅう}{印刷|いんさつ}モード">🖨️ 問題集いんさつモード</span>
             </button>
           </span>
-          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.7.1（2026.12.08）</button>
+          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.7.2（2026.12.08）</button>
         </div>
       </section>
     </main>
@@ -491,10 +491,10 @@
           <div class="question-meta">
             <span id="reading-stage-tag" class="question-tag" data-grade-tpl="📖 あかわくの{漢字|かんじ}の よみがなを えらぼう">📖 あかわくの漢字の よみがなを えらぼう</span>
           </div>
-          <div class="reading-sentence-box">
+          <div id="reading-sentence-box" class="reading-sentence-box">
             <p id="reading-sentence" class="reading-sentence"></p>
+            <div id="reading-feedback-box" class="reading-feedback-box hidden" role="status" aria-live="polite"></div>
           </div>
-          <div id="reading-feedback-box" class="reading-feedback-box hidden" role="status" aria-live="polite"></div>
           <div id="reading-choices-grid" class="reading-choices-grid" role="group" aria-label="読みの選択肢"></div>
           <button id="reading-choice-submit-btn" class="primary-btn reading-choice-submit-btn has-key-hint hidden" type="button" disabled>
             <span id="reading-choice-submit-label" data-grade-tpl="🔍 こたえあわせ">🔍 こたえあわせ</span>
@@ -1212,25 +1212,25 @@
       </div>
       <div id="changelog-list" class="changelog-body"></div>
       <div class="changelog-foot">
-        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.7.1（2026.12.08）</span>
+        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.7.2（2026.12.08）</span>
         <button id="changelog-reload-btn" class="version-reload-btn" type="button" title="キャッシュを更新して最新版を再読み込みします">🔄 最新版に更新</button>
       </div>
     </div>
   </div>
 
-  <script src="questions_g4.js?v=2.7.1"></script>
-  <script src="questions_g5.js?v=2.7.1"></script>
-  <script src="questions_g6.js?v=2.7.1"></script>
-  <script src="handwriting.js?v=2.7.1"></script>
-  <script src="js/config.js?v=2.7.1"></script>
-  <script src="js/fonts.js?v=2.7.1"></script>
-  <script src="js/sound.js?v=2.7.1"></script>
-  <script src="js/storage.js?v=2.7.1"></script>
-  <script src="js/parent.js?v=2.7.1"></script>
-  <script src="js/play.js?v=2.7.1"></script>
-  <script src="js/reading_quiz.js?v=2.7.1"></script>
-  <script src="js/print.js?v=2.7.1"></script>
-  <script src="js/pokedex.js?v=2.7.1"></script>
-  <script src="js/app.js?v=2.7.1"></script>
+  <script src="questions_g4.js?v=2.7.2"></script>
+  <script src="questions_g5.js?v=2.7.2"></script>
+  <script src="questions_g6.js?v=2.7.2"></script>
+  <script src="handwriting.js?v=2.7.2"></script>
+  <script src="js/config.js?v=2.7.2"></script>
+  <script src="js/fonts.js?v=2.7.2"></script>
+  <script src="js/sound.js?v=2.7.2"></script>
+  <script src="js/storage.js?v=2.7.2"></script>
+  <script src="js/parent.js?v=2.7.2"></script>
+  <script src="js/play.js?v=2.7.2"></script>
+  <script src="js/reading_quiz.js?v=2.7.2"></script>
+  <script src="js/print.js?v=2.7.2"></script>
+  <script src="js/pokedex.js?v=2.7.2"></script>
+  <script src="js/app.js?v=2.7.2"></script>
 </body>
 </html>

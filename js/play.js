@@ -196,6 +196,7 @@
       KQ.stopStudySession();
       clearHintNudge();
       destroyHandwritingPads();
+      if (KQ.el.stageCard) KQ.el.stageCard.classList.remove("is-reading-mode");
       if (KQ.el.readingStageArea) KQ.el.readingStageArea.classList.add("hidden");
     }
     if (target === "start") {
@@ -396,6 +397,7 @@
     if (document && document.body) {
       document.body.dataset.learningMode = "write";
     }
+    if (KQ.el.stageCard) KQ.el.stageCard.classList.remove("is-reading-mode");
     if (KQ.el.readingStageArea) KQ.el.readingStageArea.classList.add("hidden");
     if (KQ.el.questionBox) KQ.el.questionBox.classList.remove("hidden");
     if (KQ.el.beforeAnswerActions) KQ.el.beforeAnswerActions.classList.remove("hidden");
