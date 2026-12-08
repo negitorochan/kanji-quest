@@ -91,6 +91,7 @@
       }
     } catch (_) {}
 
+    loadReadingProgress();
     loadStudyLog();
     loadComboStore();
     loadSheetSync();
@@ -991,6 +992,10 @@
         unlearnedIds: Array.from(KQ.progress.unlearnedIds),
         kanjiWeakness: { ...KQ.progress.kanjiWeakness }
       },
+      readingProgress: {
+        solvedIds: Array.from(KQ.readingProgress.solvedIds),
+        reviewIds: Array.from(KQ.readingProgress.reviewIds)
+      },
       handwritingHistory: KQ.hwLog.history.slice(),
       handwritingPrefs: { ...KQ.hwLogPrefs },
       parentAuth: {
@@ -1053,6 +1058,15 @@
     KQ.progress.kanjiWeakness = cleanWeak;
     saveProgress();
 
+    // 読みクイズ専用進捗を復元（旧バックアップ互換あり）
+    KQ.readingProgress.solvedIds.clear();
+    KQ.readingProgress.reviewIds.clear();
+    if (data.readingProgress && typeof data.readingProgress === "object") {
+      KQ.readingProgress.solvedIds = new Set(validIds(data.readingProgress.solvedIds));
+      KQ.readingProgress.reviewIds = new Set(validIds(data.readingProgress.reviewIds));
+    }
+    saveReadingProgress();
+
     // 手書き文字記録＆保存設定を復元（新形式・旧形式どちらにも対応）
     if (data.parentAuth && typeof data.parentAuth === "object") {
       if (typeof data.parentAuth.pinHash === "string") KQ.parentAuth.pinHash = data.parentAuth.pinHash;
@@ -1082,7 +1096,8 @@
       try {
         window.localStorage.setItem(KQ.STUDY_TIME_STORAGE_KEY, JSON.stringify(data.studyLog));
       } catch (_) {}
-      loadStudyLog();
+      loadReadingProgress();
+    loadStudyLog();
       saveStudyLog();
     }
 
@@ -1463,7 +1478,7 @@
         }
       }
 
-      KQ.studyLog.byCourse = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 };
+      KQ.studyLog.byCourse = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 };
       if (parsed.byCourse && typeof parsed.byCourse === "object") {
         Object.keys(KQ.studyLog.byCourse).forEach((key) => {
           const val = parsed.byCourse[key];
@@ -1495,7 +1510,7 @@
         }
       }
 
-      KQ.studyLog.byCourseSolved = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 };
+      KQ.studyLog.byCourseSolved = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 };
       if (parsed.byCourseSolved && typeof parsed.byCourseSolved === "object") {
         Object.keys(KQ.studyLog.byCourseSolved).forEach((key) => {
           const val = parsed.byCourseSolved[key];
@@ -1531,11 +1546,11 @@
     KQ.studyLog.totalSec = 0;
     KQ.studyLog.daily = {};
     KQ.studyLog.byHour = Array(24).fill(0);
-    KQ.studyLog.byCourse = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 };
+    KQ.studyLog.byCourse = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 };
     KQ.studyLog.totalSolved = 0;
     KQ.studyLog.dailySolved = {};
     KQ.studyLog.byHourSolved = Array(24).fill(0);
-    KQ.studyLog.byCourseSolved = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 };
+    KQ.studyLog.byCourseSolved = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 };
     KQ.studyLog.sessions = [];
     KQ.studyTracker.activeSession = null;
     KQ.studyTracker.sessionElapsedSec = 0;
@@ -2018,6 +2033,63 @@
     });
   }
 
+  // ---------- 読みクイズ専用の進捗保存・出題プール ----------
+  function saveReadingProgress() {
+    try {
+      window.localStorage.setItem(
+        KQ.READING_STORAGE_KEY,
+        JSON.stringify({
+          solvedIds: Array.from(KQ.readingProgress.solvedIds),
+          reviewIds: Array.from(KQ.readingProgress.reviewIds)
+        })
+      );
+    } catch (_) {}
+  }
+
+  function loadReadingProgress() {
+    KQ.readingProgress.solvedIds.clear();
+    KQ.readingProgress.reviewIds.clear();
+    try {
+      const raw = window.localStorage.getItem(KQ.READING_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return;
+      if (Array.isArray(parsed.solvedIds)) {
+        parsed.solvedIds.forEach((id) => {
+          if (KQ.QUESTION_MAP.has(id)) KQ.readingProgress.solvedIds.add(id);
+        });
+      }
+      if (Array.isArray(parsed.reviewIds)) {
+        parsed.reviewIds.forEach((id) => {
+          if (KQ.QUESTION_MAP.has(id)) KQ.readingProgress.reviewIds.add(id);
+        });
+      }
+    } catch (_) {}
+  }
+
+  function setReadingQuestionStatus(id, status) {
+    KQ.readingProgress.solvedIds.delete(id);
+    KQ.readingProgress.reviewIds.delete(id);
+    if (status === "solved") KQ.readingProgress.solvedIds.add(id);
+    else if (status === "review") KQ.readingProgress.reviewIds.add(id);
+    saveReadingProgress();
+  }
+
+  function getReadingActiveIdCount(idSet) {
+    return KQ.getActiveIdCount(idSet);
+  }
+
+  function getAvailableReadingQuestions(course) {
+    const pack = KQ.getActiveGradePack();
+    return pack.questions.filter((q) => {
+      if (KQ.progress.unlearnedIds.has(q.id)) return false;
+      if (course === "review") return KQ.readingProgress.reviewIds.has(q.id);
+      if (course === "general") return q.category === "general";
+      if (course === "prefecture" || course === "special") return KQ.isSubCourseQuestion(q, pack);
+      return true;
+    });
+  }
+
   Object.assign(KQ, {
     loadStorage,
     saveComboStore,
@@ -2118,6 +2190,11 @@
     getMasteredKanjiSet,
     getUnseenQuestions,
     getPastSolvedReviewQuestions,
-    getAvailableQuestions
+    getAvailableQuestions,
+    saveReadingProgress,
+    loadReadingProgress,
+    setReadingQuestionStatus,
+    getReadingActiveIdCount,
+    getAvailableReadingQuestions
   });
 })(window.KQ);

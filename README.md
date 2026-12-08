@@ -3,19 +3,20 @@
 書いておぼえる小学生向け（小4 全202字・小5 全193字・小6 全191字／計586字・1,200問）の漢字・熟語学習 Web アプリ（PWA対応・オフライン動作対応）。
 
 ## 主な機能
-- **ホーム画面3層ダッシュボード**: 冒険サマリー（称号ランク・達成率％・連続学習日数・5問目標ドット・コンボ＆学習時間）、3モードタブ（漢字を書く・読みクイズ予告・なぞり練習予告）、コレクション＆図鑑ドックを搭載
+- **読みクイズモード（4択スピードクイズ）**: 小4・小5・小6の全1,200問データを活用したテンポよい読み方チェック（1〜4キー＆タップ操作、専用進捗・にがて復習・学習分析＆コンボ連動）
+- **ホーム画面3層ダッシュボード**: 学習サマリー（達成率％・連続学習日数・5問目標ドット・コンボ＆今日/トータル学習時間）、学習モードタブ、漢字ずかん・問題集印刷へのナビゲーションを搭載
 - **手書き入力モード（iPad・Apple Pencil・iPhone・マウス）**: オンライン＋オフライン自動認識、小学校教育漢字 全1,026字の標準画数辞書による画数違い「△」注意表示
 - **紙とえんぴつモード / A4プリント問題集モード**: 問題集No付きA4印刷・答えチェック・苦手マーク連動
 - **漢字図鑑・手書きSVG記録＆学習分析グラフ**: 単語例・ピンポイント練習・手書き拡大比較＆保護・日別/時間帯/コース別の学習時間（秒数まで表示）＆問題数グラフ・永続連続コンボ
 - **オンライン共通フォント＆サウンド**: 通常UI「Noto Sans JP」＋見本5書体（Klee One / Yuji Syuku / Yomogi / Yusei Magic / BIZ UDPGothic・自動中央揃え＆同サイズ調整）、効果音＆筆音の独立ON/OFF・5段階音量調整
 - **学年別漢字自動変換＆保護者向け機能**: 学習中レベルの1学年下までの漢字へUI表記を自動調整、4桁暗証番号ロック、バックアップ書き出し/復元＆引き継ぎコード、Googleスプレッドシート連携
 
-## ファイル構成（`v2.6.0`）
+## ファイル構成（`v2.7.0`）
 - `index.html` / `sw.js` / `manifest.webmanifest`
 - `css/`（機能別5ファイル：`base.css`, `home.css`, `play.css`, `modals.css`, `print.css`）
 - `questions_g4.js` / `questions_g5.js` / `questions_g6.js`（学年別統一フォーマット問題データ）
 - `handwriting.js`（ハイブリッド手書き認識＆全1,026字画数辞書）
-- `js/`（機能別9モジュール：`config.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `print.js`, `pokedex.js`, `app.js`）
+- `js/`（機能別10モジュール：`config.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `reading_quiz.js`, `print.js`, `pokedex.js`, `app.js`）
 - `scripts/`（`build-preview.mjs`：単一HTMLプレビュー自動ビルド、`publish.mjs`：Git Commit & Push 支援）
 
 ## デプロイ構成（Cloudflare Workers Static Assets + GitHub）

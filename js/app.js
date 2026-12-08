@@ -61,6 +61,16 @@
 
     homeModeTabs: document.querySelectorAll(".home-mode-tab"),
     homePanelWrite: document.getElementById("home-panel-write"),
+    homePanelReading: document.getElementById("home-panel-reading"),
+    readingCourseButtons: document.querySelectorAll(".reading-course-option"),
+    readingCourseTitleSub: document.getElementById("reading-course-title-sub"),
+    readingMetaAll: document.getElementById("reading-meta-all"),
+    readingMetaGeneral: document.getElementById("reading-meta-general"),
+    readingMetaSub: document.getElementById("reading-meta-sub"),
+    readingMetaReview: document.getElementById("reading-meta-review"),
+    readingCountButtons: document.querySelectorAll(".reading-count-option"),
+    readingEmptyNotice: document.getElementById("reading-empty-notice"),
+    readingStartBtn: document.getElementById("reading-start-btn"),
     dockPokedexMeta: document.getElementById("dock-pokedex-meta"),
 
     modeButtons: document.querySelectorAll(".mode-option"),
@@ -85,6 +95,7 @@
     progressFill: document.getElementById("progress-fill"),
 
     stageCard: document.getElementById("stage-card"),
+    questionBox: document.getElementById("question-box"),
     questionTag: document.getElementById("question-tag"),
     hintBtn: document.getElementById("hint-btn"),
     hintBox: document.getElementById("hint-box"),
@@ -133,10 +144,18 @@
     quitStudyBtn: document.getElementById("quit-study-btn"),
     quitConfirmBubble: document.getElementById("quit-confirm-bubble"),
 
+    readingStageArea: document.getElementById("reading-stage-area"),
+    readingSentence: document.getElementById("reading-sentence"),
+    readingChoicesGrid: document.getElementById("reading-choices-grid"),
+    readingFeedbackBox: document.getElementById("reading-feedback-box"),
+    readingNextBtn: document.getElementById("reading-next-btn"),
+    readingNextBtnLabel: document.getElementById("reading-next-btn-label"),
+
     resultKicker: document.getElementById("result-kicker"),
     resultRank: document.getElementById("result-rank"),
     resultStarsDisplay: document.getElementById("result-stars-display"),
     resultSummary: document.getElementById("result-summary"),
+    metricScoreLabel: document.getElementById("metric-score-label"),
     metricScore: document.getElementById("metric-score"),
     metricCombo: document.getElementById("metric-combo"),
     metricStars: document.getElementById("metric-stars"),
@@ -547,8 +566,41 @@
       KQ.switchScreen("start");
     });
 
-    // クイズ開始
+    // クイズ開始（書き・読み）
     KQ.el.startBtn.addEventListener("click", () => KQ.startGame());
+    if (KQ.el.readingCourseButtons) {
+      KQ.el.readingCourseButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          KQ.state.readingCourse = btn.dataset.readingCourse || "all";
+          btn.blur();
+          KQ.sfx.click();
+          KQ.updateReadingStartUI();
+        });
+      });
+    }
+    if (KQ.el.readingCountButtons) {
+      KQ.el.readingCountButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          KQ.state.readingCount = Number(btn.dataset.readingCount) || 10;
+          btn.blur();
+          KQ.sfx.click();
+          KQ.updateReadingStartUI();
+        });
+      });
+    }
+    if (KQ.el.readingStartBtn) {
+      KQ.el.readingStartBtn.addEventListener("click", () => KQ.startReadingQuiz());
+    }
+    if (KQ.el.readingChoicesGrid) {
+      KQ.el.readingChoicesGrid.addEventListener("click", (e) => {
+        const targetBtn = e.target && e.target.closest ? e.target.closest("[data-choice-index]") : null;
+        if (!targetBtn || targetBtn.disabled) return;
+        KQ.submitReadingChoice(Number(targetBtn.dataset.choiceIndex));
+      });
+    }
+    if (KQ.el.readingNextBtn) {
+      KQ.el.readingNextBtn.addEventListener("click", () => KQ.proceedReadingNext());
+    }
 
     // 手書き枠内での誤ドラッグによる文字選択（青反転）を完全に防ぐ
     if (KQ.el.handwritingArea) {
@@ -691,14 +743,31 @@
       if (!KQ.el.manageModal.classList.contains("hidden")) return;
       if (!KQ.el.zoomModal.classList.contains("hidden")) return;
 
+      // プレイ画面での読みクイズ 1〜4 キー直接選択（未回答時のみ）
+      if (KQ.el.screenStart.classList.contains("hidden") && !KQ.el.screenPlay.classList.contains("hidden")) {
+        if (KQ.state.quizMode === "reading" && !KQ.state.answered && /^[1-4]$/.test(e.key)) {
+          e.preventDefault();
+          KQ.submitReadingChoice(Number(e.key) - 1);
+          return;
+        }
+      }
+
       const isTriggerKey = e.key === "Enter" || e.key === " " || e.code === "Space";
       if (!isTriggerKey) return;
 
       const active = document.activeElement;
       const isInteractive = active && ["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA"].includes(active.tagName);
 
-      // 1. スタート画面：「もんだいを はじめる！」を実行（「漢字を書く」タブ選択時のみ）
+      // 1. スタート画面：「はじめる！」を実行（選択中タブに応じて書き／読みを開始）
       if (!KQ.el.screenStart.classList.contains("hidden")) {
+        if (KQ.state.homeTab === "reading" && KQ.el.readingStartBtn) {
+          if (isInteractive && active !== KQ.el.readingStartBtn) return;
+          if (!KQ.el.readingStartBtn.disabled) {
+            e.preventDefault();
+            KQ.startReadingQuiz();
+          }
+          return;
+        }
         if (KQ.state.homeTab !== "write") return;
         if (isInteractive && active !== KQ.el.startBtn) return;
         if (!KQ.el.startBtn.disabled) {
@@ -708,9 +777,18 @@
         return;
       }
 
-      // 2. プレイ画面：「回答を見る / こたえあわせ」／次へ進む／紙モードの「かけた！」
+      // 2. プレイ画面：「回答を見る / こたえあわせ」／次へ進む／紙モードの「かけた！」／読みクイズの次へ
       if (!KQ.el.screenPlay.classList.contains("hidden")) {
         if (KQ.state.transitioning || KQ.state.hwRecognizing) return;
+        if (KQ.state.quizMode === "reading") {
+          const isOtherReadingBtn = isInteractive && active !== KQ.el.readingNextBtn;
+          if (isOtherReadingBtn) return;
+          if (KQ.state.answered) {
+            e.preventDefault();
+            KQ.proceedReadingNext();
+          }
+          return;
+        }
         const isOtherButton =
           isInteractive &&
           active !== KQ.el.revealBtn &&
@@ -1216,6 +1294,9 @@
         KQ.progress.unlearnedIds.clear();
         KQ.progress.kanjiWeakness = {};
         KQ.saveProgress();
+        KQ.readingProgress.solvedIds.clear();
+        KQ.readingProgress.reviewIds.clear();
+        KQ.saveReadingProgress();
         KQ.resetComboStore();
         KQ.hwLog.history = [];
         KQ.saveHandwritingHistory();
@@ -1480,6 +1561,27 @@
         streakDays: summary.streakDays,
         cleared: summary.todaySolved >= goal
       };
+    }
+  };
+
+  // 読みクイズ公開API
+  window.KANJI_QUEST_READING_API = {
+    buildChoices: KQ.buildReadingChoices,
+    start: KQ.startReadingQuiz,
+    submitChoice: KQ.submitReadingChoice,
+    next: KQ.proceedReadingNext,
+    getProgress: () => ({
+      solvedIds: Array.from(KQ.readingProgress.solvedIds),
+      reviewIds: Array.from(KQ.readingProgress.reviewIds)
+    }),
+    getAvailableQuestions: KQ.getAvailableReadingQuestions,
+    setCourse: (c) => {
+      KQ.state.readingCourse = c || "all";
+      KQ.updateReadingStartUI();
+    },
+    setCount: (n) => {
+      KQ.state.readingCount = Number(n) || 10;
+      KQ.updateReadingStartUI();
     }
   };
 

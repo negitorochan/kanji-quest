@@ -196,6 +196,7 @@
       KQ.stopStudySession();
       clearHintNudge();
       destroyHandwritingPads();
+      if (KQ.el.readingStageArea) KQ.el.readingStageArea.classList.add("hidden");
     }
     if (target === "start") {
       setHomeTab("write", { silent: true });
@@ -258,6 +259,7 @@
       });
     }
     if (KQ.el.homePanelWrite) KQ.el.homePanelWrite.classList.toggle("hidden", targetTab !== "write");
+    if (KQ.el.homePanelReading) KQ.el.homePanelReading.classList.toggle("hidden", targetTab !== "reading");
     if (!(opts && opts.silent)) {
       KQ.sfx.click();
     }
@@ -348,6 +350,10 @@
       KQ.el.startBtn.disabled = false;
       KQ.el.startEmptyNotice.classList.add("hidden");
     }
+
+    if (typeof KQ.updateReadingStartUI === "function") {
+      KQ.updateReadingStartUI();
+    }
   }
 
   // ---------- ゲーム開始・出題（未習時はカウントを増やさず補充） ----------
@@ -367,6 +373,11 @@
       switchScreen("start");
       return;
     }
+
+    KQ.state.quizMode = "write";
+    if (KQ.el.readingStageArea) KQ.el.readingStageArea.classList.add("hidden");
+    if (KQ.el.questionBox) KQ.el.questionBox.classList.remove("hidden");
+    if (KQ.el.beforeAnswerActions) KQ.el.beforeAnswerActions.classList.remove("hidden");
 
     const shuffled = options && options.noShuffle ? pool.slice() : KQ.shuffle(pool);
     KQ.state.isPracticeMode = Boolean(options && options.isPractice);
@@ -1403,6 +1414,11 @@
     const denom = attempted.length;
     const rate = denom > 0 ? correctCount / denom : 0;
 
+    const isReading = KQ.state.quizMode === "reading";
+    if (KQ.el.metricScoreLabel) {
+      KQ.el.metricScoreLabel.textContent = isReading ? "⭕ よめた" : "⭕ かけた";
+    }
+
     const pack = KQ.getActiveGradePack();
     const gLabel = `小${pack.grade}漢字`;
     const kTotal = pack.kanjiList.length;
@@ -1412,20 +1428,26 @@
 
     let rank = isMidwayQuit ? "ここまでよくがんばったね！" : "ナイスチャレンジ！";
     let starCount = 1;
-    let summary = `${gLabel}クリア状況：${mCount} / ${kTotal}字`;
+    let summary = isReading
+      ? `読みクイズ ${denom}問にチャレンジしたよ！`
+      : `${gLabel}クリア状況：${mCount} / ${kTotal}字`;
 
     if (denom === 0) {
       rank = "チェック完了！";
       starCount = 0;
       summary = `${unlearnedCount}問を「まだ習っていないかも」に登録しました。学校で習ったら図鑑から練習できるよ！`;
     } else if (!isMidwayQuit && rate === 1) {
-      rank = "パーフェクト！熟語マスター！";
+      rank = isReading ? "パーフェクト！読みマスター！" : "パーフェクト！熟語マスター！";
       starCount = 3;
-      summary = `挑戦した ${denom}問すべてクリア！${gLabel} ${mCount} / ${kTotal}字 達成！`;
+      summary = isReading
+        ? `読みクイズ ${denom}問すべてせいかい！`
+        : `挑戦した ${denom}問すべてクリア！${gLabel} ${mCount} / ${kTotal}字 達成！`;
     } else if (rate >= 0.7) {
       rank = isMidwayQuit ? "途中までバッチリがんばったね！" : "すごいぞ！漢字ナイト！";
       starCount = 2;
-      summary = `たくさん書けたね！${gLabel} ${mCount} / ${kTotal}字 クリア中！`;
+      summary = isReading
+        ? `たくさん読めたね！${correctCount} / ${denom}問 せいかい！`
+        : `たくさん書けたね！${gLabel} ${mCount} / ${kTotal}字 クリア中！`;
     }
 
     KQ.el.resultRank.textContent = rank;
@@ -1461,7 +1483,7 @@
       const badgeClass = outcome === "correct" ? "is-ok" : outcome === "retry" ? "is-miss" : "is-unlearned";
       const badgeText =
         outcome === "correct"
-          ? (strokeWarn ? "△ かけた（画数注意）" : "⭕ かけた")
+          ? (isReading ? "⭕ よめた" : (strokeWarn ? "△ かけた（画数注意）" : "⭕ かけた"))
           : outcome === "retry"
             ? "🔁 まちがえた"
             : "🌱 まだ習っていないかも";
@@ -1509,7 +1531,13 @@
     if (missedQuestions.length > 0) {
       KQ.el.missedCount.textContent = String(missedQuestions.length);
       KQ.el.reviewMissedBtn.classList.remove("hidden");
-      KQ.el.reviewMissedBtn.onclick = () => startGame(missedQuestions, getCourseLabel("review"), { courseKey: "review" });
+      KQ.el.reviewMissedBtn.onclick = () => {
+        if (isReading && typeof KQ.startReadingQuiz === "function") {
+          KQ.startReadingQuiz(missedQuestions, KQ.formatForGrade("📖 よみにがて{復習|ふくしゅう}"), { courseKey: "reading" });
+        } else {
+          startGame(missedQuestions, getCourseLabel("review"), { courseKey: "review" });
+        }
+      };
     } else {
       KQ.el.reviewMissedBtn.classList.add("hidden");
     }

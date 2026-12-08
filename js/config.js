@@ -5,9 +5,9 @@
 
   const HW = window.KANJI_HANDWRITING;
 
-  const APP_VERSION = "v2.6.0";
+  const APP_VERSION = "v2.7.0";
 
-  const APP_UPDATED_AT = "2026.12.06";
+  const APP_UPDATED_AT = "2026.12.08";
 
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   const DAILY_STAMP_GOAL = 5; // 1日のスタンプ目標問題数
@@ -25,6 +25,15 @@
 
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.7.0",
+      date: "2026.12.08",
+      title: "📖 漢字の「読み」4択スピードクイズモードを追加",
+      items: [
+        "ホーム画面の「📖 読みクイズ」タブを開放し、小4・小5・小6の全1,200問データを使った4択スピードクイズを実装しました。",
+        "1〜4キーやタップで素早く回答でき、連続コンボ・今日の5問目標・学習分析グラフ（読みクイズ集計）とも連動します（書き問題の達成記録とは独立管理のため図鑑クリア率を汚しません）。"
+      ]
+    },
     {
       version: "v2.6.0",
       date: "2026.12.06",
@@ -330,6 +339,8 @@
 
   const STUDY_TIME_STORAGE_KEY = "kanji_quest_g4_study_time_v1";
 
+  const READING_STORAGE_KEY = "kanji_quest_g4_reading_v1";
+
   const COMBO_STORAGE_KEY = "kanji_quest_g4_combo_v1";
 
   const COMBO_RECENT_WINDOW = 30; // 過去30問以内に同じ漢字が出題された場合はコンボ加算を抑止
@@ -405,7 +416,8 @@
     { key: "special", labelTpl: "🏛️ {歴史|れきし}・{社会|しゃかい}・{言葉|ことば}", color: "#7c3aed" },
     { key: "review", labelTpl: "🔥 にがて{復習|ふくしゅう}", color: "#df5744" },
     { key: "all", labelTpl: "📘 {全|ぜん}{問題|もんだい}ミックス", color: "#f59e0b" },
-    { key: "practice", labelTpl: "✍️ {漢字|かんじ}を{練習|れんしゅう}", color: "#8b5cf6" }
+    { key: "practice", labelTpl: "✍️ {漢字|かんじ}を{練習|れんしゅう}", color: "#8b5cf6" },
+    { key: "reading", labelTpl: "📖 {読|よ}みクイズ", color: "#0ea5e9" }
   ];
 
   // 文部科学省 学習指導要領（平成29年告示・2020年度全面実施）学年別漢字配当表 全1,026字
@@ -583,17 +595,23 @@
     sheets: [] // { no, createdAt, sourceLabel, questionIds }
   };
 
+  // 永続化する読みクイズの学習記録（読み専用のクリア・にがて）
+  const readingProgress = {
+    solvedIds: new Set(),
+    reviewIds: new Set()
+  };
+
   // 永続化する学習時間・といた問題数ログ（日別・時間帯別・コース別・セッション履歴）
   const studyLog = {
     version: 2,
     totalSec: 0,
     daily: {}, // { "YYYY-MM-DD": seconds }
     byHour: Array(24).fill(0), // 0時〜23時ごとの累計秒数
-    byCourse: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 },
+    byCourse: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 },
     totalSolved: 0,
     dailySolved: {}, // { "YYYY-MM-DD": solvedQuestions }
     byHourSolved: Array(24).fill(0), // 0時〜23時ごとの解いた問題数
-    byCourseSolved: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0 },
+    byCourseSolved: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 },
     sessions: [] // 最新順 [{ date, month, startAt, hour, course, sec, solved }]
   };
 
@@ -625,6 +643,11 @@
   const state = {
     studyGrade: 4, // 現在の学習学年（1〜6）。トップ・メニュー・設定画面の漢字を1学年下（studyGrade - 1）までに自動調整
     homeTab: "write", // ホーム画面の選択中モードタブ（"write" | "reading" | "tracing"）
+    quizMode: "write", // プレイ中のモード（"write" | "reading"）
+    readingCourse: "all", // 読みクイズの出題コース（"all" | "general" | "prefecture" | "review"）
+    readingCount: 10, // 読みクイズの1回問題数
+    readingChoices: [], // 現在の読みクイズ4択配列
+    readingSelectedIndex: -1, // 選択した選択肢インデックス（0〜3）
     inputMode: "handwriting", // デフォルトは手書き入力（"handwriting" | "paper"）
     kanjiFontId: "klee", // デフォルトは手書き教科書風（Klee One）
     course: "general", // "general" | "review" | "prefecture" | "all"
@@ -790,6 +813,7 @@
     VOLUME_LEVEL_DEFAULT,
     VOLUME_LEVEL_SCALES,
     STUDY_TIME_STORAGE_KEY,
+    READING_STORAGE_KEY,
     COMBO_STORAGE_KEY,
     COMBO_RECENT_WINDOW,
     SHEET_SYNC_STORAGE_KEY,
@@ -823,6 +847,7 @@
     getActiveIdCount,
     getActiveHandwritingHistory,
     progress,
+    readingProgress,
     hwLogPrefs,
     sheetStore,
     studyLog,

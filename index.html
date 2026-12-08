@@ -16,11 +16,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&family=Noto+Sans+JP:wght@400..900&family=Yomogi&family=Yuji+Syuku&family=Yusei+Magic&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/base.css?v=2.6.0" />
-  <link rel="stylesheet" href="css/home.css?v=2.6.0" />
-  <link rel="stylesheet" href="css/play.css?v=2.6.0" />
-  <link rel="stylesheet" href="css/modals.css?v=2.6.0" />
-  <link rel="stylesheet" href="css/print.css?v=2.6.0" />
+  <link rel="stylesheet" href="css/base.css?v=2.7.0" />
+  <link rel="stylesheet" href="css/home.css?v=2.7.0" />
+  <link rel="stylesheet" href="css/play.css?v=2.7.0" />
+  <link rel="stylesheet" href="css/modals.css?v=2.7.0" />
+  <link rel="stylesheet" href="css/print.css?v=2.7.0" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -167,9 +167,8 @@
           <button type="button" id="home-tab-write" class="home-mode-tab is-active" role="tab" aria-selected="true" aria-controls="home-panel-write" data-home-tab="write">
             <span class="home-mode-tab-main" data-grade-tpl="✍️ {漢字|かんじ}を{書|か}く">✍️ 漢字を書く</span>
           </button>
-          <button type="button" id="home-tab-reading" class="home-mode-tab is-soon" role="tab" aria-selected="false" aria-disabled="true" data-home-tab="reading" disabled>
+          <button type="button" id="home-tab-reading" class="home-mode-tab" role="tab" aria-selected="false" aria-controls="home-panel-reading" data-home-tab="reading">
             <span class="home-mode-tab-main" data-grade-tpl="📖 {読|よ}みクイズ">📖 読みクイズ</span>
-            <span class="tab-soon-tag">じゅんびちゅう</span>
           </button>
           <button type="button" id="home-tab-tracing" class="home-mode-tab is-soon" role="tab" aria-selected="false" aria-disabled="true" data-home-tab="tracing" disabled>
             <span class="home-mode-tab-main" data-grade-tpl="✨ なぞり{練習|れんしゅう}">✨ なぞりれんしゅう</span>
@@ -246,6 +245,55 @@
           </button>
         </div>
 
+        <div id="home-panel-reading" class="home-tab-panel hidden" role="tabpanel" aria-labelledby="home-tab-reading">
+          <div class="config-group">
+            <h3 class="config-label" data-grade-tpl="{出題|しゅつだい}コースを えらぶ">出題コースを えらぶ</h3>
+            <div class="course-grid" role="radiogroup" aria-label="読みクイズの出題コース">
+              <button type="button" class="reading-course-option course-option is-selected" data-reading-course="all" aria-checked="true" role="radio">
+                <span class="course-title" data-grade-tpl="📘 {全|ぜん}{問題|もんだい}ミックス">📘 全問題ミックス</span>
+                <span class="course-meta" id="reading-meta-all">全 400問</span>
+              </button>
+              <button type="button" class="reading-course-option course-option" data-reading-course="general" aria-checked="false" role="radio">
+                <span class="course-title" data-grade-tpl="✏️ {基本|きほん}の{熟語|じゅくご}">✏️ きほんのじゅくご</span>
+                <span class="course-meta" id="reading-meta-general">全 0問</span>
+              </button>
+              <button type="button" class="reading-course-option course-option" data-reading-course="prefecture" aria-checked="false" role="radio">
+                <span id="reading-course-title-sub" class="course-title" data-grade-tpl="🗾 {都道府県|とどうふけん}・{地名|ちめい}">🗾 とどうふけん・地名</span>
+                <span class="course-meta" id="reading-meta-sub">全 0問</span>
+              </button>
+              <button type="button" class="reading-course-option course-option" data-reading-course="review" aria-checked="false" role="radio">
+                <span class="course-title" data-grade-tpl="🔥 にがて{復習|ふくしゅう}">🔥 にがてふくしゅう</span>
+                <span class="course-meta" id="reading-meta-review">0問</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="config-group">
+            <h3 class="config-label" data-grade-tpl="1{回|かい}の{問題数|もんだいすう}">1回の問題数</h3>
+            <div class="count-grid" role="radiogroup" aria-label="読みクイズの問題数">
+              <button type="button" class="reading-count-option count-option" data-reading-count="5" aria-checked="false" role="radio">
+                <strong data-grade-tpl="5{問|もん}">5問</strong>
+                <span>さくっと</span>
+              </button>
+              <button type="button" class="reading-count-option count-option is-selected" data-reading-count="10" aria-checked="true" role="radio">
+                <strong data-grade-tpl="10{問|もん}">10問</strong>
+                <span>ちょうどいい</span>
+              </button>
+              <button type="button" class="reading-count-option count-option" data-reading-count="20" aria-checked="false" role="radio">
+                <strong data-grade-tpl="20{問|もん}">20問</strong>
+                <span>たっぷり</span>
+              </button>
+            </div>
+          </div>
+
+          <p id="reading-empty-notice" class="empty-notice hidden"></p>
+
+          <button id="reading-start-btn" class="primary-btn start-btn has-key-hint" type="button">
+            <span data-grade-tpl="📖 {読|よ}みクイズをはじめる！ ▶">読みクイズをはじめる！ ▶</span>
+            <kbd class="key-badge">Enter / Space</kbd>
+          </button>
+        </div>
+
       </section>
 
       <!-- 層3：漢字ずかん・問題集印刷・バージョン -->
@@ -260,7 +308,7 @@
               <span data-grade-tpl="🖨️ {問題集|もんだいしゅう}{印刷|いんさつ}モード">🖨️ 問題集いんさつモード</span>
             </button>
           </span>
-          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.6.0（2026.12.06）</button>
+          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.7.0（2026.12.08）</button>
         </div>
       </section>
     </main>
@@ -423,6 +471,22 @@
             </button>
           </div>
         </div>
+
+        <!-- 読みクイズ専用ステージ（4択スピードクイズ） -->
+        <div id="reading-stage-area" class="reading-stage-area hidden">
+          <div class="question-meta">
+            <span id="reading-stage-tag" class="question-tag" data-grade-tpl="📖 あかわくの{漢字|かんじ}の よみがなを えらぼう">📖 あかわくの漢字の よみがなを えらぼう</span>
+          </div>
+          <div class="reading-sentence-box">
+            <p id="reading-sentence" class="reading-sentence"></p>
+          </div>
+          <div id="reading-choices-grid" class="reading-choices-grid" role="group" aria-label="読みの選択肢"></div>
+          <div id="reading-feedback-box" class="reading-feedback-box hidden" role="status" aria-live="polite"></div>
+          <button id="reading-next-btn" class="primary-btn reading-next-btn has-key-hint hidden" type="button">
+            <span id="reading-next-btn-label" data-grade-tpl="つぎの{問題|もんだい}へ すすむ">つぎの問題へ すすむ</span>
+            <kbd class="key-badge">Enter / Space</kbd>
+          </button>
+        </div>
       </section>
 
       <!-- 勉強を途中で終了するボタン（下部に配置） -->
@@ -451,7 +515,7 @@
 
         <div class="result-metrics">
           <div class="metric-box">
-            <span class="metric-label">⭕ かけた</span>
+            <span id="metric-score-label" class="metric-label">⭕ かけた</span>
             <strong id="metric-score" class="metric-value">0 / 10</strong>
           </div>
           <div class="metric-box">
@@ -960,7 +1024,7 @@
         </section>
       </div>
       <div class="settings-version-foot">
-        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.6.0（2026.12.06）</button>
+        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.7.0（2026.12.08）</button>
         <button id="app-reload-btn" class="version-reload-btn" type="button" data-grade-tpl="🔄 さいしんばんにこうしん">🔄 さいしんばんにこうしん</button>
       </div>
     </div>
@@ -1102,24 +1166,25 @@
       </div>
       <div id="changelog-list" class="changelog-body"></div>
       <div class="changelog-foot">
-        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.6.0（2026.12.06）</span>
+        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.7.0（2026.12.08）</span>
         <button id="changelog-reload-btn" class="version-reload-btn" type="button" title="キャッシュを更新して最新版を再読み込みします">🔄 最新版に更新</button>
       </div>
     </div>
   </div>
 
-  <script src="questions_g4.js?v=2.6.0"></script>
-  <script src="questions_g5.js?v=2.6.0"></script>
-  <script src="questions_g6.js?v=2.6.0"></script>
-  <script src="handwriting.js?v=2.6.0"></script>
-  <script src="js/config.js?v=2.6.0"></script>
-  <script src="js/fonts.js?v=2.6.0"></script>
-  <script src="js/sound.js?v=2.6.0"></script>
-  <script src="js/storage.js?v=2.6.0"></script>
-  <script src="js/parent.js?v=2.6.0"></script>
-  <script src="js/play.js?v=2.6.0"></script>
-  <script src="js/print.js?v=2.6.0"></script>
-  <script src="js/pokedex.js?v=2.6.0"></script>
-  <script src="js/app.js?v=2.6.0"></script>
+  <script src="questions_g4.js?v=2.7.0"></script>
+  <script src="questions_g5.js?v=2.7.0"></script>
+  <script src="questions_g6.js?v=2.7.0"></script>
+  <script src="handwriting.js?v=2.7.0"></script>
+  <script src="js/config.js?v=2.7.0"></script>
+  <script src="js/fonts.js?v=2.7.0"></script>
+  <script src="js/sound.js?v=2.7.0"></script>
+  <script src="js/storage.js?v=2.7.0"></script>
+  <script src="js/parent.js?v=2.7.0"></script>
+  <script src="js/play.js?v=2.7.0"></script>
+  <script src="js/reading_quiz.js?v=2.7.0"></script>
+  <script src="js/print.js?v=2.7.0"></script>
+  <script src="js/pokedex.js?v=2.7.0"></script>
+  <script src="js/app.js?v=2.7.0"></script>
 </body>
 </html>
