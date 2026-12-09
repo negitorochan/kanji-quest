@@ -859,7 +859,7 @@
 
     if (KQ.el.readingSentence) {
       KQ.el.readingSentence.innerHTML =
-        `${KQ.escapeHtml(q.before)}<mark class="reading-target-kanji">${KQ.escapeHtml(q.kanji)}</mark>${KQ.escapeHtml(q.after)}`;
+        `${KQ.escapeHtml(q.before)}<mark class="reading-target-kanji"><span class="reading-target-kanji-text">${KQ.escapeHtml(q.kanji)}</span></mark>${KQ.escapeHtml(q.after)}`;
     }
 
     if (isKanaMode) {

@@ -1779,9 +1779,17 @@
     );
   }
 
+  function isTabActive() {
+    if (typeof document.hidden === "boolean" && document.hidden) return false;
+    if (typeof document.visibilityState === "string" && document.visibilityState !== "visible") return false;
+    if (KQ.studyTracker.windowFocused === false) return false;
+    if (typeof document.hasFocus === "function" && !document.hasFocus()) return false;
+    return true;
+  }
+
   function shouldCountStudyTime() {
     if (!KQ.el.screenPlay || KQ.el.screenPlay.classList.contains("hidden")) return false;
-    if (typeof document.visibilityState === "string" && document.visibilityState === "hidden") return false;
+    if (!isTabActive()) return false;
     if (isAnyModalOpen()) return false;
     return true;
   }
@@ -1789,7 +1797,8 @@
   function tickStudyTime(nowMs) {
     const now = typeof nowMs === "number" ? nowMs : Date.now();
     if (!shouldCountStudyTime()) {
-      KQ.studyTracker.lastTickMs = now;
+      // 非アクティブ・モーダル表示中は基準時刻をクリアし、復帰直後の誤加算を防ぐ
+      KQ.studyTracker.lastTickMs = 0;
       return;
     }
     if (!KQ.studyTracker.lastTickMs) {
@@ -1812,6 +1821,16 @@
     }
   }
 
+  function pauseStudyClock() {
+    if (KQ.studyTracker.timerId) {
+      if (shouldCountStudyTime()) {
+        tickStudyTime(Date.now());
+      }
+      if (KQ.studyTracker.unsavedSec > 0) saveStudyLog();
+      KQ.studyTracker.lastTickMs = 0;
+    }
+  }
+
   function flushStudyTime() {
     if (KQ.studyTracker.timerId) {
       tickStudyTime(Date.now());
@@ -1825,7 +1844,8 @@
     KQ.studyTracker.sessionElapsedSec = 0;
     KQ.studyTracker.activeSession = null;
     KQ.studyTracker.unsavedSec = 0;
-    KQ.studyTracker.lastTickMs = Date.now();
+    KQ.studyTracker.windowFocused = typeof document.hasFocus === "function" ? document.hasFocus() : true;
+    KQ.studyTracker.lastTickMs = shouldCountStudyTime() ? Date.now() : 0;
     updateHudTimerUI();
     if (typeof setInterval === "function") {
       KQ.studyTracker.timerId = setInterval(() => tickStudyTime(Date.now()), 1000);
@@ -2179,8 +2199,10 @@
     formatTimerClock,
     updateHudTimerUI,
     isAnyModalOpen,
+    isTabActive,
     shouldCountStudyTime,
     tickStudyTime,
+    pauseStudyClock,
     flushStudyTime,
     startStudySession,
     stopStudySession,

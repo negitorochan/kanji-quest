@@ -693,15 +693,28 @@
       e.preventDefault();
     }, { passive: false });
 
-    // タブ切替・画面スリープ・ページ離脱時に学習時間を安全にフラッシュ保存＆復帰再開
+    // タブ非アクティブ・別ウィンドウ切替・画面スリープ・ページ離脱時に学習タイマーを即一時停止＆保存
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") {
-        KQ.flushStudyTime();
+      if (document.hidden || document.visibilityState !== "visible") {
+        KQ.pauseStudyClock();
       } else {
+        KQ.studyTracker.windowFocused = typeof document.hasFocus === "function" ? document.hasFocus() : true;
         KQ.resumeStudyClockAnchor();
       }
     });
-    window.addEventListener("pagehide", KQ.flushStudyTime);
+    window.addEventListener("blur", () => {
+      KQ.pauseStudyClock();
+      KQ.studyTracker.windowFocused = false;
+    });
+    window.addEventListener("focus", () => {
+      KQ.studyTracker.windowFocused = true;
+      KQ.resumeStudyClockAnchor();
+    });
+    window.addEventListener("pagehide", () => KQ.pauseStudyClock());
+    window.addEventListener("pageshow", () => {
+      KQ.studyTracker.windowFocused = typeof document.hasFocus === "function" ? document.hasFocus() : true;
+      KQ.resumeStudyClockAnchor();
+    });
     window.addEventListener("beforeunload", KQ.flushStudyTime);
 
     // スマホ用ハンバーガーメニュー開閉・メニュー外クリックで閉じる
