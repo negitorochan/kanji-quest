@@ -353,9 +353,14 @@
       "hw-zoom-delete-btn"
     ]);
 
+    // 色付きの決定系ボタン（はじめる・こたえあわせ・つぎへ・ホームへもどる・自己採点など）は
+    // 押し間違い時に指をずらしてキャンセルできるよう、離した時(click)に動作させる
+    const RELEASE_ONLY_CLASSES = ["primary-btn", "primary-btn-sm", "judge-btn"];
+
     function isReleaseOnlyButton(btn) {
       if (!btn) return true;
       if (btn.id && RELEASE_ONLY_IDS.has(btn.id)) return true;
+      if (btn.classList && RELEASE_ONLY_CLASSES.some((c) => btn.classList.contains(c))) return true;
       if (btn.dataset) {
         if (btn.dataset.clickOnRelease === "true") return true;
         if (btn.dataset.deleteHwId) return true;
