@@ -944,6 +944,7 @@
       KQ.setReadingQuestionStatus(q.id, "solved");
       KQ.applyComboOutcome(q, "correct");
       KQ.sfx.correct(KQ.state.combo);
+      KQ.celebrateCorrect(36);
     } else {
       KQ.sfx.retry();
       KQ.setReadingQuestionStatus(q.id, "review");

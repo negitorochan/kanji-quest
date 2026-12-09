@@ -322,11 +322,205 @@
     appVersionSettings: document.getElementById("app-version-settings"),
     appReloadBtn: document.getElementById("app-reload-btn"),
 
-    confettiCanvas: document.getElementById("confetti-canvas")
+    confettiCanvas: document.getElementById("confetti-canvas"),
+    correctBurstOverlay: document.getElementById("correct-burst-overlay")
     });
+
+  // ---------- 全ボタンの「押した瞬間」反応化（pointerdown即時発火＋離上クリック二重発火防止） ----------
+  let instantPressBound = false;
+  function initInstantButtonPress() {
+    if (instantPressBound) return;
+    instantPressBound = true;
+
+    // 印刷・ファイル選択・クリップボード・ネイティブ確認ダイアログを伴うボタンは
+    // ブラウザのユーザー操作制約と誤操作防止のため従来の離上(click)反応を維持する
+    const RELEASE_ONLY_IDS = new Set([
+      "print-questions-btn",
+      "backup-export-btn",
+      "backup-import-btn",
+      "backup-copy-code-btn",
+      "backup-paste-code-btn",
+      "sheet-set-url-btn",
+      "sheet-copy-gas-btn",
+      "parent-email-set-btn",
+      "parent-pin-forgot-btn",
+      "parent-recovery-verify-code-btn",
+      "reset-study-time-btn",
+      "reset-mistakes-btn",
+      "reset-all-btn",
+      "hw-log-prune-btn",
+      "hw-log-clear-all-btn",
+      "hw-zoom-delete-btn"
+    ]);
+
+    function isReleaseOnlyButton(btn) {
+      if (!btn) return true;
+      if (btn.id && RELEASE_ONLY_IDS.has(btn.id)) return true;
+      if (btn.dataset) {
+        if (btn.dataset.clickOnRelease === "true") return true;
+        if (btn.dataset.deleteHwId) return true;
+        if (btn.dataset.action === "reprint-q" || btn.dataset.action === "print-ans") return true;
+      }
+      return false;
+    }
+
+    // 指タッチ時のみ、実際に縦スクロール可能なモーダル内リスト（図鑑グリッド・設定本文など）上の
+    // ボタンはスワイプスクロールを妨げないよう従来の離上(click)に委ねる
+    function isInsideScrollableContainer(btn) {
+      let node = btn ? btn.parentElement : null;
+      while (node && node !== document.body && node !== document.documentElement) {
+        if (typeof window.getComputedStyle === "function") {
+          const ov = window.getComputedStyle(node).overflowY;
+          if ((ov === "auto" || ov === "scroll") && node.scrollHeight > node.clientHeight + 2) {
+            return true;
+          }
+        }
+        node = node.parentElement;
+      }
+      return false;
+    }
+
+    let isInstantDispatch = false;
+    const pendingSuppressions = [];
+
+    function pruneSuppressions(now) {
+      for (let i = pendingSuppressions.length - 1; i >= 0; i--) {
+        const entry = pendingSuppressions[i];
+        if ((entry.upAt > 0 && now - entry.upAt > 450) || (entry.upAt === 0 && now - entry.downAt > 10000)) {
+          pendingSuppressions.splice(i, 1);
+        }
+      }
+    }
+
+    // iOS/iPadOS Safari でボタン押下時の :active スタイルを確実に有効化するパッシブ登録
+    document.addEventListener("touchstart", () => {}, { passive: true });
+
+    document.addEventListener("pointerdown", (e) => {
+      if (!e || e.defaultPrevented) return;
+      if (e.isPrimary === false) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+
+      const now = Date.now();
+      pruneSuppressions(now);
+
+      const pid = e.pointerId !== undefined ? e.pointerId : 0;
+      const rawTarget = e.target;
+      const rawEl = rawTarget && typeof rawTarget.closest === "function"
+        ? rawTarget
+        : (rawTarget && rawTarget.parentElement && typeof rawTarget.parentElement.closest === "function"
+          ? rawTarget.parentElement
+          : null);
+      const btn = rawEl ? rawEl.closest("button") : null;
+
+      // ボタン以外・離上維持ボタン・タッチスクロール可能リスト上の押下では、
+      // 同一ポインタの終了済み抑止記録だけ掃除して通常のネイティブ click を通す
+      if (
+        !btn ||
+        btn.disabled ||
+        btn.getAttribute("aria-disabled") === "true" ||
+        isReleaseOnlyButton(btn) ||
+        (e.pointerType === "touch" && isInsideScrollableContainer(btn))
+      ) {
+        for (let i = pendingSuppressions.length - 1; i >= 0; i--) {
+          if (pendingSuppressions[i].pointerId === pid && pendingSuppressions[i].upAt > 0) {
+            pendingSuppressions.splice(i, 1);
+          }
+        }
+        return;
+      }
+
+      pendingSuppressions.push({
+        pointerId: pid,
+        x: Number(e.clientX) || 0,
+        y: Number(e.clientY) || 0,
+        downAt: now,
+        upAt: 0,
+        btn
+      });
+
+      // 押下直後に即座にボタンのクリック処理を実行
+      isInstantDispatch = true;
+      try {
+        if (typeof btn.click === "function") {
+          btn.click();
+        }
+      } finally {
+        isInstantDispatch = false;
+      }
+
+      // マウス・ペン押下で後から発火する mousedown フォーカスがショートカット(Enter/Space)を
+      // 阻害しないよう、押下直後にフォーカス残りを解消（キーボードTab操作には影響しない）
+      setTimeout(() => {
+        if (document.activeElement === btn && typeof btn.blur === "function") {
+          btn.blur();
+        }
+      }, 0);
+    }, true);
+
+    const markPointerEnd = (e) => {
+      if (!pendingSuppressions.length) return;
+      const pid = e && e.pointerId !== undefined ? e.pointerId : 0;
+      const now = Date.now();
+      for (let i = pendingSuppressions.length - 1; i >= 0; i--) {
+        if (pendingSuppressions[i].pointerId === pid && pendingSuppressions[i].upAt === 0) {
+          pendingSuppressions[i].upAt = now;
+          break;
+        }
+      }
+    };
+    document.addEventListener("pointerup", markPointerEnd, true);
+    document.addEventListener("pointercancel", markPointerEnd, true);
+
+    // キーボード操作が始まったらポインタ由来の抑止キューをクリア
+    document.addEventListener("keydown", () => {
+      pendingSuppressions.length = 0;
+    }, true);
+
+    // pointerdown で即時実行済みの操作に続けてブラウザが離上時に生成するネイティブ click を抑止
+    document.addEventListener("click", (e) => {
+      if (isInstantDispatch) return;
+      if (!pendingSuppressions.length) return;
+
+      const now = Date.now();
+      pruneSuppressions(now);
+      if (!pendingSuppressions.length) return;
+
+      // キーボード Enter/Space 由来の click（detail===0 かつ座標(0,0)）は通す
+      const isKeyboardClick = e && e.detail === 0 && !e.clientX && !e.clientY;
+      if (isKeyboardClick) {
+        pendingSuppressions.length = 0;
+        return;
+      }
+
+      const cx = Number(e && e.clientX) || 0;
+      const cy = Number(e && e.clientY) || 0;
+      const clickTarget = e ? e.target : null;
+
+      let matchIdx = -1;
+      for (let i = 0; i < pendingSuppressions.length; i++) {
+        const entry = pendingSuppressions[i];
+        const sameBtn = entry.btn && clickTarget && (
+          entry.btn === clickTarget ||
+          (typeof entry.btn.contains === "function" && entry.btn.contains(clickTarget))
+        );
+        const nearPoint = Math.hypot(cx - entry.x, cy - entry.y) <= 72;
+        if (sameBtn || nearPoint) {
+          matchIdx = i;
+          break;
+        }
+      }
+
+      if (matchIdx >= 0) {
+        pendingSuppressions.splice(matchIdx, 1);
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        if (e && typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      }
+    }, true);
+  }
 
   // ---------- イベント登録 ----------
   function bindEvents() {
+    initInstantButtonPress();
     // 学習モードタブ選択（準備中 disabled タブは押下不可）
     if (KQ.el.homeModeTabs) {
       KQ.el.homeModeTabs.forEach((tabBtn) => {

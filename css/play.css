@@ -813,6 +813,8 @@
 }
 
 .hw-compare-pane {
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -859,6 +861,11 @@
   flex-wrap: nowrap;
   gap: 10px;
   width: 100%;
+  min-width: 0;
+}
+
+.hw-compare-grid.is-long .hw-pane-cells {
+  gap: 6px;
 }
 
 .hw-ref-col,
@@ -867,6 +874,7 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .hw-ref-stroke-badge {
@@ -893,6 +901,9 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 11px;
@@ -934,8 +945,8 @@
 .hw-ref-cell,
 .hw-drawn-cell {
   position: relative;
-  width: 138px;
-  height: 138px;
+  width: min(138px, calc((50vw - 72px) / 2));
+  height: min(138px, calc((50vw - 72px) / 2));
   border-radius: 14px;
   background: #ffffff;
   display: grid;
@@ -946,8 +957,8 @@
 
 .hw-compare-grid.is-long .hw-ref-cell,
 .hw-compare-grid.is-long .hw-drawn-cell {
-  width: 96px;
-  height: 96px;
+  width: min(96px, calc((50vw - 90px) / 3));
+  height: min(96px, calc((50vw - 90px) / 3));
   border-radius: 11px;
 }
 
@@ -2236,23 +2247,23 @@
   }
 
   .hw-canvas-wrap {
-    width: min(clamp(200px, 37.5vh, 304px), calc((100vw - 196px) / 2));
-    width: min(clamp(200px, 37.5dvh, 304px), calc((100vw - 196px) / 2));
-    height: min(clamp(200px, 37.5vh, 304px), calc((100vw - 196px) / 2));
-    height: min(clamp(200px, 37.5dvh, 304px), calc((100vw - 196px) / 2));
+    width: min(clamp(176px, 29.5vh, 240px), calc((100vw - 196px) / 2));
+    width: min(clamp(176px, 29.5dvh, 240px), calc((100vw - 196px) / 2));
+    height: min(clamp(176px, 29.5vh, 240px), calc((100vw - 196px) / 2));
+    height: min(clamp(176px, 29.5dvh, 240px), calc((100vw - 196px) / 2));
   }
 
   .hw-pads-grid.is-long .hw-canvas-wrap {
-    width: min(clamp(168px, 33vh, 256px), calc((100vw - 240px) / 3));
-    width: min(clamp(168px, 33dvh, 256px), calc((100vw - 240px) / 3));
-    height: min(clamp(168px, 33vh, 256px), calc((100vw - 240px) / 3));
-    height: min(clamp(168px, 33dvh, 256px), calc((100vw - 240px) / 3));
+    width: min(clamp(156px, 27vh, 220px), calc((100vw - 240px) / 3));
+    width: min(clamp(156px, 27dvh, 220px), calc((100vw - 240px) / 3));
+    height: min(clamp(156px, 27vh, 220px), calc((100vw - 240px) / 3));
+    height: min(clamp(156px, 27dvh, 220px), calc((100vw - 240px) / 3));
   }
 
   .hw-swap-btn {
     min-width: 50px;
-    min-height: 64px;
-    margin-bottom: 42px;
+    min-height: 60px;
+    margin-bottom: 38px;
   }
 
   .hw-stroke-badge,
@@ -2281,10 +2292,10 @@
     font-size: 13px;
   }
 
-  /* 回答後（手書き自動判定・紙モード）：iPad 8 横向き(1,080×810px・実効700px〜)でも最下部ボタンまでスクロール不要で収める */
+  /* 回答後（手書き自動判定・紙モード）：iPad 8 横向き(1,080×810px・実効700px〜)でも崩れず最下部ボタンまで1画面に収める */
   .stage-card.is-revealed {
-    padding: 9px 18px 11px;
-    gap: 6px;
+    padding: 8px 18px 10px;
+    gap: 5px;
   }
 
   /* 回答後は中段に正解漢字入りの全文と読みが表示されるため、上部の重複問題枠を省いて高さを確保 */
@@ -2293,38 +2304,38 @@
   }
 
   .answer-panel {
-    gap: 6px;
+    gap: 5px;
   }
 
   .answer-hero {
     padding: 0 4px;
-    gap: 6px;
+    gap: 5px;
   }
 
   .answer-badge {
-    font-size: 12.5px;
-    padding: 3px 11px;
+    font-size: 12px;
+    padding: 2px 10px;
   }
 
   .answer-reading {
-    font-size: 18px;
+    font-size: 17px;
   }
 
   .hw-verdict-bar {
-    padding: 6px 12px;
+    padding: 5px 12px;
     gap: 8px;
   }
 
   .hw-verdict-icon {
-    font-size: 20px;
+    font-size: 19px;
   }
 
   .hw-verdict-title {
-    font-size: 14px;
+    font-size: 13.5px;
   }
 
   .hw-verdict-sub {
-    font-size: 11.5px;
+    font-size: 11px;
     margin-top: 1px;
   }
 
@@ -2334,12 +2345,12 @@
   }
 
   .hw-compare-pane {
-    padding: 7px 12px 9px;
-    gap: 5px;
+    padding: 6px 10px 8px;
+    gap: 4px;
   }
 
   .hw-pane-title {
-    font-size: 12px;
+    font-size: 11.5px;
     padding: 2px 10px;
   }
 
@@ -2350,74 +2361,75 @@
 
   .hw-ref-cell,
   .hw-drawn-cell {
-    width: clamp(96px, 15.2vh, 126px);
-    width: clamp(96px, 15.2dvh, 126px);
-    height: clamp(96px, 15.2vh, 126px);
-    height: clamp(96px, 15.2dvh, 126px);
+    width: min(clamp(88px, 13.8vh, 114px), calc((50vw - 88px) / 2));
+    width: min(clamp(88px, 13.8dvh, 114px), calc((50vw - 88px) / 2));
+    height: min(clamp(88px, 13.8vh, 114px), calc((50vw - 88px) / 2));
+    height: min(clamp(88px, 13.8dvh, 114px), calc((50vw - 88px) / 2));
   }
 
   .hw-ref-char {
-    font-size: clamp(66px, 10.6vh, 88px);
-    font-size: clamp(66px, 10.6dvh, 88px);
+    font-size: clamp(60px, 9.6vh, 78px);
+    font-size: clamp(60px, 9.6dvh, 78px);
   }
 
   .hw-compare-grid.is-long .hw-ref-cell,
   .hw-compare-grid.is-long .hw-drawn-cell {
-    width: clamp(82px, 13vh, 108px);
-    width: clamp(82px, 13dvh, 108px);
-    height: clamp(82px, 13vh, 108px);
-    height: clamp(82px, 13dvh, 108px);
+    width: min(clamp(74px, 11.8vh, 98px), calc((50vw - 104px) / 3));
+    width: min(clamp(74px, 11.8dvh, 98px), calc((50vw - 104px) / 3));
+    height: min(clamp(74px, 11.8vh, 98px), calc((50vw - 104px) / 3));
+    height: min(clamp(74px, 11.8dvh, 98px), calc((50vw - 104px) / 3));
   }
 
   .hw-compare-grid.is-long .hw-ref-char {
-    font-size: clamp(56px, 9vh, 74px);
-    font-size: clamp(56px, 9dvh, 74px);
+    font-size: clamp(50px, 8vh, 68px);
+    font-size: clamp(50px, 8dvh, 68px);
   }
 
   .kanji-grid {
-    padding: 4px 0;
+    padding: 2px 0;
     gap: 12px;
   }
 
   .kanji-cell {
-    width: clamp(124px, 19.5vh, 162px);
-    width: clamp(124px, 19.5dvh, 162px);
-    height: clamp(124px, 19.5vh, 162px);
-    height: clamp(124px, 19.5dvh, 162px);
+    width: clamp(110px, 17.5vh, 146px);
+    width: clamp(110px, 17.5dvh, 146px);
+    height: clamp(110px, 17.5vh, 146px);
+    height: clamp(110px, 17.5dvh, 146px);
   }
 
   .kanji-char {
-    font-size: clamp(86px, 13.5vh, 114px);
-    font-size: clamp(86px, 13.5dvh, 114px);
+    font-size: clamp(76px, 12vh, 102px);
+    font-size: clamp(76px, 12dvh, 102px);
   }
 
   .kanji-grid.is-long .kanji-cell {
-    width: clamp(106px, 16.5vh, 134px);
-    width: clamp(106px, 16.5dvh, 134px);
-    height: clamp(106px, 16.5vh, 134px);
-    height: clamp(106px, 16.5dvh, 134px);
+    width: clamp(94px, 15vh, 122px);
+    width: clamp(94px, 15dvh, 122px);
+    height: clamp(94px, 15vh, 122px);
+    height: clamp(94px, 15dvh, 122px);
   }
 
   .kanji-grid.is-long .kanji-char {
-    font-size: clamp(72px, 11.2vh, 92px);
-    font-size: clamp(72px, 11.2dvh, 92px);
+    font-size: clamp(64px, 10vh, 84px);
+    font-size: clamp(64px, 10dvh, 84px);
   }
 
   .answer-sentence-wrap {
-    padding: 5px 12px;
+    padding: 4px 12px;
   }
 
   .answer-full-sentence {
-    font-size: 16px;
-  }
-
-  .answer-note {
-    font-size: 12.5px;
+    font-size: 15.5px;
     line-height: 1.35;
   }
 
+  .answer-note {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
   .judge-area {
-    padding-top: 6px;
+    padding-top: 5px;
     gap: 5px;
   }
 
@@ -2431,9 +2443,14 @@
     font-size: 15px;
   }
 
+  .hw-override-row {
+    gap: 6px;
+  }
+
   .hw-override-btn {
-    padding: 5px 11px;
+    padding: 5px 10px;
     font-size: 11.5px;
+    white-space: nowrap;
   }
 
   .judge-btn {

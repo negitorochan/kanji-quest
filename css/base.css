@@ -179,6 +179,49 @@ html.is-standalone-pwa .ios-edge-blur-fix {
   z-index: 200;
 }
 
+/* 正解時に画面中央へ一瞬表示する大きな⭕️オーバーレイ（操作を一切邪魔しない） */
+.correct-burst-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 210;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.correct-burst-overlay.is-active {
+  visibility: visible;
+  animation: correctBurstPop 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.correct-burst-ring {
+  width: clamp(150px, 28vmin, 224px);
+  height: clamp(150px, 28vmin, 224px);
+  color: #ef4444;
+  filter: drop-shadow(0 8px 24px rgba(239, 68, 68, 0.36));
+}
+
+@keyframes correctBurstPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  56% {
+    opacity: 0.96;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+
 .hidden {
   display: none !important;
 }

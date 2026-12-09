@@ -11,7 +11,7 @@
 - **オンライン共通フォント＆サウンド**: 通常UI「Noto Sans JP」＋見本5書体（Klee One / Yuji Syuku / Yomogi / Yusei Magic / BIZ UDPGothic・自動中央揃え＆同サイズ調整）、効果音＆筆音の独立ON/OFF・5段階音量調整
 - **学年別漢字自動変換＆保護者向け機能**: 学習中レベルの1学年下までの漢字へUI表記を自動調整、4桁暗証番号ロック、バックアップ書き出し/復元＆引き継ぎコード、Googleスプレッドシート連携
 
-## ファイル構成（`v2.7.2`）
+## ファイル構成（`v2.7.3`）
 - `index.html` / `sw.js` / `manifest.webmanifest`
 - `css/`（機能別5ファイル：`base.css`, `home.css`, `play.css`, `modals.css`, `print.css`）
 - `questions_g4.js` / `questions_g5.js` / `questions_g6.js`（学年別統一フォーマット問題データ）

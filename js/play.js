@@ -979,7 +979,7 @@
       KQ.state.stars += KQ.state.combo >= 3 ? 2 : 1;
       KQ.el.hudStars.textContent = `⭐ ${KQ.state.stars}`;
       updateComboBadge();
-      if (!strokeMismatch) KQ.confetti.launch(26);
+      if (!strokeMismatch) KQ.celebrateCorrect(36);
     } else {
       // クリア済み問題の漢字練習では、間違えてもクリア済みのまま維持する
       if (!keepSolved) {
@@ -1021,7 +1021,7 @@
       KQ.applyComboOutcome(q, "correct");
       KQ.state.stars += KQ.state.combo >= 3 ? 2 : 1;
       KQ.sfx.correct(KQ.state.combo);
-      KQ.confetti.launch(24);
+      KQ.celebrateCorrect(34);
     } else {
       if (!keepSolved) {
         KQ.setQuestionStatus(q.id, "review");
@@ -1331,7 +1331,7 @@
       KQ.el.btnCorrect.classList.add("is-celebrating");
       KQ.el.btnCorrect.querySelector(".judge-main").textContent = "✨ せいかい！";
       KQ.sfx.correct(KQ.state.combo);
-      KQ.confetti.launch(26);
+      KQ.celebrateCorrect(36);
     } else if (outcome === "retry") {
       // クリア済み問題の漢字練習では、間違えてもクリア済みのまま維持する
       if (!keepSolved) {

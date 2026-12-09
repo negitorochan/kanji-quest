@@ -450,29 +450,29 @@
     pencilStop: pencilSfx.stop
   };
 
-  // ---------- 紙吹雪エフェクト ----------
+  // ---------- 紙吹雪＆正解⭕️ビッグオーバーレイエフェクト ----------
   const confetti = {
     particles: [],
     rafId: null,
     launch(count) {
       const canvas = KQ.el.confettiCanvas;
-      const ctx = canvas.getContext("2d");
+      const ctx = canvas && typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
       if (!ctx) return;
 
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
-      const colors = ["#1f8a70", "#f59e0b", "#60a5fa", "#fb7185", "#a78bfa", "#34d399"];
+      const colors = ["#1f8a70", "#f59e0b", "#fb923c", "#60a5fa", "#fb7185", "#a78bfa", "#34d399"];
 
       for (let i = 0; i < count; i++) {
         this.particles.push({
-          x: canvas.width * (0.2 + Math.random() * 0.6),
-          y: canvas.height * 0.35,
-          vx: (Math.random() - 0.5) * 11,
-          vy: -Math.random() * 10 - 3,
-          size: Math.random() * 7 + 5,
+          x: canvas.width * (0.12 + Math.random() * 0.76),
+          y: canvas.height * (0.18 + Math.random() * 0.25),
+          vx: (Math.random() - 0.5) * 10,
+          vy: -Math.random() * 9.5 - 3,
+          size: Math.random() * 8 + 6,
           color: colors[i % colors.length],
           rotation: Math.random() * 360,
-          vRot: (Math.random() - 0.5) * 12,
+          vRot: (Math.random() - 0.5) * 11,
           life: 1
         });
       }
@@ -483,18 +483,19 @@
           this.particles.forEach((p) => {
             p.x += p.vx;
             p.y += p.vy;
-            p.vy += 0.28;
+            p.vx *= 0.992;
+            p.vy = Math.min(p.vy + 0.16, 5.2);
             p.rotation += p.vRot;
-            p.life -= 0.014;
+            p.life -= 0.0075;
             ctx.save();
-            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.4));
             ctx.translate(p.x, p.y);
             ctx.rotate((p.rotation * Math.PI) / 180);
             ctx.fillStyle = p.color;
             ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
             ctx.restore();
           });
-          this.particles = this.particles.filter((p) => p.life > 0 && p.y < canvas.height + 30);
+          this.particles = this.particles.filter((p) => p.life > 0 && p.y < canvas.height + 40);
           if (this.particles.length > 0) {
             this.rafId = requestAnimationFrame(tick);
           } else {
@@ -506,6 +507,36 @@
       }
     }
   };
+
+  let correctBurstTimerId = null;
+
+  /**
+   * 画面中央に大きな⭕️を一瞬表示する（連続正解時も確実に最初から再生）
+   */
+  function showCorrectBurst() {
+    const overlay = KQ.el.correctBurstOverlay;
+    if (!overlay) return;
+    if (correctBurstTimerId) {
+      clearTimeout(correctBurstTimerId);
+      correctBurstTimerId = null;
+    }
+    overlay.classList.remove("is-active");
+    // 強制リフローでCSSアニメーションを先頭から再再生（テストMock環境でも安全）
+    void overlay.offsetWidth;
+    overlay.classList.add("is-active");
+    correctBurstTimerId = setTimeout(() => {
+      overlay.classList.remove("is-active");
+      correctBurstTimerId = null;
+    }, 760);
+  }
+
+  /**
+   * 書く・読み共通の正解お祝い演出（画面中央の大きな⭕️＋長めの花吹雪）
+   */
+  function celebrateCorrect(confettiCount) {
+    showCorrectBurst();
+    confetti.launch(Number(confettiCount) || 36);
+  }
 
   Object.assign(KQ, {
     clampVolumeLevel,
@@ -530,6 +561,8 @@
     playSe07,
     playSe08,
     sfx,
-    confetti
+    confetti,
+    showCorrectBurst,
+    celebrateCorrect
   });
 })(window.KQ);
