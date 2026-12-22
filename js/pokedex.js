@@ -634,7 +634,7 @@
                     return `
                       <div class="mistake-char-col">
                         <div class="mistake-ref-box"><span class="mistake-ref-char">${KQ.escapeHtml(ch)}</span></div>
-                        ${stNum !== null ? `<span class="mistake-sub-badge is-stroke">${stNum}画</span>` : `<span class="mistake-sub-badge is-spacer" aria-hidden="true">-</span>`}
+                        ${stNum !== null ? `<span class="mistake-sub-badge is-stroke">${stNum}${KQ.formatForGrade("{画|かく}")}</span>` : `<span class="mistake-sub-badge is-spacer" aria-hidden="true">-</span>`}
                       </div>
                     `;
                   }).join("")}

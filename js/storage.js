@@ -813,6 +813,7 @@
     const refTitle = KQ.formatForGrade("お{手本|てほん}（{正解|せいかい}）");
     const drawnTitle = KQ.formatForGrade("あなたが{書|か}いた{字|じ}") + (zoomable ? " 🔍" : "");
     const zoomTitleAttr = KQ.escapeHtml(KQ.formatForGrade("クリックで{拡大|かくだい}して{見|み}る"));
+    const strokeUnit = KQ.formatForGrade("{画|かく}");
 
     const refPaneHtml = showRef
       ? `
@@ -826,7 +827,7 @@
                   : (KQ.HW && KQ.HW.getStandardStrokeCount ? KQ.HW.getStandardStrokeCount(c.expected) : null);
               const badgeHtml =
                 stNum !== null
-                  ? `<span class="mistake-sub-badge ${c.status === "stroke_mismatch" ? "is-stroke-alert" : "is-stroke"}">${stNum}画</span>`
+                  ? `<span class="mistake-sub-badge ${c.status === "stroke_mismatch" ? "is-stroke-alert" : "is-stroke"}">${stNum}${strokeUnit}</span>`
                   : `<span class="mistake-sub-badge is-spacer" aria-hidden="true">-</span>`;
               return `
                 <div class="mistake-char-col">
@@ -852,7 +853,7 @@
                 : c.status === "exact"
                   ? `⭕ ${c.recognized}`
                   : c.status === "stroke_mismatch"
-                    ? `△ ${c.recognized} (${c.drawnStrokes}→${c.expectedStrokes}画)`
+                    ? `△ ${c.recognized} (${c.drawnStrokes}→${c.expectedStrokes}${strokeUnit})`
                     : c.status === "close"
                       ? `△ ${c.recognized || "？"}`
                       : `❌ ${c.recognized || "？"}`;
