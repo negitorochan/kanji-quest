@@ -404,7 +404,7 @@
       ["とう", ["どう", "ちょう"]],
       ["き", ["く", "け", "ぎ"]],
       ["し", ["す", "じ", "ち"]],
-      ["つ", ["ち", "づ", "と"]],
+      ["つ", ["ち", "ず", "と"]],
       ["は", ["ば", "ぱ", "わ"]],
       ["ひ", ["び", "ぴ"]],
       ["ふ", ["ぶ", "ぷ"]],
@@ -495,13 +495,21 @@
         });
 
       if (Array.from(kanjiWord).length === 1) {
-        // 1文字問題：2文字以上の自然な別音・別訓を最大1つまで追加
-        const altReads = KQ.shuffle(
-          Array.from(new Set([...(KANJI_ALT_READINGS[kanjiWord] || [])])).filter((r) => r && r.length >= 2 && r !== answer)
-        );
-        if (altReads.length > 0) tryAdd(altReads[0]);
-        // 残りは小1内の他の1文字語（同カテゴリ・文字数近接優先）
-        sortBySimilarity(sameLenPool).forEach((item) => tryAdd(String(item.reading || "").trim()));
+        // 1文字問題：同じ漢字の別音・別訓（例：「山」の「さん」）が誤答に混ざらないよう完全除外
+        const ownReadings = new Set([
+          answer,
+          ...(KANJI_ALT_READINGS[kanjiWord] || []),
+          ...(index.readingsByKanji.get(kanjiWord) || [])
+        ]);
+        const tryAddNonOwn = (cand) => {
+          if (ownReadings.has(cand)) return false;
+          return tryAdd(cand);
+        };
+        // 小1内の他の1文字語（同カテゴリ・文字数近接優先）から3つ選出
+        sortBySimilarity(sameLenPool).forEach((item) => tryAddNonOwn(String(item.reading || "").trim()));
+        if (picked.length < 3) {
+          sortBySimilarity(primaryPool).forEach((item) => tryAddNonOwn(String(item.reading || "").trim()));
+        }
       } else {
         // 2文字問題：同じ漢字を1字含む小1の別2字熟語から最大2つまで追加
         const chars = Array.from(kanjiWord);
