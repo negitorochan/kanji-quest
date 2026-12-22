@@ -35,15 +35,16 @@
 
   function getPrintSourceLabel(source) {
     const pack = KQ.getActiveGradePack();
+    const isLower = pack.grade <= 2;
     const map = {
-      general: "基本の熟語",
-      unseen: "まだ解いていない熟語",
+      general: isLower ? "基本のことば" : "基本の熟語",
+      unseen: isLower ? "まだ解いていない問題" : "まだ解いていない熟語",
       prefecture: pack.subCourse.plainLabel,
       special: pack.subCourse.plainLabel,
       review: "にがて問題",
       all: "全問題"
     };
-    return map[source] || "基本の熟語";
+    return map[source] || (isLower ? "基本のことば" : "基本の熟語");
   }
 
   function getNextSheetNoPreview() {
@@ -258,7 +259,7 @@
       KQ.el.printSheetArea.innerHTML = `
         <div class="a4-header">
           <div>
-            <h1 class="a4-title">小学${sheetGrade}年生 漢字 熟語プリント</h1>
+            <h1 class="a4-title">小学${sheetGrade}年生 ${sheetGrade <= 2 ? "漢字プリント" : "漢字 熟語プリント"}</h1>
             <p class="a4-sub">下線のあるひらがなを、右のマスに漢字で書きましょう。（${KQ.escapeHtml(sheet.sourceLabel)}）</p>
           </div>
           <div class="a4-sheet-no">問題集No：${KQ.escapeHtml(sheet.no)}</div>
@@ -289,7 +290,7 @@
       KQ.el.printSheetArea.innerHTML = `
         <div class="a4-header">
           <div>
-            <h1 class="a4-title">小学${sheetGrade}年生 漢字 熟語プリント【こたえ】</h1>
+            <h1 class="a4-title">小学${sheetGrade}年生 ${sheetGrade <= 2 ? "漢字プリント【こたえ】" : "漢字 熟語プリント【こたえ】"}</h1>
             <p class="a4-sub">トメ・ハネ・形をしっかり見くらべて丸つけしよう！</p>
           </div>
           <div class="a4-sheet-no">問題集No：${KQ.escapeHtml(sheet.no)}（こたえ）</div>

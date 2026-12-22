@@ -1,4 +1,4 @@
-// ワークスペース本体（index.html・styles.css・icons・questions_g4/5/6.js・handwriting.js・js/*.js）から
+// ワークスペース本体（index.html・styles.css・icons・questions_g1〜g6.js・handwriting.js・js/*.js）から
 // 単一HTMLプレビュー版（kanji_quest_mock.html）を自動結合生成するビルドスクリプト
 import fs from "node:fs";
 import path from "node:path";

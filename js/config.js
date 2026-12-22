@@ -5,9 +5,9 @@
 
   const HW = window.KANJI_HANDWRITING;
 
-  const APP_VERSION = "v2.7.3";
+  const APP_VERSION = "v2.8.0";
 
-  const APP_UPDATED_AT = "2026.12.09";
+  const APP_UPDATED_AT = "2026.12.22";
 
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   const DAILY_STAMP_GOAL = 5; // 1日のスタンプ目標問題数
@@ -25,6 +25,17 @@
 
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.8.0",
+      date: "2026.12.22",
+      title: "🎓 小1〜小3漢字問題集（計920問）を追加＆全1,026字・2,120問を完全網羅",
+      items: [
+        "小学1年生（全80字・200問／自然・生きもの・かず）、小学2年生（全160字・320問／季節・時間・くらし）、小学3年生（全200字・400問／自然・社会・くらし）を追加し、小1〜小6の全1,026字・2,120問を完全網羅しました。",
+        "例文・ヒントはすべて「1学年下ルール」（小1は漢字ゼロ、小2は小1漢字のみ、小3は小1〜小2漢字のみ）およびネタバレ禁止・標準画数辞書100%一致を自動監査で検証済みです。",
+        "低学年向けのUI表記（基本のことば・漢字プリント等）と1文字問題用の手書きマス表記（「ここにかこう」「0かく」等）に対応しました。",
+        "読みクイズの音訓辞書へ小1〜小3の未登録141字を追加し、全6学年・2,120問すべてで音訓シャッフル＆難関4択が機能するよう強化しました。"
+      ]
+    },
     {
       version: "v2.7.3",
       date: "2026.12.09",
@@ -491,7 +502,7 @@
     });
   }
 
-  // 学年別問題集パックの統合（questions_g4.js / questions_g5.js / questions_g6.js を統一形式で読み込み）
+  // 学年別問題集パックの統合（questions_g1.js〜questions_g6.js を統一形式で読み込み）
   const GRADE_PACKS = {};
   const RAW_GRADE_DATA = Object.assign({}, window.KANJI_QUEST_GRADE_DATA || {});
   if (!RAW_GRADE_DATA[4] && window.KANJI_QUEST_DATA) {

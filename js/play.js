@@ -2,20 +2,28 @@
 (function (KQ) {
   "use strict";
 
-  // 選択中の学年パック（小4・小6等）に合わせて見出し・コース名・図鑑タブ・印刷選択肢のテンプレートを同期
+  // 選択中の学年パック（小1〜小6）に合わせて見出し・コース名・図鑑タブ・印刷選択肢のテンプレートを同期
   function syncActiveGradeUI() {
     const pack = KQ.getActiveGradePack();
     const g = pack.grade;
+    const isLower = g <= 2;
     const kCount = pack.kanjiList.length;
     const qCount = pack.questions.length;
     const subPlainTpl = pack.subCourse.labelTpl.replace(/^[^\s]+\s+/, "");
+    const generalTpl = isLower ? "✏️ {基本|きほん}のことば" : "✏️ {基本|きほん}の{熟語|じゅくご}";
     if (KQ.el.brandGradeTag) KQ.el.brandGradeTag.dataset.gradeTpl = `{小|しょう}${g}・{全|ぜん}${kCount}{字|じ}`;
-    if (KQ.el.brandSubText) KQ.el.brandSubText.dataset.gradeTpl = `{書|か}いておぼえる {小学|しょうがく}${g}{年生|ねんせい}の{熟語|じゅくご}{問題集|もんだいしゅう}`;
+    if (KQ.el.brandSubText) KQ.el.brandSubText.dataset.gradeTpl = isLower
+      ? `{書|か}いておぼえる {小学|しょうがく}${g}{年生|ねんせい}の{漢字|かんじ}{問題集|もんだいしゅう}`
+      : `{書|か}いておぼえる {小学|しょうがく}${g}{年生|ねんせい}の{熟語|じゅくご}{問題集|もんだいしゅう}`;
     if (KQ.el.gradeSwitchLabel) KQ.el.gradeSwitchLabel.dataset.gradeTpl = `{学年|がくねん}をかえる：{小|しょう}${g}`;
     if (KQ.el.dashTitle) KQ.el.dashTitle.dataset.gradeTpl = `{小|しょう}${g}{漢字|かんじ} マスターの{道|みち}`;
     if (KQ.el.dashKanjiTotal) KQ.el.dashKanjiTotal.textContent = String(kCount);
     if (KQ.el.dashMasteryLabel) KQ.el.dashMasteryLabel.dataset.gradeTpl = `クリアした{小|しょう}${g}{漢字|かんじ}`;
+    if (KQ.el.courseTitleGeneral) KQ.el.courseTitleGeneral.dataset.gradeTpl = generalTpl;
+    if (KQ.el.readingCourseTitleGeneral) KQ.el.readingCourseTitleGeneral.dataset.gradeTpl = generalTpl;
     if (KQ.el.courseTitleSub) KQ.el.courseTitleSub.dataset.gradeTpl = pack.subCourse.labelTpl;
+    if (KQ.el.printOptGeneral) KQ.el.printOptGeneral.dataset.gradeTpl = isLower ? "{基本|きほん}のことば" : "{基本|きほん}の{熟語|じゅくご}";
+    if (KQ.el.printOptUnseen) KQ.el.printOptUnseen.dataset.gradeTpl = isLower ? "まだ{解|と}いていない{問題|もんだい}" : "まだ{解|と}いていない{熟語|じゅくご}";
     if (KQ.el.printOptSub) KQ.el.printOptSub.dataset.gradeTpl = subPlainTpl;
     if (KQ.el.printOptAll) KQ.el.printOptAll.dataset.gradeTpl = `{全|ぜん}{問題|もんだい}（{小|しょう}${g}{全|ぜん}${kCount}{字|じ}・${qCount}{問|もん}）`;
     if (KQ.el.tabPokedexBtn) KQ.el.tabPokedexBtn.dataset.gradeTpl = `{小|しょう}${g}{全|ぜん}${kCount}{字|じ}{図鑑|ずかん}`;
@@ -377,7 +385,8 @@
 
   // ---------- ゲーム開始・出題（未習時はカウントを増やさず補充） ----------
   function getCourseLabel(course) {
-    if (course === "general") return KQ.formatForGrade("{基本|きほん}の{熟語|じゅくご}");
+    const isLower = KQ.getActiveGradePack().grade <= 2;
+    if (course === "general") return KQ.formatForGrade(isLower ? "{基本|きほん}のことば" : "{基本|きほん}の{熟語|じゅくご}");
     if (course === "prefecture" || course === "special") {
       const subTpl = KQ.getActiveGradePack().subCourse.labelTpl.replace(/^[^\s]+\s+/, "");
       return KQ.formatForGrade(subTpl);
@@ -522,7 +531,15 @@
     }
 
     const chars = Array.from(q.kanji);
+    const isSingle = chars.length === 1;
+    const strokeUnit = KQ.formatForGrade("{画|かく}");
+    KQ.el.hwPadsGrid.classList.toggle("is-single", isSingle);
     KQ.el.hwPadsGrid.classList.toggle("is-long", chars.length >= 3);
+    if (KQ.el.hwGuideText) {
+      KQ.el.hwGuideText.textContent = isSingle
+        ? KQ.formatForGrade("✍️ マスに {大|おお}きく{書|か}こう（iPad・マウス）")
+        : KQ.formatForGrade("✍️ 1マスに1{文字|もじ}ずつ {大|おお}きく{書|か}こう（iPad・マウス）");
+    }
     KQ.el.handwritingArea.classList.remove("hidden");
     KQ.state.hwSwapButtons = [];
 
@@ -535,11 +552,13 @@
 
       const placeholder = document.createElement("span");
       placeholder.className = "hw-placeholder";
-      placeholder.textContent = `${idx + 1}文字目`;
+      placeholder.textContent = isSingle
+        ? KQ.formatForGrade("ここに{書|か}こう")
+        : KQ.formatForGrade(`${idx + 1}{文字|もじ}{目|め}`);
 
       const canvas = document.createElement("canvas");
       canvas.className = "hw-canvas";
-      canvas.setAttribute("aria-label", `${idx + 1}文字目の手書き入力欄`);
+      canvas.setAttribute("aria-label", isSingle ? "手書き入力欄" : `${idx + 1}文字目の手書き入力欄`);
 
       wrap.appendChild(placeholder);
       wrap.appendChild(canvas);
@@ -549,7 +568,7 @@
 
       const strokeBadge = document.createElement("span");
       strokeBadge.className = "hw-stroke-badge";
-      strokeBadge.textContent = "0画";
+      strokeBadge.textContent = `0${strokeUnit}`;
 
       const undoBtn = document.createElement("button");
       undoBtn.type = "button";
@@ -584,7 +603,7 @@
           KQ.pencilSfx.stop();
         },
         onChange(count) {
-          strokeBadge.textContent = `${count}画`;
+          strokeBadge.textContent = `${count}${strokeUnit}`;
           wrap.classList.toggle("has-ink", count > 0);
           undoBtn.disabled = count === 0;
           clearBtn.disabled = count === 0;
@@ -615,8 +634,9 @@
         swapBtn.type = "button";
         swapBtn.className = "hw-swap-btn";
         swapBtn.disabled = true;
-        swapBtn.title = `${idx + 1}文字目と${idx + 2}文字目を入れかえる`;
-        swapBtn.setAttribute("aria-label", `${idx + 1}文字目と${idx + 2}文字目を入れかえる`);
+        const swapLabel = KQ.formatForGrade(`${idx + 1}{文字|もじ}{目|め}と${idx + 2}{文字|もじ}{目|め}を{入|い}れかえる`);
+        swapBtn.title = swapLabel;
+        swapBtn.setAttribute("aria-label", swapLabel);
         swapBtn.innerHTML = `<span class="hw-swap-icon" aria-hidden="true">⇄</span><span class="hw-swap-label">いれかえ</span>`;
         const leftIdx = idx;
         const rightIdx = idx + 1;
@@ -718,14 +738,21 @@
     // 問題表示
     const activePack = KQ.getActiveGradePack();
     const isSubQ = KQ.isSubCourseQuestion(q, activePack);
+    const isSingle = Array.from(q.kanji).length === 1;
     if (isHw) {
-      KQ.el.questionTag.textContent = isSubQ
-        ? `${KQ.formatForGrade(activePack.subCourse.tagTpl)}（下のマスに1文字ずつ書こう）`
-        : "✍️ ひらがな部分を下のマスに1文字ずつ書こう";
+      if (isSingle) {
+        KQ.el.questionTag.textContent = isSubQ
+          ? `${KQ.formatForGrade(activePack.subCourse.tagTpl)}（${KQ.formatForGrade("{下|した}のマスに{大|おお}きく{書|か}こう")}）`
+          : KQ.formatForGrade("✍️ ひらがなのところを {下|した}のマスに{大|おお}きく{書|か}こう");
+      } else {
+        KQ.el.questionTag.textContent = isSubQ
+          ? `${KQ.formatForGrade(activePack.subCourse.tagTpl)}（${KQ.formatForGrade("{下|した}のマスに1{文字|もじ}ずつ{書|か}こう")}）`
+          : KQ.formatForGrade("✍️ ひらがなのところを {下|した}のマスに1{文字|もじ}ずつ{書|か}こう");
+      }
     } else {
       KQ.el.questionTag.textContent = isSubQ
-        ? `${KQ.formatForGrade(activePack.subCourse.tagTpl)}（ひらがな部分を紙に書こう）`
-        : "✏️ ひらがな部分を紙に漢字で書こう";
+        ? `${KQ.formatForGrade(activePack.subCourse.tagTpl)}（${KQ.formatForGrade("ひらがなのところを{紙|かみ}に{書|か}こう")}）`
+        : KQ.formatForGrade("✏️ ひらがなのところを {紙|かみ}に{漢字|かんじ}で{書|か}こう");
     }
     const targetSpan = `<span class="target-hiragana">${KQ.escapeHtml(q.target)}</span>`;
     KQ.el.questionSentence.innerHTML = `${KQ.escapeHtml(q.before)}${targetSpan}${KQ.escapeHtml(q.after)}`;
@@ -779,34 +806,35 @@
       KQ.el.hwVerdictBar.classList.remove("hidden");
       KQ.el.hwCompareGrid.classList.remove("hidden");
 
+      const strokeUnit = KQ.formatForGrade("{画|かく}");
       const recText = hwCheck.items.map((it) => (it.status === "empty" ? "□" : it.recognized || "？")).join("");
       const strokeDiffList = hwCheck.items
         .filter((it) => it.status === "stroke_mismatch")
-        .map((it) => `「${it.expected}」${it.drawnStrokes}画→正${it.expectedStrokes}画`);
+        .map((it) => KQ.formatForGrade(`「${it.expected}」${it.drawnStrokes}{画|かく}→{正|ただ}${it.expectedStrokes}{画|かく}`));
       const strokeDiffSummary = strokeDiffList.join(" ／ ");
       KQ.el.hwVerdictBar.classList.remove("is-perfect", "is-stroke-warn", "is-miss", "is-empty");
       if (hwCheck.allExact) {
         KQ.el.hwVerdictBar.classList.add("is-perfect");
         KQ.el.hwVerdictIcon.textContent = "🎉";
         KQ.el.hwVerdictTitle.textContent = "ぜんぶ せいかい！ すごいぞ！";
-        KQ.el.hwVerdictSub.textContent = `読み取り結果：「${recText}」が せいかい・画数とも一致しました`;
+        KQ.el.hwVerdictSub.textContent = KQ.formatForGrade(`{読|よ}み{取|と}りけっか：「${recText}」が せいかい・{画数|かくすう}とも いっちしました`);
       } else if (hwCheck.allCharMatched && hwCheck.hasStrokeMismatch) {
         KQ.el.hwVerdictBar.classList.add("is-stroke-warn");
         KQ.el.hwVerdictIcon.textContent = "⚠️";
-        KQ.el.hwVerdictTitle.textContent = "△ せいかいだけど、画数ちがいがあったよ！";
-        KQ.el.hwVerdictSub.textContent = `画数に注意：${strokeDiffSummary}`;
+        KQ.el.hwVerdictTitle.textContent = KQ.formatForGrade("△ せいかいだけど、{画数|かくすう}ちがいがあったよ！");
+        KQ.el.hwVerdictSub.textContent = KQ.formatForGrade(`{画数|かくすう}に{注意|ちゅうい}：${strokeDiffSummary}`);
       } else if (hwCheck.allEmpty) {
         KQ.el.hwVerdictBar.classList.add("is-empty");
         KQ.el.hwVerdictIcon.textContent = "✏️";
-        KQ.el.hwVerdictTitle.textContent = "お手本を見て おぼえよう！";
-        KQ.el.hwVerdictSub.textContent = "まだ書かれていないマスがありました。書きなおして挑戦もできるよ";
+        KQ.el.hwVerdictTitle.textContent = KQ.formatForGrade("お{手本|てほん}を{見|み}て おぼえよう！");
+        KQ.el.hwVerdictSub.textContent = KQ.formatForGrade("まだ{書|か}かれていないマスがありました。{書|か}きなおしてチャレンジもできるよ");
       } else {
         KQ.el.hwVerdictBar.classList.add("is-miss");
         KQ.el.hwVerdictIcon.textContent = "👀";
-        KQ.el.hwVerdictTitle.textContent = "おしい！ お手本と見くらべてみよう";
+        KQ.el.hwVerdictTitle.textContent = KQ.formatForGrade("おしい！ お{手本|てほん}と{見|み}くらべてみよう");
         KQ.el.hwVerdictSub.textContent = hwCheck.hasStrokeMismatch
-          ? `読み取り：「${recText}」 ／ せいかい：「${q.kanji}」（⚠️ 画数ちがい：${strokeDiffSummary}）`
-          : `読み取り結果：「${recText}」 ／ せいかい：「${q.kanji}」`;
+          ? KQ.formatForGrade(`{読|よ}み{取|と}り：「${recText}」 ／ せいかい：「${q.kanji}」（⚠️ {画数|かくすう}ちがい：${strokeDiffSummary}）`)
+          : KQ.formatForGrade(`{読|よ}み{取|と}りけっか：「${recText}」 ／ せいかい：「${q.kanji}」`);
       }
 
       if (hwCheck.engineLabel) {
@@ -820,7 +848,7 @@
       KQ.el.hwCompareGrid.classList.toggle("is-long", chars.length >= 3);
       const refCellsHtml = hwCheck.items
         .map((it) => {
-          const strokeLabel = it.expectedStrokes !== null ? `${it.expectedStrokes}画` : "";
+          const strokeLabel = it.expectedStrokes !== null ? `${it.expectedStrokes}${strokeUnit}` : "";
           const alertCls = it.status === "stroke_mismatch" ? "is-alert" : "";
           return `
             <div class="hw-ref-col">
@@ -839,7 +867,7 @@
             it.status === "exact"
               ? `<span class="hw-cell-badge is-exact">⭕ <strong>${KQ.escapeHtml(it.recognized)}</strong></span>`
               : isStrokeDiff
-                ? `<span class="hw-cell-badge is-stroke-mismatch" title="画数ちがい：書いた${it.drawnStrokes}画 ／ 正しい${it.expectedStrokes}画">△ <strong>${KQ.escapeHtml(it.recognized)}</strong><small class="hw-stroke-diff-tag">${it.drawnStrokes}→${it.expectedStrokes}画</small></span>`
+                ? `<span class="hw-cell-badge is-stroke-mismatch" title="${KQ.escapeHtml(KQ.formatForGrade(`{画数|かくすう}ちがい：{書|か}いた${it.drawnStrokes}{画|かく} ／ {正|ただ}しい${it.expectedStrokes}{画|かく}`))}">△ <strong>${KQ.escapeHtml(it.recognized)}</strong><small class="hw-stroke-diff-tag">${it.drawnStrokes}→${it.expectedStrokes}${strokeUnit}</small></span>`
                 : it.status === "close"
                   ? `<span class="hw-cell-badge is-close">△ <strong>${KQ.escapeHtml(it.recognized || "？")}</strong></span>`
                   : it.status === "empty"
@@ -859,11 +887,11 @@
 
       KQ.el.hwCompareGrid.innerHTML = `
         <div class="hw-compare-pane is-ref">
-          <span class="hw-pane-title">お手本（せいかい）</span>
+          <span class="hw-pane-title">${KQ.escapeHtml(KQ.formatForGrade("お{手本|てほん}（せいかい）"))}</span>
           <div class="hw-pane-cells">${refCellsHtml}</div>
         </div>
         <div class="hw-compare-pane is-drawn">
-          <span class="hw-pane-title">あなたが書いた字</span>
+          <span class="hw-pane-title">${KQ.escapeHtml(KQ.formatForGrade("あなたが{書|か}いた{字|じ}"))}</span>
           <div class="hw-pane-cells">${drawnCellsHtml}</div>
         </div>
       `;
@@ -1443,7 +1471,7 @@
     }
 
     const pack = KQ.getActiveGradePack();
-    const gLabel = `小${pack.grade}漢字`;
+    const gLabel = KQ.formatForGrade(`{小|しょう}${pack.grade}{漢字|かんじ}`);
     const kTotal = pack.kanjiList.length;
     const mCount = KQ.getMasteredKanjiSet(pack).size;
 
@@ -1452,25 +1480,27 @@
     let rank = isMidwayQuit ? "ここまでよくがんばったね！" : "ナイスチャレンジ！";
     let starCount = 1;
     let summary = isReading
-      ? `読みクイズ ${denom}問にチャレンジしたよ！`
-      : `${gLabel}クリア状況：${mCount} / ${kTotal}字`;
+      ? KQ.formatForGrade(`{読|よ}みクイズ ${denom}{問|もん}にチャレンジしたよ！`)
+      : KQ.formatForGrade(`${gLabel}クリア：${mCount} / ${kTotal}{字|じ}`);
 
     if (denom === 0) {
       rank = "チェック完了！";
       starCount = 0;
       summary = `${unlearnedCount}問を「まだ習っていないかも」に登録しました。学校で習ったら図鑑から練習できるよ！`;
     } else if (!isMidwayQuit && rate === 1) {
-      rank = isReading ? "パーフェクト！読みマスター！" : "パーフェクト！熟語マスター！";
+      rank = isReading
+        ? KQ.formatForGrade("パーフェクト！{読|よ}みマスター！")
+        : KQ.formatForGrade(pack.grade <= 2 ? "パーフェクト！{漢字|かんじ}マスター！" : "パーフェクト！{熟語|じゅくご}マスター！");
       starCount = 3;
       summary = isReading
-        ? `読みクイズ ${denom}問すべてせいかい！`
-        : `挑戦した ${denom}問すべてクリア！${gLabel} ${mCount} / ${kTotal}字 達成！`;
+        ? KQ.formatForGrade(`{読|よ}みクイズ ${denom}{問|もん}すべてせいかい！`)
+        : KQ.formatForGrade(`ちょうせんした ${denom}{問|もん}すべてクリア！${gLabel} ${mCount} / ${kTotal}{字|じ} たっせい！`);
     } else if (rate >= 0.7) {
-      rank = isMidwayQuit ? "途中までバッチリがんばったね！" : "すごいぞ！漢字ナイト！";
+      rank = isMidwayQuit ? "途中までバッチリがんばったね！" : KQ.formatForGrade("すごいぞ！{漢字|かんじ}ナイト！");
       starCount = 2;
       summary = isReading
-        ? `たくさん読めたね！${correctCount} / ${denom}問 せいかい！`
-        : `たくさん書けたね！${gLabel} ${mCount} / ${kTotal}字 クリア中！`;
+        ? KQ.formatForGrade(`たくさん{読|よ}めたね！${correctCount} / ${denom}{問|もん} せいかい！`)
+        : KQ.formatForGrade(`たくさん{書|か}けたね！${gLabel} ${mCount} / ${kTotal}{字|じ} クリアちゅう！`);
     }
 
     KQ.el.resultRank.textContent = rank;

@@ -1,5 +1,5 @@
 // 漢字クエスト PWA Service Worker（オンライン時は最新優先・オフライン時はキャッシュ配信）
-const CACHE_NAME = "kanji-quest-pwa-v2.7.3";
+const CACHE_NAME = "kanji-quest-pwa-v2.8.0";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -8,6 +8,9 @@ const CORE_ASSETS = [
   "./css/play.css",
   "./css/modals.css",
   "./css/print.css",
+  "./questions_g1.js",
+  "./questions_g2.js",
+  "./questions_g3.js",
   "./questions_g4.js",
   "./questions_g5.js",
   "./questions_g6.js",
