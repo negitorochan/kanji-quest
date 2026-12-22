@@ -429,9 +429,10 @@
       }
     });
 
-    // 清音⇄濁音 1文字変化（先頭および境界）
+    // 清音⇄濁音 1文字変化（先頭および境界）※「う→ゔ」「ち→ぢ」「つ→づ」等の不自然かなは除外
     for (let i = 0; i < answer.length; i++) {
       const ch = answer[i];
+      if (ch === "う" || ch === "ち" || ch === "つ") continue;
       if (DAKUTEN_MAP[ch]) {
         pushIfValid(answer.slice(0, i) + DAKUTEN_MAP[ch] + answer.slice(i + 1));
       }
@@ -467,6 +468,7 @@
     const kanjiWord = String(question && question.kanji ? question.kanji : "").trim();
     const index = getKanjiReadingIndex();
     const primaryPool = Array.isArray(gradePool) && gradePool.length > 0 ? gradePool : KQ.ALL_QUESTIONS;
+    const qGrade = question && question.id ? KQ.getQuestionGrade(question.id) : 4;
 
     const picked = [];
     const used = new Set([answer]);
@@ -478,6 +480,58 @@
       picked.push(cand);
       return true;
     };
+
+    // 小1向け：他学年の難しい語彙や造語・濁点1字ひっかけを使わず、小1の身近な語彙中心で自然な4択を作る
+    if (qGrade === 1) {
+      const sameLenPool = primaryPool.filter((item) => item && item.id !== question.id && Array.from(String(item.kanji || "")).length === Array.from(kanjiWord).length);
+      const sortBySimilarity = (list) =>
+        KQ.shuffle(list).sort((a, b) => {
+          const catA = a.category === question.category ? 0 : 1;
+          const catB = b.category === question.category ? 0 : 1;
+          if (catA !== catB) return catA - catB;
+          const diffA = Math.abs(String(a.reading || "").length - answer.length);
+          const diffB = Math.abs(String(b.reading || "").length - answer.length);
+          return diffA - diffB;
+        });
+
+      if (Array.from(kanjiWord).length === 1) {
+        // 1文字問題：2文字以上の自然な別音・別訓を最大1つまで追加
+        const altReads = KQ.shuffle(
+          Array.from(new Set([...(KANJI_ALT_READINGS[kanjiWord] || [])])).filter((r) => r && r.length >= 2 && r !== answer)
+        );
+        if (altReads.length > 0) tryAdd(altReads[0]);
+        // 残りは小1内の他の1文字語（同カテゴリ・文字数近接優先）
+        sortBySimilarity(sameLenPool).forEach((item) => tryAdd(String(item.reading || "").trim()));
+      } else {
+        // 2文字問題：同じ漢字を1字含む小1の別2字熟語から最大2つまで追加
+        const chars = Array.from(kanjiWord);
+        const sharedComp = sameLenPool.filter((item) => {
+          const ik = String(item.kanji || "");
+          return ik !== kanjiWord && chars.some((ch) => ik.includes(ch));
+        });
+        const shuffledShared = sortBySimilarity(sharedComp);
+        for (let i = 0; i < shuffledShared.length && picked.length < 2; i++) {
+          tryAdd(String(shuffledShared[i].reading || "").trim());
+        }
+        // 残りは小1内の他の2字熟語（同カテゴリ・文字数差0〜1優先）
+        const closeLen = sameLenPool.filter((item) => Math.abs(String(item.reading || "").length - answer.length) <= 1);
+        sortBySimilarity(closeLen).forEach((item) => tryAdd(String(item.reading || "").trim()));
+        sortBySimilarity(sameLenPool).forEach((item) => tryAdd(String(item.reading || "").trim()));
+      }
+
+      // それでも不足する場合の安全補完
+      if (picked.length < 3) {
+        sortBySimilarity(primaryPool).forEach((item) => tryAdd(String(item.reading || "").trim()));
+      }
+      if (picked.length < 3) {
+        generatePhonologicalDistractors(answer).forEach((c) => tryAdd(c));
+      }
+      const fallbackReadings = ["かんじ", "がくしゅう", "もんだい", "ことば"];
+      for (let i = 0; i < fallbackReadings.length && picked.length < 3; i++) {
+        tryAdd(fallbackReadings[i]);
+      }
+      return KQ.shuffle([answer, picked[0], picked[1], picked[2]]);
+    }
 
     const stratA = []; // 音訓シャッフル（例：かるきず・けいきず・つくえじょう）
     const stratB = []; // 同構成漢字の別熟語・同漢字問題からの読み（例：たくじょう）
