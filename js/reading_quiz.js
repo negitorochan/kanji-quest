@@ -541,6 +541,49 @@
       return KQ.shuffle([answer, picked[0], picked[1], picked[2]]);
     }
 
+    // 全学年共通（小2以降含む）：1文字漢字の問題では対象漢字自身の別音・別訓が誤答に混ざらないよう除外する
+    if (Array.from(kanjiWord).length === 1) {
+      const ownReadings = new Set([
+        answer,
+        ...(KANJI_ALT_READINGS[kanjiWord] || []),
+        ...(index.readingsByKanji.get(kanjiWord) || [])
+      ]);
+      const tryAddNonOwn = (cand) => {
+        if (ownReadings.has(cand)) return false;
+        return tryAdd(cand);
+      };
+      const sortSinglePool = (list) =>
+        KQ.shuffle(list).sort((a, b) => {
+          const catA = a.category === question.category ? 0 : 1;
+          const catB = b.category === question.category ? 0 : 1;
+          if (catA !== catB) return catA - catB;
+          const diffA = Math.abs(String(a.reading || "").length - answer.length);
+          const diffB = Math.abs(String(b.reading || "").length - answer.length);
+          return diffA - diffB;
+        });
+
+      const otherSinglePool = primaryPool.filter(
+        (item) => item && item.id !== question.id && Array.from(String(item.kanji || "")).length === 1 && String(item.kanji || "") !== kanjiWord
+      );
+      sortSinglePool(otherSinglePool).forEach((item) => tryAddNonOwn(String(item.reading || "").trim()));
+      if (picked.length < 3) {
+        sortSinglePool(primaryPool.filter((item) => item && item.id !== question.id)).forEach((item) =>
+          tryAddNonOwn(String(item.reading || "").trim())
+        );
+      }
+      if (picked.length < 3) {
+        const allSingle = KQ.ALL_QUESTIONS.filter(
+          (item) => item && item.id !== question.id && Array.from(String(item.kanji || "")).length === 1 && String(item.kanji || "") !== kanjiWord
+        );
+        sortSinglePool(allSingle).forEach((item) => tryAddNonOwn(String(item.reading || "").trim()));
+      }
+      const fallbackSingle = ["かんじ", "ことば", "なまえ", "もんだい"];
+      for (let i = 0; i < fallbackSingle.length && picked.length < 3; i++) {
+        tryAddNonOwn(fallbackSingle[i]);
+      }
+      return KQ.shuffle([answer, picked[0], picked[1], picked[2]]);
+    }
+
     const stratA = []; // 音訓シャッフル（例：かるきず・けいきず・つくえじょう）
     const stratB = []; // 同構成漢字の別熟語・同漢字問題からの読み（例：たくじょう）
     const stratC = []; // 1音・清濁・撥音シフト（例：くじょう・けんしょう）
@@ -579,10 +622,6 @@
       [...comp2, ...comp1]
         .sort((a, b) => Math.abs(a.reading.length - answer.length) - Math.abs(b.reading.length - answer.length))
         .forEach((entry) => stratB.push(entry.reading));
-    } else if (kanjiWord.length === 1) {
-      // 1文字漢字：同じ漢字の別音読み・別訓読み
-      const rList = Array.from(index.readingsByKanji.get(kanjiWord) || []);
-      rList.forEach((r) => stratA.push(r));
     }
 
     // 2. Strategy C：音韻ひっかけ（1音ズレ・撥音・長音・濁音）
