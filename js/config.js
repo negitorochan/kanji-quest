@@ -12,15 +12,19 @@
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   const DAILY_STAMP_GOAL = 5; // 1日のスタンプ目標問題数
 
-  // 学習漢字達成数に応じたランク称号（学年表記ルール対応テンプレート）
+  // 学習達成度（%）に応じた11段階の称号（学年表記ルール対応テンプレート）
   const HOME_RANK_TITLES = [
-    { minRatio: 0, titleTpl: "🌱 {漢字|かんじ}みならい", shortTpl: "みならい" },
-    { minCount: 1, titleTpl: "🧭 {漢字|かんじ}たんけんか", shortTpl: "たんけんか" },
-    { minRatio: 0.15, titleTpl: "⚔️ {漢字|かんじ}チャレンジャー", shortTpl: "チャレンジャー" },
-    { minRatio: 0.35, titleTpl: "🛡️ {漢字|かんじ}ナイト", shortTpl: "ナイト" },
-    { minRatio: 0.6, titleTpl: "🌟 {漢字|かんじ}マイスター", shortTpl: "マイスター" },
-    { minRatio: 0.85, titleTpl: "👑 {漢字|かんじ}マスター", shortTpl: "マスター" },
-    { minRatio: 1, titleTpl: "🏆 グランドマスター", shortTpl: "グランドマスター" }
+    { minPct: 0, titleTpl: "{見習|みなら}い", shortTpl: "{見習|みなら}い" },
+    { minPct: 10, titleTpl: "{初心者|しょしんしゃ}", shortTpl: "{初心者|しょしんしゃ}" },
+    { minPct: 20, titleTpl: "{駆|か}け{出|だ}し", shortTpl: "{駆|か}け{出|だ}し" },
+    { minPct: 30, titleTpl: "{半人前|はんにんまえ}", shortTpl: "{半人前|はんにんまえ}" },
+    { minPct: 40, titleTpl: "{一人前|いちにんまえ}", shortTpl: "{一人前|いちにんまえ}" },
+    { minPct: 50, titleTpl: "{熟練|じゅくれん}", shortTpl: "{熟練|じゅくれん}" },
+    { minPct: 60, titleTpl: "{上級|じょうきゅう}", shortTpl: "{上級|じょうきゅう}" },
+    { minPct: 70, titleTpl: "ベテラン", shortTpl: "ベテラン" },
+    { minPct: 80, titleTpl: "{名人|めいじん}", shortTpl: "{名人|めいじん}" },
+    { minPct: 90, titleTpl: "{達人|たつじん}", shortTpl: "{達人|たつじん}" },
+    { minPct: 100, titleTpl: "マスター", shortTpl: "マスター" }
   ];
 
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
@@ -370,6 +374,164 @@
 
   const PENCIL_VOLUME_STORAGE_KEY = "kanji_quest_g4_pencil_vol_v1";
 
+  const PEN_STYLE_STORAGE_KEY = "kanji_quest_g4_pen_style_v1";
+
+  const PEN_COLOR_STORAGE_KEY = "kanji_quest_g4_pen_color_v1";
+
+  const PEN_EFFECT_STORAGE_KEY = "kanji_quest_g4_pen_effect_v1";
+
+  // 白い手書きマス上で読みやすい基本7色＋七色の「虹色」パレット定義（1学年下ルール対応テンプレート）
+  const PEN_COLOR_OPTIONS = [
+    {
+      id: "ink",
+      labelTpl: "{黒|くろ}",
+      shortTpl: "{黒|くろ}",
+      penColor: "#182032",
+      brushColor: "#141821",
+      bleedColor: "rgba(20, 24, 33, 0.14)",
+      dryColor: "rgba(20, 24, 33, 0.42)",
+      swatch: "#182032"
+    },
+    {
+      id: "navy",
+      labelTpl: "{青|あお}",
+      shortTpl: "{青|あお}",
+      penColor: "#1d4ed8",
+      brushColor: "#1e3a8a",
+      bleedColor: "rgba(30, 58, 138, 0.15)",
+      dryColor: "rgba(30, 58, 138, 0.42)",
+      swatch: "#1d4ed8"
+    },
+    {
+      id: "crimson",
+      labelTpl: "{赤|あか}",
+      shortTpl: "{赤|あか}",
+      penColor: "#dc2626",
+      brushColor: "#b91c1c",
+      bleedColor: "rgba(185, 28, 28, 0.15)",
+      dryColor: "rgba(185, 28, 28, 0.42)",
+      swatch: "#dc2626"
+    },
+    {
+      id: "forest",
+      labelTpl: "{緑|みどり}",
+      shortTpl: "{緑|みどり}",
+      penColor: "#15803d",
+      brushColor: "#166534",
+      bleedColor: "rgba(22, 101, 52, 0.15)",
+      dryColor: "rgba(22, 101, 52, 0.42)",
+      swatch: "#15803d"
+    },
+    {
+      id: "purple",
+      labelTpl: "むらさき",
+      shortTpl: "むらさき",
+      penColor: "#7e22ce",
+      brushColor: "#6b21a8",
+      bleedColor: "rgba(107, 33, 168, 0.15)",
+      dryColor: "rgba(107, 33, 168, 0.42)",
+      swatch: "#7e22ce"
+    },
+    {
+      id: "orange",
+      labelTpl: "オレンジ",
+      shortTpl: "オレンジ",
+      penColor: "#ea580c",
+      brushColor: "#c2410c",
+      bleedColor: "rgba(194, 65, 12, 0.15)",
+      dryColor: "rgba(194, 65, 12, 0.42)",
+      swatch: "#ea580c"
+    },
+    {
+      id: "brown",
+      labelTpl: "{茶色|ちゃいろ}",
+      shortTpl: "{茶|ちゃ}",
+      penColor: "#7c2d12",
+      brushColor: "#6c2710",
+      bleedColor: "rgba(108, 39, 16, 0.15)",
+      dryColor: "rgba(108, 39, 16, 0.42)",
+      swatch: "#7c2d12"
+    },
+    {
+      id: "rainbow",
+      labelTpl: "{虹色|にじいろ}",
+      shortTpl: "{虹色|にじいろ}",
+      isRainbow: true,
+      swatch: "conic-gradient(from 0deg, #ff3b6b, #ff7a1a, #f5b800, #22c55e, #0ea5e9, #6366f1, #a855f7, #ff3b6b)"
+    }
+  ];
+
+  // 手書き入力時のエフェクト定義（計8種・1学年下ルール対応テンプレート）
+  const PEN_EFFECT_OPTIONS = [
+    {
+      id: "none",
+      icon: "🚫",
+      labelTpl: "{何|なに}もしない",
+      shortTpl: "なし",
+      descTpl: "エフェクトなしで、いつもの{書|か}きごこちと{音|おと}のまま"
+    },
+    {
+      id: "spark",
+      icon: "⚡",
+      labelTpl: "{火花|ひばな}を{散|ち}らす",
+      shortTpl: "{火花|ひばな}",
+      descTpl: "{書|か}いたところから{火花|ひばな}がバチバチ{飛|と}び{散|ち}る（{音|おと}：ジジジッ）"
+    },
+    {
+      id: "sparkle",
+      icon: "✨",
+      labelTpl: "キラキラと{光|ひか}る",
+      shortTpl: "キラキラ",
+      descTpl: "{書|か}いた{線|せん}にそって{星|ほし}と{光|ひかり}がキラキラまう（{音|おと}：シャララン）"
+    },
+    {
+      id: "fire",
+      icon: "🔥",
+      labelTpl: "{燃|も}える",
+      shortTpl: "{燃|も}える",
+      descTpl: "{書|か}いた{筆|ふで}{先|さき}から{炎|ほのお}がメラメラと{燃|も}えあがる（{音|おと}：ボボボ）"
+    },
+    {
+      id: "ice",
+      icon: "❄️",
+      labelTpl: "{氷|こおり}",
+      shortTpl: "{氷|こおり}",
+      descTpl: "{書|か}いた{線|せん}から{氷|こおり}のつぶと{結晶|けっしょう}がキラキラ{飛|と}ぶ（{音|おと}：シャリシャリ）"
+    },
+    {
+      id: "butterfly",
+      icon: "🦋",
+      labelTpl: "{蝶|ちょう}",
+      shortTpl: "{蝶|ちょう}",
+      descTpl: "{書|か}いたところから{色|いろ}とりどりの{蝶|ちょう}がひらひら{飛|と}びたつ（{音|おと}：ヒラヒラ）"
+    },
+    {
+      id: "gun",
+      icon: "🔫",
+      labelTpl: "マシンガン",
+      shortTpl: "マシンガン",
+      descTpl: "{書|か}いた{先|さき}から{光|ひかり}のたまがダダダッと{飛|と}びだす（{音|おと}：ダダダ）"
+    },
+    {
+      id: "smoke",
+      icon: "💨",
+      labelTpl: "{煙|けむり}",
+      shortTpl: "{煙|けむり}",
+      descTpl: "{書|か}いたところからモクモクと{煙|けむり}がたちのぼる（{音|おと}：ジュー）"
+    }
+  ];
+
+  const VALID_PEN_EFFECT_IDS = PEN_EFFECT_OPTIONS.map((o) => o.id);
+  const VALID_PEN_COLOR_IDS = PEN_COLOR_OPTIONS.map((o) => o.id);
+
+  function normalizePenEffect(id) {
+    return VALID_PEN_EFFECT_IDS.includes(id) ? id : "none";
+  }
+
+  function normalizePenColor(id) {
+    return VALID_PEN_COLOR_IDS.includes(id) ? id : "ink";
+  }
+
   const VOLUME_LEVEL_MIN = 1;
 
   const VOLUME_LEVEL_MAX = 5;
@@ -696,6 +858,11 @@
     readingSelectedIndex: -1, // 選択した選択肢インデックス（0〜3）
     readingKanaInput: "", // 50音パネル入力中のひらがな文字列
     inputMode: "handwriting", // デフォルトは手書き入力（"handwriting" | "paper"）
+    penStyle: "pen", // 手書きのかきごこち（"pen" | "brush"）
+    penColor: "ink", // 手書きの色（基本7色＋"rainbow"）
+    penEffect: "none", // 手書き入力時エフェクト（8種）
+    activeSettingsTab: "font", // 設定モーダル選択中タブ（"font" | "pen" | "effect" | "sound" | "parent"）
+    settingsSingleMode: false, // ホームの筆設定フッターからの個別飛び出し表示か
     kanjiFontId: "klee", // デフォルトは手書き教科書風（Klee One）
     course: "general", // "general" | "review" | "prefecture" | "all"
     includeSolved: false, // 一度解いた問題も出題するスイッチ（デフォルトOFF）
@@ -855,6 +1022,13 @@
     SFX_VOLUME_STORAGE_KEY,
     PENCIL_SOUND_STORAGE_KEY,
     PENCIL_VOLUME_STORAGE_KEY,
+    PEN_STYLE_STORAGE_KEY,
+    PEN_COLOR_STORAGE_KEY,
+    PEN_COLOR_OPTIONS,
+    PEN_EFFECT_STORAGE_KEY,
+    PEN_EFFECT_OPTIONS,
+    normalizePenEffect,
+    normalizePenColor,
     VOLUME_LEVEL_MIN,
     VOLUME_LEVEL_MAX,
     VOLUME_LEVEL_DEFAULT,

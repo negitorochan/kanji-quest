@@ -543,11 +543,71 @@
     }
   }
 
+  const SETTINGS_TAB_TITLES = {
+    font: "🔤 フォントを{選|えら}ぶ",
+    pen: "🖌️ {筆|ふで}タイプを{選|えら}ぶ",
+    effect: "✨ {筆|ふで}エフェクトを{選|えら}ぶ",
+    sound: "🔊 {効果音|こうかおん}",
+    parent: "🔒 {保護者|ほごしゃ}むけ{機能|きのう}"
+  };
+
+  function syncSettingsModalTitle() {
+    if (!KQ.el.settingsModalTitle) return;
+    if (KQ.state.settingsSingleMode) {
+      const tpl = SETTINGS_TAB_TITLES[KQ.state.activeSettingsTab] || "⚙️ {設定|せってい}";
+      KQ.el.settingsModalTitle.textContent = KQ.formatForGrade(tpl);
+    } else {
+      KQ.el.settingsModalTitle.textContent = KQ.formatForGrade("⚙️ {設定|せってい}");
+    }
+  }
+
+  function setSettingsTab(tabKey, opts) {
+    if (typeof KQ.stopEffectPreview === "function") KQ.stopEffectPreview();
+    const valid = ["font", "pen", "effect", "sound", "parent"];
+    const normalized = valid.includes(tabKey) ? tabKey : "font";
+    KQ.state.activeSettingsTab = normalized;
+    if (KQ.el.settingsTabButtons) {
+      KQ.el.settingsTabButtons.forEach((btn) => {
+        const active = btn.dataset.settingsTab === normalized;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", String(active));
+      });
+    }
+    if (KQ.el.settingsTabPanes) {
+      KQ.el.settingsTabPanes.forEach((pane) => {
+        pane.classList.toggle("hidden", pane.dataset.settingsPane !== normalized);
+      });
+    }
+    syncSettingsModalTitle();
+    if (KQ.el.settingsBody) {
+      KQ.el.settingsBody.classList.toggle("is-font-pane", normalized === "font");
+      KQ.el.settingsBody.scrollTop = 0;
+      const fontScroll = KQ.el.settingsBody.querySelector ? KQ.el.settingsBody.querySelector(".font-scroll-area") : null;
+      if (fontScroll) fontScroll.scrollTop = 0;
+    }
+    if (!(opts && opts.silent)) KQ.sfx.click();
+  }
+
   function openSettingsModal(opts) {
     const wasOpen = KQ.el.settingsModal && !KQ.el.settingsModal.classList.contains("hidden");
+    const tab = opts && opts.tab ? opts.tab : "font";
+    const singleMode = Boolean(opts && opts.singleMode);
+    KQ.state.settingsSingleMode = singleMode;
+    if (KQ.el.settingsDialog) {
+      KQ.el.settingsDialog.classList.toggle("is-single-pane", singleMode);
+    }
+    if (KQ.el.settingsTabs) {
+      KQ.el.settingsTabs.classList.toggle("hidden", singleMode);
+    }
+    if (KQ.el.settingsVersionFoot) {
+      KQ.el.settingsVersionFoot.classList.toggle("hidden", singleMode);
+    }
     KQ.flushStudyTime();
     KQ.syncVersionUI();
     KQ.syncSoundUI();
+    if (typeof KQ.syncPenStyleUI === "function") KQ.syncPenStyleUI();
+    if (typeof KQ.syncPenColorUI === "function") KQ.syncPenColorUI();
+    if (typeof KQ.syncPenEffectUI === "function") KQ.syncPenEffectUI();
     KQ.syncPwaStatusUI();
     KQ.syncSheetSyncUI();
     KQ.syncHandwritingPrefsUI();
@@ -555,6 +615,7 @@
     KQ.renderFontOptions();
     KQ.ensureKanjiFontsLoaded();
     setParentUnlocked(false);
+    setSettingsTab(tab, { silent: true });
     if (KQ.el.backupStatusMsg) KQ.el.backupStatusMsg.classList.add("hidden");
     if (KQ.el.sheetSyncMsg) KQ.el.sheetSyncMsg.classList.add("hidden");
     if (KQ.el.hwLogSettingsMsg) KQ.el.hwLogSettingsMsg.classList.add("hidden");
@@ -565,6 +626,7 @@
   }
 
   function closeSettingsModal(opts) {
+    if (typeof KQ.stopEffectPreview === "function") KQ.stopEffectPreview();
     const wasOpen = KQ.el.settingsModal && !KQ.el.settingsModal.classList.contains("hidden");
     KQ.el.settingsModal.classList.add("hidden");
     setParentUnlocked(false);
@@ -657,6 +719,8 @@
     collapseAllParentAccordions,
     toggleParentAccordion,
     setParentUnlocked,
+    syncSettingsModalTitle,
+    setSettingsTab,
     openSettingsModal,
     closeSettingsModal,
     renderGradeOptions,

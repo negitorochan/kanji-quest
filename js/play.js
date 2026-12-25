@@ -16,7 +16,7 @@
       ? `{書|か}いておぼえる {小学|しょうがく}${g}{年生|ねんせい}の{漢字|かんじ}{問題集|もんだいしゅう}`
       : `{書|か}いておぼえる {小学|しょうがく}${g}{年生|ねんせい}の{熟語|じゅくご}{問題集|もんだいしゅう}`;
     if (KQ.el.gradeSwitchLabel) KQ.el.gradeSwitchLabel.dataset.gradeTpl = `{学年|がくねん}をかえる：{小|しょう}${g}`;
-    if (KQ.el.dashTitle) KQ.el.dashTitle.dataset.gradeTpl = `{小|しょう}${g}{漢字|かんじ} マスターの{道|みち}`;
+    if (KQ.el.dashTitle) syncDashRankUI(pack);
     if (KQ.el.dashKanjiTotal) KQ.el.dashKanjiTotal.textContent = String(kCount);
     if (KQ.el.dashMasteryLabel) KQ.el.dashMasteryLabel.dataset.gradeTpl = `クリアした{小|しょう}${g}{漢字|かんじ}`;
     if (KQ.el.courseTitleGeneral) KQ.el.courseTitleGeneral.dataset.gradeTpl = generalTpl;
@@ -39,6 +39,8 @@
       node.setAttribute("title", KQ.formatForGrade(node.dataset.gradeTitleTpl));
     });
     document.title = KQ.formatForGrade(`{漢字|かんじ}クエスト｜{小|しょう}${KQ.state.studyGrade}{漢字|かんじ} マスターの{道|みち}`);
+    if (typeof KQ.syncSettingsModalTitle === "function") KQ.syncSettingsModalTitle();
+    if (typeof KQ.syncHomePenDockUI === "function") KQ.syncHomePenDockUI();
   }
 
   // 学年変更機能（小4・小6の切替、およびテスト時の小1〜小6漢字レベル切替）
@@ -61,6 +63,9 @@
     }
     applyGradeTexts();
     KQ.syncSoundUI();
+    if (typeof KQ.syncPenStyleUI === "function") KQ.syncPenStyleUI();
+    if (typeof KQ.syncPenColorUI === "function") KQ.syncPenColorUI();
+    if (typeof KQ.syncPenEffectUI === "function") KQ.syncPenEffectUI();
     updateStartDashboard();
     if (KQ.el.settingsModal && !KQ.el.settingsModal.classList.contains("hidden")) {
       KQ.renderFontOptions();
@@ -224,31 +229,57 @@
   function getKanjiRankTitle(masteredCount, totalCount) {
     const count = Math.max(0, Number(masteredCount) || 0);
     const total = Math.max(0, Number(totalCount) || 0);
-    const ratio = total > 0 ? count / total : 0;
+    // 100%（全字クリア）のみ「マスター」、それ未満は切り捨て%で厳密判定（例：201/202=99.5%は99%＝達人）
+    const pct = total > 0 && count >= total
+      ? 100
+      : (total > 0 ? Math.min(99, Math.floor((count / total) * 100)) : 0);
     const tiers = KQ.HOME_RANK_TITLES || [];
     let currentIdx = 0;
     for (let i = 0; i < tiers.length; i++) {
       const t = tiers[i];
-      const matched = t.minCount !== undefined
-        ? count >= t.minCount
-        : (t.minRatio >= 1 ? (total > 0 && count >= total) : ratio >= t.minRatio);
-      if (matched) currentIdx = i;
+      if (pct >= (Number(t.minPct) || 0)) currentIdx = i;
     }
-    const current = tiers[currentIdx] || { titleTpl: "🌱 {漢字|かんじ}みならい", shortTpl: "みならい" };
+    const current = tiers[currentIdx] || { titleTpl: "{見習|みなら}い", shortTpl: "{見習|みなら}い" };
     let nextRemaining = 0;
     if (currentIdx + 1 < tiers.length && total > 0) {
       const next = tiers[currentIdx + 1];
-      const nextNeed = next.minCount !== undefined
-        ? next.minCount
-        : (next.minRatio >= 1 ? total : Math.ceil(total * next.minRatio));
+      const nextNeed = next.minPct >= 100 ? total : Math.ceil((total * next.minPct) / 100);
       nextRemaining = Math.max(1, nextNeed - count);
     }
     return {
       index: currentIdx,
+      pct,
       titleTpl: current.titleTpl,
       shortTpl: current.shortTpl,
       nextRemaining
     };
+  }
+
+  function getDashTitleTpl(pack) {
+    const p = pack || KQ.getActiveGradePack();
+    const masteredCount = typeof KQ.getMasteredKanjiSet === "function" ? KQ.getMasteredKanjiSet(p).size : 0;
+    const rank = getKanjiRankTitle(masteredCount, p.kanjiList.length);
+    return rank.titleTpl;
+  }
+
+  function syncDashRankUI(pack) {
+    const p = pack || KQ.getActiveGradePack();
+    const masteredCount = typeof KQ.getMasteredKanjiSet === "function" ? KQ.getMasteredKanjiSet(p).size : 0;
+    const rank = getKanjiRankTitle(masteredCount, p.kanjiList.length);
+    const medal = rank.index >= 10 ? "👑" : rank.index >= 8 ? "🥇" : rank.index >= 6 ? "🥈" : rank.index >= 4 ? "🥉" : "🏅";
+    if (KQ.el.dashTitle) {
+      KQ.el.dashTitle.dataset.rankTier = String(rank.index);
+    }
+    if (KQ.el.dashRankMedal) {
+      KQ.el.dashRankMedal.textContent = medal;
+    }
+    if (KQ.el.dashRankName) {
+      KQ.el.dashRankName.dataset.gradeTpl = rank.titleTpl;
+      KQ.el.dashRankName.textContent = KQ.formatForGrade(rank.titleTpl);
+    } else if (KQ.el.dashTitle) {
+      KQ.el.dashTitle.dataset.gradeTpl = rank.titleTpl;
+      KQ.el.dashTitle.textContent = KQ.formatForGrade(rank.titleTpl);
+    }
   }
 
   function setHomeTab(tab, opts) {
@@ -296,6 +327,9 @@
     const pct = pack.kanjiList.length > 0 ? Math.round((mastered.size / pack.kanjiList.length) * 100) : 0;
     KQ.el.dashKanjiBar.style.width = `${pct}%`;
     if (KQ.el.dashKanjiPct) KQ.el.dashKanjiPct.textContent = `${pct}%`;
+    if (KQ.el.dashTitle) {
+      syncDashRankUI(pack);
+    }
 
     const qUnit = KQ.formatForGrade("{問|もん}");
     KQ.el.statRemain.textContent = `${unseenAll}${qUnit}`;
@@ -560,8 +594,13 @@
       canvas.className = "hw-canvas";
       canvas.setAttribute("aria-label", isSingle ? "手書き入力欄" : `${idx + 1}文字目の手書き入力欄`);
 
+      const fxCanvas = document.createElement("canvas");
+      fxCanvas.className = "hw-fx-canvas";
+      fxCanvas.setAttribute("aria-hidden", "true");
+
       wrap.appendChild(placeholder);
       wrap.appendChild(canvas);
+      wrap.appendChild(fxCanvas);
 
       const controls = document.createElement("div");
       controls.className = "hw-pad-controls";
@@ -590,6 +629,10 @@
       KQ.el.hwPadsGrid.appendChild(card);
 
       const pad = KQ.HW.createPad(canvas, {
+        fxCanvas,
+        penStyle: KQ.state.penStyle,
+        penColor: KQ.state.penColor,
+        penEffect: KQ.state.penEffect,
         onStrokeStart() {
           // 書き始めた瞬間にヒントの発光誘導と確認吹き出しを停止＋紙の筆記音を開始
           clearHintNudge();
@@ -599,8 +642,8 @@
         onStrokeMove(info) {
           KQ.pencilSfx.move(info);
         },
-        onStrokeEnd() {
-          KQ.pencilSfx.stop();
+        onStrokeEnd(info) {
+          KQ.pencilSfx.stop(info);
         },
         onChange(count) {
           strokeBadge.textContent = `${count}${strokeUnit}`;
@@ -1188,6 +1231,8 @@
           }
           const strokes = pad.getStrokes();
           const logicalSize = pad.getLogicalSize();
+          const usedPenStyle = pad.getPenStyle ? pad.getPenStyle() : KQ.state.penStyle;
+          const usedPenColor = pad.getPenColor ? pad.getPenColor() : KQ.state.penColor;
           const dataUrl = pad.toDataURL();
           const res = await KQ.HW.recognizeChar(strokes, logicalSize, KQ.ALL_ANSWER_CHARS);
           const evalInfo = KQ.HW.evaluateCharResult
@@ -1205,7 +1250,9 @@
             dataUrl,
             strokes,
             logicalSize,
-            compactInk: KQ.compressStrokesForLog(strokes, logicalSize),
+            penStyle: usedPenStyle,
+            penColor: usedPenColor,
+            compactInk: KQ.compressStrokesForLog(strokes, logicalSize, { penStyle: usedPenStyle }),
             engine: res.engine,
             drawnStrokes: evalInfo.drawnStrokes,
             expectedStrokes: evalInfo.expectedStrokes

@@ -81,14 +81,18 @@
       <!-- 層1：きょうの学習サマリー -->
       <section class="dashboard-card home-hero-card" aria-label="きょうの学習サマリー">
         <div class="dash-head">
-          <div class="dash-title-group">
-            <button id="grade-switch-btn" class="grade-switch-btn" type="button" data-grade-title-tpl="{学年|がくねん}をかえる" title="学年をかえる">
-              <span aria-hidden="true">🎓</span>
-              <span id="grade-switch-label" data-grade-tpl="{学年|がくねん}をかえる：{小|しょう}4">学年をかえる：小4</span>
-              <span class="grade-switch-caret" aria-hidden="true">▾</span>
-            </button>
-            <h2 id="dash-title" class="dash-title" data-grade-tpl="{小|しょう}4{漢字|かんじ} マスターの{道|みち}">小4漢字 マスターの道</h2>
-          </div>
+          <button id="grade-switch-btn" class="grade-switch-btn" type="button" data-grade-title-tpl="{学年|がくねん}をかえる" title="学年をかえる">
+            <span aria-hidden="true">🎓</span>
+            <span id="grade-switch-label" data-grade-tpl="{学年|がくねん}をかえる：{小|しょう}4">学年をかえる：小4</span>
+            <span class="grade-switch-caret" aria-hidden="true">▾</span>
+          </button>
+          <h2 id="dash-title" class="dash-title dash-rank-plate" data-rank-tier="0">
+            <span class="dash-rank-badge">
+              <span id="dash-rank-medal" class="dash-rank-medal" aria-hidden="true">🏅</span>
+              <span id="dash-rank-kicker" class="dash-rank-kicker">ランク</span>
+            </span>
+            <span id="dash-rank-name" class="dash-rank-name" data-grade-tpl="{見習|みなら}い">みならい</span>
+          </h2>
           <button id="dash-mastery-btn" class="mastery-ring-box dash-link-box" type="button" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{開|ひら}く" title="漢字ずかんを開く">
             <span class="mastery-num"><strong id="dash-kanji-count">0</strong> / <span id="dash-kanji-total">202</span><span data-grade-tpl="{字|じ}">字</span></span>
             <span id="dash-mastery-label" class="mastery-label" data-grade-tpl="クリアした{小|しょう}4{漢字|かんじ}">クリアした小4漢字</span>
@@ -321,18 +325,39 @@
 
       </section>
 
-      <!-- 層3：漢字ずかん・問題集印刷・バージョン -->
-      <section class="home-dock-card" aria-label="ずかんといんさつ">
-        <div class="print-entry-bar">
-          <span class="print-entry-actions">
-            <button id="dock-pokedex-btn" class="dock-pokedex-inline" type="button" data-open-pokedex="pokedex" data-grade-title-tpl="{漢字|かんじ}{図鑑|ずかん}を{開|ひら}く" title="漢字ずかんを開く">
-              <span data-grade-tpl="📚 {漢字|かんじ}{図鑑|ずかん}">📚 漢字ずかん</span>
-              <span id="dock-pokedex-meta" class="dock-inline-meta" data-grade-tpl="0 / 202{字|じ}">0 / 202字</span>
-            </button>
-            <button id="open-print-mode-btn" class="print-entry-btn" type="button">
-              <span data-grade-tpl="🖨️ {問題集|もんだいしゅう}{印刷|いんさつ}モード">🖨️ 問題集いんさつモード</span>
-            </button>
-          </span>
+      <!-- 層3：筆設定メニュー（各ボタンで個別設定メニューが飛び出す） -->
+      <section class="home-dock-card home-pen-dock" aria-label="筆設定メニュー">
+        <div class="pen-dock-grid" role="group" aria-label="筆設定メニュー">
+          <button type="button" class="pen-dock-btn" data-open-setting="font">
+            <span class="pen-dock-icon" aria-hidden="true">🔤</span>
+            <span class="pen-dock-text">
+              <span class="pen-dock-label" data-grade-tpl="フォントを{選|えら}ぶ">フォントをえらぶ</span>
+              <span id="dock-meta-font" class="pen-dock-meta">教科書風</span>
+            </span>
+          </button>
+          <button type="button" class="pen-dock-btn" data-open-setting="pen">
+            <span class="pen-dock-icon" aria-hidden="true">🖌️</span>
+            <span class="pen-dock-text">
+              <span class="pen-dock-label" data-grade-tpl="{筆|ふで}タイプを{選|えら}ぶ">筆タイプをえらぶ</span>
+              <span id="dock-meta-pen" class="pen-dock-meta">ペン</span>
+            </span>
+          </button>
+          <button type="button" class="pen-dock-btn" data-open-setting="effect">
+            <span class="pen-dock-icon" aria-hidden="true">✨</span>
+            <span class="pen-dock-text">
+              <span class="pen-dock-label" data-grade-tpl="{筆|ふで}エフェクトを{選|えら}ぶ">筆エフェクトをえらぶ</span>
+              <span id="dock-meta-effect" class="pen-dock-meta">なし</span>
+            </span>
+          </button>
+          <button type="button" class="pen-dock-btn" data-open-setting="sound">
+            <span class="pen-dock-icon" aria-hidden="true">🔊</span>
+            <span class="pen-dock-text">
+              <span class="pen-dock-label" data-grade-tpl="{効果音|こうかおん}">こうかおん</span>
+              <span id="dock-meta-sound" class="pen-dock-meta">ON</span>
+            </span>
+          </button>
+        </div>
+        <div class="pen-dock-foot">
           <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.8.0（2026.12.22）</button>
         </div>
       </section>
@@ -684,105 +709,290 @@
   <!-- A4印刷専用エリア（通常画面では非表示、印刷時のみA4レイアウトで出力） -->
   <section id="print-sheet-area" class="print-only" aria-hidden="true"></section>
 
-  <!-- 設定モーダル（効果音・見本漢字フォントの選択） -->
+  <!-- 設定モーダル（タブ切替：フォント・筆タイプ・エフェクト・効果音・保護者／ホームからは個別ページ表示） -->
   <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
-    <div class="settings-dialog">
+    <div id="settings-dialog" class="settings-dialog">
       <div class="modal-head">
         <h2 id="settings-modal-title" class="modal-title" data-grade-tpl="⚙️ {設定|せってい}">⚙️ せってい</h2>
         <button id="settings-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
       </div>
+      <div id="settings-tabs" class="settings-tabs" role="tablist" aria-label="設定メニュー">
+        <button type="button" class="settings-tab-btn is-active" data-settings-tab="font" role="tab" aria-selected="true" data-grade-tpl="🔤 フォント">🔤 フォント</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="pen" role="tab" aria-selected="false" data-grade-tpl="🖌️ {筆|ふで}タイプ">🖌️ 筆タイプ</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="effect" role="tab" aria-selected="false" data-grade-tpl="✨ エフェクト">✨ エフェクト</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="sound" role="tab" aria-selected="false" data-grade-tpl="🔊 {効果音|こうかおん}">🔊 こうかおん</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="parent" role="tab" aria-selected="false" data-grade-tpl="🔒 {保護者|ほごしゃ}">🔒 ほごしゃ</button>
+      </div>
       <div id="settings-body" class="settings-body">
-        <div class="font-preview-stage">
-          <p class="font-preview-caption" data-grade-tpl="いまの{見本|みほん}{漢字|かんじ}プレビュー（トメ・ハネ・しんにょうを{確認|かくにん}しよう）">いまの見本漢字プレビュー（トメ・ハネ・しんにょうをかくにんしよう）</p>
-          <div class="font-preview-cells">
-            <div class="font-preview-cell"><span>愛</span></div>
-            <div class="font-preview-cell"><span>令</span></div>
-            <div class="font-preview-cell"><span>道</span></div>
-            <div class="font-preview-cell"><span>飛</span></div>
-          </div>
-        </div>
-        <div class="config-group">
-          <h3 class="config-label" data-grade-tpl="{見本|みほん}の{漢字|かんじ}フォントを えらぶ">見本の漢字フォントを えらぶ</h3>
-          <div id="font-option-list" class="font-option-list" role="radiogroup" aria-label="見本の漢字フォント"></div>
-        </div>
-        <p class="settings-note" data-grade-tpl="※{選|えら}んだフォントは、{正解|せいかい}の{見本|みほん}・{手書|てが}きのお{手本|てほん}・{拡大|かくだい}{表示|ひょうじ}・{図鑑|ずかん}・A4こたえ{印刷|いんさつ}に{自動|じどう}で{反映|はんえい}され、この{端末|たんまつ}に{保存|ほぞん}されます。">
-          ※えらんだフォントは、せいかいの見本・手書きのお手本・かくだいひょうじ・ずかん・A4こたえいんさつに自動ではんえいされ、このたんまつにほぞんされます。
-        </p>
-
-        <div class="config-group settings-sound-group">
-          <h3 class="config-label" data-grade-tpl="🔊 {効果音|こうかおん}・{筆|ふで}の{音量|おんりょう}">🔊 こうかおん・筆のおんりょう</h3>
-          <div class="settings-sound-stack">
-            <!-- 効果音（ボタン・正解・不正解・終了音） -->
-            <div class="settings-sound-card">
-              <div class="settings-sound-head">
-                <div class="settings-sound-info">
-                  <div class="settings-sound-title">
-                    <span id="sound-icon" aria-hidden="true">🔊</span>
-                    <span id="sound-state-title">こうかおん ON</span>
-                  </div>
-                  <p class="settings-sound-desc" data-grade-tpl="ボタンをおしたときや、{正解|せいかい}のときにおとをならします">ボタンをおしたときや、せいかいのときにおとをならします</p>
-                </div>
-                <button id="sound-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true" aria-pressed="true">
-                  <span class="toggle-switch-label" id="sound-toggle-label">ON</span>
-                  <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
-                </button>
-              </div>
-              <div id="sfx-volume-row" class="volume-slider-row">
-                <span class="vol-end-label" data-grade-tpl="🔈 {小|ちい}さい">🔈 小さい</span>
-                <div id="sfx-volume-slider" class="vol-slider" role="slider" tabindex="0" aria-label="効果音の音量（5段階）" aria-valuemin="1" aria-valuemax="5" aria-valuenow="3" aria-disabled="false">
-                  <div class="vol-slider-track">
-                    <div id="sfx-volume-fill" class="vol-slider-fill" style="width: 50%;"></div>
-                  </div>
-                  <div class="vol-step-dots">
-                    <button type="button" class="vol-step-dot is-passed" data-vol-target="sfx" data-step="1" aria-label="効果音 音量1（小さい）" tabindex="-1"></button>
-                    <button type="button" class="vol-step-dot is-passed" data-vol-target="sfx" data-step="2" aria-label="効果音 音量2" tabindex="-1"></button>
-                    <button type="button" class="vol-step-dot is-passed" data-vol-target="sfx" data-step="3" aria-label="効果音 音量3（ふつう）" tabindex="-1"></button>
-                    <button type="button" class="vol-step-dot" data-vol-target="sfx" data-step="4" aria-label="効果音 音量4" tabindex="-1"></button>
-                    <button type="button" class="vol-step-dot" data-vol-target="sfx" data-step="5" aria-label="効果音 音量5（大きい）" tabindex="-1"></button>
-                  </div>
-                  <span id="sfx-volume-thumb" class="vol-slider-thumb" style="left: 50%;" aria-hidden="true"></span>
-                </div>
-                <span class="vol-end-label" data-grade-tpl="{大|おお}きい 🔊">大きい 🔊</span>
-                <span id="sfx-volume-label" class="vol-level-pill">3 / 5</span>
-              </div>
-            </div>
-
-            <!-- 筆（手書き中に紙へ書く筆記音） -->
-            <div class="settings-sound-card">
-              <div class="settings-sound-head">
-                <div class="settings-sound-info">
-                  <div class="settings-sound-title">
-                    <span id="pencil-sound-icon" aria-hidden="true">✏️</span>
-                    <span id="pencil-sound-state-title">筆のおと ON</span>
-                  </div>
-                  <p class="settings-sound-desc" data-grade-tpl="{手書|てが}きで{書|か}いているときに、{紙|かみ}に{書|か}くおとをならします">手書きで書いているときに、紙に書くおとをならします</p>
-                </div>
-                <button id="pencil-sound-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true" aria-pressed="true">
-                  <span class="toggle-switch-label" id="pencil-sound-toggle-label">ON</span>
-                  <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
-                </button>
-              </div>
-              <div id="pencil-volume-row" class="volume-slider-row">
-                <span class="vol-end-label" data-grade-tpl="🔈 {小|ちい}さい">🔈 小さい</span>
-                <div id="pencil-volume-slider" class="vol-slider" role="slider" tabindex="0" aria-label="筆の音量（5段階）" aria-valuemin="1" aria-valuemax="5" aria-valuenow="3" aria-disabled="false">
-                  <div class="vol-slider-track">
-                    <div id="pencil-volume-fill" class="vol-slider-fill" style="width: 50%;"></div>
-                  </div>
-                  <div class="vol-step-dots">
-                    <button type="button" class="vol-step-dot is-passed" data-vol-target="pencil" data-step="1" aria-label="筆の音 音量1（小さい）" tabindex="-1"></button>
-                    <button type="button" class="vol-step-dot is-passed" data-vol-target="pencil" data-step="2" aria-label="筆の音 音量2" tabindex="-1"></button>
-                    <button type="button" class="vol-step-dot is-passed" data-vol-target="pencil" data-step="3" aria-label="筆の音 音量3（ふつう）" tabindex="-1"></button>
-                    <button type="button" class="vol-step-dot" data-vol-target="pencil" data-step="4" aria-label="筆の音 音量4" tabindex="-1"></button>
-                    <button type="button" class="vol-step-dot" data-vol-target="pencil" data-step="5" aria-label="筆の音 音量5（大きい）" tabindex="-1"></button>
-                  </div>
-                  <span id="pencil-volume-thumb" class="vol-slider-thumb" style="left: 50%;" aria-hidden="true"></span>
-                </div>
-                <span class="vol-end-label" data-grade-tpl="{大|おお}きい 🔊">大きい 🔊</span>
-                <span id="pencil-volume-label" class="vol-level-pill">3 / 5</span>
-              </div>
+        <!-- タブ1：フォントを選ぶ -->
+        <div id="settings-pane-font" class="settings-tab-pane" data-settings-pane="font" role="tabpanel">
+          <div class="font-preview-stage">
+            <p class="font-preview-caption" data-grade-tpl="いまの{見本|みほん}{漢字|かんじ}プレビュー（トメ・ハネ・しんにょうを{確認|かくにん}しよう）">いまの見本漢字プレビュー（トメ・ハネ・しんにょうをかくにんしよう）</p>
+            <div class="font-preview-cells">
+              <div class="font-preview-cell"><span>愛</span></div>
+              <div class="font-preview-cell"><span>令</span></div>
+              <div class="font-preview-cell"><span>道</span></div>
+              <div class="font-preview-cell"><span>飛</span></div>
             </div>
           </div>
+          <div class="font-scroll-area">
+            <div class="config-group">
+              <h3 class="config-label" data-grade-tpl="{見本|みほん}の{漢字|かんじ}フォントを{選|えら}ぶ">見本の漢字フォントをえらぶ</h3>
+              <div id="font-option-list" class="font-option-list" role="radiogroup" aria-label="見本の漢字フォント"></div>
+            </div>
+            <p class="settings-note" data-grade-tpl="※{選|えら}んだフォントは、{正解|せいかい}の{見本|みほん}・{手書|てが}きのお{手本|てほん}・{拡大|かくだい}{表示|ひょうじ}・{図鑑|ずかん}・A4こたえ{印刷|いんさつ}に{自動|じどう}で{反映|はんえい}され、この{端末|たんまつ}に{保存|ほぞん}されます。">
+              ※えらんだフォントは、せいかいの見本・手書きのお手本・かくだいひょうじ・ずかん・A4こたえいんさつに自動ではんえいされ、このたんまつにほぞんされます。
+            </p>
+          </div>
         </div>
+
+        <!-- タブ2：筆タイプを選ぶ -->
+        <div id="settings-pane-pen" class="settings-tab-pane hidden" data-settings-pane="pen" role="tabpanel">
+          <div class="config-group settings-pen-group">
+            <h3 class="config-label" data-grade-tpl="🖌️ {筆|ふで}タイプを{選|えら}ぶ（ペン・{筆|ふで}）">🖌️ 筆タイプをえらぶ（ペン・筆）</h3>
+            <div class="pen-style-grid" role="radiogroup" aria-label="筆タイプを選ぶ">
+              <button type="button" class="pen-style-card is-selected" data-pen-style="pen" role="radio" aria-checked="true">
+                <div class="pen-style-head">
+                  <span class="pen-style-title" data-grade-tpl="✏️ ペン">✏️ ペン</span>
+                  <span class="pen-style-preview" aria-hidden="true">
+                    <svg viewBox="0 0 110 34" width="110" height="34">
+                      <defs>
+                        <linearGradient id="pen-preview-rainbow-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#ff3b6b"/>
+                          <stop offset="17%" stop-color="#ff7a1a"/>
+                          <stop offset="33%" stop-color="#f5b800"/>
+                          <stop offset="50%" stop-color="#22c55e"/>
+                          <stop offset="67%" stop-color="#0ea5e9"/>
+                          <stop offset="83%" stop-color="#6366f1"/>
+                          <stop offset="100%" stop-color="#a855f7"/>
+                        </linearGradient>
+                      </defs>
+                      <path class="pen-preview-stroke" d="M12 18 Q44 15 96 18" fill="none" stroke="#182032" stroke-width="4.5" stroke-linecap="round"/>
+                      <path class="pen-preview-stroke" d="M54 6 L54 27 L45 22" fill="none" stroke="#182032" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </span>
+                </div>
+                <p class="pen-style-desc" data-grade-tpl="{線|せん}の{太|ふと}さが{一定|いってい}で、くっきり{書|か}きやすい（いつものペン）">線の太さが一定で、くっきり書きやすい（いつものペン）</p>
+              </button>
+              <button type="button" class="pen-style-card" data-pen-style="brush" role="radio" aria-checked="false">
+                <div class="pen-style-head">
+                  <span class="pen-style-title" data-grade-tpl="🖌️ {筆|ふで}（{毛筆|もうひつ}）">🖌️ 筆（毛筆）</span>
+                  <span class="pen-style-preview" aria-hidden="true">
+                    <svg viewBox="0 0 110 34" width="110" height="34">
+                      <defs>
+                        <linearGradient id="brush-preview-rainbow-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#ff3b6b"/>
+                          <stop offset="17%" stop-color="#ff7a1a"/>
+                          <stop offset="33%" stop-color="#f5b800"/>
+                          <stop offset="50%" stop-color="#22c55e"/>
+                          <stop offset="67%" stop-color="#0ea5e9"/>
+                          <stop offset="83%" stop-color="#6366f1"/>
+                          <stop offset="100%" stop-color="#a855f7"/>
+                        </linearGradient>
+                      </defs>
+                      <path class="brush-preview-fill" d="M10 15 C14 11 20 13 28 15 C48 16 74 15 92 14 C97 14 100 17 97 21 C94 24 88 22 83 20 C62 19 36 20 18 22 C11 23 7 19 10 15 Z" fill="#141821"/>
+                      <path class="brush-preview-fill" d="M51 5 C55 4 59 7 58 11 C57 17 57 22 57 26 C57 29 53 31 50 28 L41 21 C45 22 49 23 51 22 C52 18 52 12 50 8 Z" fill="#141821"/>
+                    </svg>
+                  </span>
+                </div>
+                <p class="pen-style-desc" data-grade-tpl="{止|と}め・ハネに{墨|すみ}だまりができ、はらいが{細|ほそ}くなる。{音|おと}も{筆|ふで}の{音|おと}に！">止め・ハネにすみだまりができ、はらいが細くなる。音も筆の音に！</p>
+              </button>
+            </div>
+          </div>
+          <div class="config-group pen-color-group">
+            <h3 class="config-label" data-grade-tpl="🎨 {筆|ふで}の{色|いろ}を{選|えら}ぶ">🎨 筆の色をえらぶ</h3>
+            <div class="pen-color-grid" role="radiogroup" aria-label="筆の色を選ぶ">
+              <button type="button" class="pen-color-chip is-selected" data-pen-color="ink" role="radio" aria-checked="true">
+                <span class="pen-color-swatch" style="background: #182032;" aria-hidden="true"></span>
+                <span class="pen-color-name" data-grade-tpl="{黒|くろ}">黒</span>
+              </button>
+              <button type="button" class="pen-color-chip" data-pen-color="navy" role="radio" aria-checked="false">
+                <span class="pen-color-swatch" style="background: #1d4ed8;" aria-hidden="true"></span>
+                <span class="pen-color-name" data-grade-tpl="{青|あお}">青</span>
+              </button>
+              <button type="button" class="pen-color-chip" data-pen-color="crimson" role="radio" aria-checked="false">
+                <span class="pen-color-swatch" style="background: #dc2626;" aria-hidden="true"></span>
+                <span class="pen-color-name" data-grade-tpl="{赤|あか}">赤</span>
+              </button>
+              <button type="button" class="pen-color-chip" data-pen-color="forest" role="radio" aria-checked="false">
+                <span class="pen-color-swatch" style="background: #15803d;" aria-hidden="true"></span>
+                <span class="pen-color-name" data-grade-tpl="{緑|みどり}">緑</span>
+              </button>
+              <button type="button" class="pen-color-chip" data-pen-color="purple" role="radio" aria-checked="false">
+                <span class="pen-color-swatch" style="background: #7e22ce;" aria-hidden="true"></span>
+                <span class="pen-color-name" data-grade-tpl="むらさき">むらさき</span>
+              </button>
+              <button type="button" class="pen-color-chip" data-pen-color="orange" role="radio" aria-checked="false">
+                <span class="pen-color-swatch" style="background: #ea580c;" aria-hidden="true"></span>
+                <span class="pen-color-name" data-grade-tpl="オレンジ">オレンジ</span>
+              </button>
+              <button type="button" class="pen-color-chip" data-pen-color="brown" role="radio" aria-checked="false">
+                <span class="pen-color-swatch" style="background: #7c2d12;" aria-hidden="true"></span>
+                <span class="pen-color-name" data-grade-tpl="{茶色|ちゃいろ}">茶色</span>
+              </button>
+              <button type="button" class="pen-color-chip is-rainbow" data-pen-color="rainbow" role="radio" aria-checked="false">
+                <span class="pen-color-swatch is-rainbow" aria-hidden="true"></span>
+                <span class="pen-color-name" data-grade-tpl="{虹色|にじいろ}">にじいろ</span>
+              </button>
+            </div>
+          </div>
+          <p class="settings-note" data-grade-tpl="※{筆|ふで}エフェクトを{選|えら}んでいる{時|とき}は、{手書|てが}き{中|ちゅう}の{音|おと}はエフェクトの{音|おと}が{優先|ゆうせん}されます。">
+            ※筆エフェクトをえらんでいる時は、手書き中の音はエフェクトの音がゆうせんされます。
+          </p>
+        </div>
+
+        <!-- タブ3：筆エフェクトを選ぶ -->
+        <div id="settings-pane-effect" class="settings-tab-pane hidden" data-settings-pane="effect" role="tabpanel">
+          <div class="config-group settings-effect-group">
+            <h3 class="config-label" data-grade-tpl="✨ {筆|ふで}エフェクトを{選|えら}ぶ">✨ 筆エフェクトをえらぶ</h3>
+            <p class="pen-effect-guide" data-grade-tpl="💡 ボタンをおしているあいだ、どんなエフェクトかためせるよ！">💡 ボタンをおしているあいだ、どんなエフェクトかためせるよ！</p>
+            <div class="pen-effect-stage">
+              <div class="pen-effect-grid" role="radiogroup" aria-label="筆エフェクトを選ぶ">
+                <button type="button" class="pen-effect-card is-selected" data-pen-effect="none" role="radio" aria-checked="true">
+                  <div class="pen-effect-head">
+                    <span class="pen-effect-icon" aria-hidden="true">🚫</span>
+                    <span class="pen-effect-title" data-grade-tpl="{何|なに}もしない">何もしない</span>
+                  </div>
+                  <p class="pen-effect-desc" data-grade-tpl="エフェクトなしで、いつもの{書|か}きごこちと{音|おと}のまま">エフェクトなしで、いつもの書きごこちと音のまま</p>
+                </button>
+                <button type="button" class="pen-effect-card is-spark" data-pen-effect="spark" role="radio" aria-checked="false">
+                  <div class="pen-effect-head">
+                    <span class="pen-effect-icon" aria-hidden="true">⚡</span>
+                    <span class="pen-effect-title" data-grade-tpl="{火花|ひばな}を{散|ち}らす">火花をちらす</span>
+                  </div>
+                  <p class="pen-effect-desc" data-grade-tpl="{書|か}いたところから{火花|ひばな}がバチバチ{飛|と}び{散|ち}る（{音|おと}：ジジジッ）">書いたところから火花がバチバチとびちる（音：ジジジッ）</p>
+                </button>
+                <button type="button" class="pen-effect-card is-sparkle" data-pen-effect="sparkle" role="radio" aria-checked="false">
+                  <div class="pen-effect-head">
+                    <span class="pen-effect-icon" aria-hidden="true">✨</span>
+                    <span class="pen-effect-title" data-grade-tpl="キラキラと{光|ひか}る">キラキラと光る</span>
+                  </div>
+                  <p class="pen-effect-desc" data-grade-tpl="{書|か}いた{線|せん}にそって{星|ほし}と{光|ひかり}がキラキラまう（{音|おと}：シャララン）">書いた線にそって星と光がキラキラまう（音：シャララン）</p>
+                </button>
+                <button type="button" class="pen-effect-card is-fire" data-pen-effect="fire" role="radio" aria-checked="false">
+                  <div class="pen-effect-head">
+                    <span class="pen-effect-icon" aria-hidden="true">🔥</span>
+                    <span class="pen-effect-title" data-grade-tpl="{燃|も}える">もえる</span>
+                  </div>
+                  <p class="pen-effect-desc" data-grade-tpl="{書|か}いた{筆|ふで}{先|さき}から{炎|ほのお}がメラメラと{燃|も}えあがる（{音|おと}：ボボボ）">書いた筆先からほのおがメラメラともえあがる（音：ボボボ）</p>
+                </button>
+                <button type="button" class="pen-effect-card is-ice" data-pen-effect="ice" role="radio" aria-checked="false">
+                  <div class="pen-effect-head">
+                    <span class="pen-effect-icon" aria-hidden="true">❄️</span>
+                    <span class="pen-effect-title" data-grade-tpl="{氷|こおり}">氷</span>
+                  </div>
+                  <p class="pen-effect-desc" data-grade-tpl="{書|か}いた{線|せん}から{氷|こおり}のつぶと{結晶|けっしょう}がキラキラ{飛|と}ぶ（{音|おと}：シャリシャリ）">書いた線から氷のつぶとけっしょうがキラキラ飛ぶ（音：シャリシャリ）</p>
+                </button>
+                <button type="button" class="pen-effect-card is-butterfly" data-pen-effect="butterfly" role="radio" aria-checked="false">
+                  <div class="pen-effect-head">
+                    <span class="pen-effect-icon" aria-hidden="true">🦋</span>
+                    <span class="pen-effect-title" data-grade-tpl="{蝶|ちょう}">ちょう</span>
+                  </div>
+                  <p class="pen-effect-desc" data-grade-tpl="{書|か}いたところから{色|いろ}とりどりの{蝶|ちょう}がひらひら{飛|と}びたつ（{音|おと}：ヒラヒラ）">書いたところから色とりどりのちょうがひらひら飛びたつ（音：ヒラヒラ）</p>
+                </button>
+                <button type="button" class="pen-effect-card is-gun" data-pen-effect="gun" role="radio" aria-checked="false">
+                  <div class="pen-effect-head">
+                    <span class="pen-effect-icon" aria-hidden="true">🔫</span>
+                    <span class="pen-effect-title">マシンガン</span>
+                  </div>
+                  <p class="pen-effect-desc" data-grade-tpl="{書|か}いた{先|さき}から{光|ひかり}のたまがダダダッと{飛|と}びだす（{音|おと}：ダダダ）">書いた先から光のたまがダダダッと飛びだす（音：ダダダ）</p>
+                </button>
+                <button type="button" class="pen-effect-card is-smoke" data-pen-effect="smoke" role="radio" aria-checked="false">
+                  <div class="pen-effect-head">
+                    <span class="pen-effect-icon" aria-hidden="true">💨</span>
+                    <span class="pen-effect-title" data-grade-tpl="{煙|けむり}">けむり</span>
+                  </div>
+                  <p class="pen-effect-desc" data-grade-tpl="{書|か}いたところからモクモクと{煙|けむり}がたちのぼる（{音|おと}：ジュー）">書いたところからモクモクとけむりがたちのぼる（音：ジュー）</p>
+                </button>
+              </div>
+              <canvas id="effect-preview-canvas" class="effect-preview-canvas" aria-hidden="true"></canvas>
+            </div>
+          </div>
+          <p class="settings-note" data-grade-tpl="※エフェクトを{選|えら}んでいる{時|とき}は、{手書|てが}き{中|ちゅう}の{音|おと}はエフェクトの{音|おと}が{優先|ゆうせん}されます。">
+            ※エフェクトをえらんでいる時は、手書き中の音はエフェクトの音がゆうせんされます。
+          </p>
+        </div>
+
+        <!-- タブ4：効果音 -->
+        <div id="settings-pane-sound" class="settings-tab-pane hidden" data-settings-pane="sound" role="tabpanel">
+          <div class="config-group settings-sound-group">
+            <h3 class="config-label" data-grade-tpl="🔊 {効果音|こうかおん}・{書|か}く{音|おと}の{音量|おんりょう}">🔊 こうかおん・書く音のおんりょう</h3>
+            <div class="settings-sound-stack">
+              <!-- 効果音（ボタン・正解・不正解・終了音） -->
+              <div class="settings-sound-card">
+                <div class="settings-sound-head">
+                  <div class="settings-sound-info">
+                    <div class="settings-sound-title">
+                      <span id="sound-icon" aria-hidden="true">🔊</span>
+                      <span id="sound-state-title">こうかおん ON</span>
+                    </div>
+                    <p class="settings-sound-desc" data-grade-tpl="ボタンをおした{時|とき}や、{正解|せいかい}の{時|とき}に{音|おと}を{鳴|な}らします">ボタンをおした時や、せいかいの時に音を鳴らします</p>
+                  </div>
+                  <button id="sound-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true" aria-pressed="true">
+                    <span class="toggle-switch-label" id="sound-toggle-label">ON</span>
+                    <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+                  </button>
+                </div>
+                <div id="sfx-volume-row" class="volume-slider-row">
+                  <span class="vol-end-label" data-grade-tpl="🔈 {小|ちい}さい">🔈 小さい</span>
+                  <div id="sfx-volume-slider" class="vol-slider" role="slider" tabindex="0" aria-label="効果音の音量（5段階）" aria-valuemin="1" aria-valuemax="5" aria-valuenow="3" aria-disabled="false">
+                    <div class="vol-slider-track">
+                      <div id="sfx-volume-fill" class="vol-slider-fill" style="width: 50%;"></div>
+                    </div>
+                    <div class="vol-step-dots">
+                      <button type="button" class="vol-step-dot is-passed" data-vol-target="sfx" data-step="1" aria-label="効果音 音量1（小さい）" tabindex="-1"></button>
+                      <button type="button" class="vol-step-dot is-passed" data-vol-target="sfx" data-step="2" aria-label="効果音 音量2" tabindex="-1"></button>
+                      <button type="button" class="vol-step-dot is-passed" data-vol-target="sfx" data-step="3" aria-label="効果音 音量3（ふつう）" tabindex="-1"></button>
+                      <button type="button" class="vol-step-dot" data-vol-target="sfx" data-step="4" aria-label="効果音 音量4" tabindex="-1"></button>
+                      <button type="button" class="vol-step-dot" data-vol-target="sfx" data-step="5" aria-label="効果音 音量5（大きい）" tabindex="-1"></button>
+                    </div>
+                    <span id="sfx-volume-thumb" class="vol-slider-thumb" style="left: 50%;" aria-hidden="true"></span>
+                  </div>
+                  <span class="vol-end-label" data-grade-tpl="{大|おお}きい 🔊">大きい 🔊</span>
+                  <span id="sfx-volume-label" class="vol-level-pill">3 / 5</span>
+                </div>
+              </div>
+
+              <!-- 筆（手書き中に紙へ書く筆記音・エフェクト音） -->
+              <div class="settings-sound-card">
+                <div class="settings-sound-head">
+                  <div class="settings-sound-info">
+                    <div class="settings-sound-title">
+                      <span id="pencil-sound-icon" aria-hidden="true">✏️</span>
+                      <span id="pencil-sound-state-title">ペンの音 ON</span>
+                    </div>
+                    <p class="settings-sound-desc" data-grade-tpl="{手書|てが}きで{書|か}いている{時|とき}に、ペン・{筆|ふで}・エフェクトの{音|おと}を{鳴|な}らします">手書きで書いている時に、ペン・筆・エフェクトの音を鳴らします</p>
+                  </div>
+                  <button id="pencil-sound-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true" aria-pressed="true">
+                    <span class="toggle-switch-label" id="pencil-sound-toggle-label">ON</span>
+                    <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+                  </button>
+                </div>
+                <div id="pencil-volume-row" class="volume-slider-row">
+                  <span class="vol-end-label" data-grade-tpl="🔈 {小|ちい}さい">🔈 小さい</span>
+                  <div id="pencil-volume-slider" class="vol-slider" role="slider" tabindex="0" aria-label="書く音の音量（5段階）" aria-valuemin="1" aria-valuemax="5" aria-valuenow="3" aria-disabled="false">
+                    <div class="vol-slider-track">
+                      <div id="pencil-volume-fill" class="vol-slider-fill" style="width: 50%;"></div>
+                    </div>
+                    <div class="vol-step-dots">
+                      <button type="button" class="vol-step-dot is-passed" data-vol-target="pencil" data-step="1" aria-label="書く音 音量1（小さい）" tabindex="-1"></button>
+                      <button type="button" class="vol-step-dot is-passed" data-vol-target="pencil" data-step="2" aria-label="書く音 音量2" tabindex="-1"></button>
+                      <button type="button" class="vol-step-dot is-passed" data-vol-target="pencil" data-step="3" aria-label="書く音 音量3（ふつう）" tabindex="-1"></button>
+                      <button type="button" class="vol-step-dot" data-vol-target="pencil" data-step="4" aria-label="書く音 音量4" tabindex="-1"></button>
+                      <button type="button" class="vol-step-dot" data-vol-target="pencil" data-step="5" aria-label="書く音 音量5（大きい）" tabindex="-1"></button>
+                    </div>
+                    <span id="pencil-volume-thumb" class="vol-slider-thumb" style="left: 50%;" aria-hidden="true"></span>
+                  </div>
+                  <span class="vol-end-label" data-grade-tpl="{大|おお}きい 🔊">大きい 🔊</span>
+                  <span id="pencil-volume-label" class="vol-level-pill">3 / 5</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ5：保護者向け機能 -->
+        <div id="settings-pane-parent" class="settings-tab-pane hidden" data-settings-pane="parent" role="tabpanel">
 
         <!-- 保護者向け機能グループ（お子様の誤操作を防ぐロック付き・常用漢字表記・手順常時表示） -->
         <section class="parent-zone-card" aria-label="保護者向け機能">
@@ -1079,10 +1289,10 @@
             </div>
           </div>
         </section>
+        </div>
       </div>
-      <div class="settings-version-foot">
+      <div id="settings-version-foot" class="settings-version-foot">
         <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.8.0（2026.12.22）</button>
-        <button id="app-reload-btn" class="version-reload-btn" type="button" data-grade-tpl="🔄 さいしんばんにこうしん">🔄 さいしんばんにこうしん</button>
       </div>
     </div>
   </div>

@@ -17,6 +17,22 @@
     topPrintBtn: document.getElementById("top-print-btn"),
     manageBtn: document.getElementById("manage-btn"),
     settingsBtn: document.getElementById("settings-btn"),
+    settingsDialog: document.getElementById("settings-dialog"),
+    settingsModalTitle: document.getElementById("settings-modal-title"),
+    settingsTabs: document.getElementById("settings-tabs"),
+    settingsTabButtons: document.querySelectorAll("[data-settings-tab]"),
+    settingsTabPanes: document.querySelectorAll("[data-settings-pane]"),
+    settingsVersionFoot: document.getElementById("settings-version-foot"),
+    penDockButtons: document.querySelectorAll("[data-open-setting]"),
+    dockMetaFont: document.getElementById("dock-meta-font"),
+    dockMetaPen: document.getElementById("dock-meta-pen"),
+    dockMetaEffect: document.getElementById("dock-meta-effect"),
+    dockMetaSound: document.getElementById("dock-meta-sound"),
+    penStyleButtons: document.querySelectorAll(".pen-style-card"),
+    penColorButtons: document.querySelectorAll(".pen-color-chip"),
+    penEffectButtons: document.querySelectorAll(".pen-effect-card"),
+    effectPreviewCanvas: document.getElementById("effect-preview-canvas"),
+    effectPreviewStage: document.querySelector(".pen-effect-stage"),
     soundToggle: document.getElementById("sound-toggle"),
     soundIcon: document.getElementById("sound-icon"),
     soundStateTitle: document.getElementById("sound-state-title"),
@@ -43,6 +59,8 @@
     dashKanjiTotal: document.getElementById("dash-kanji-total"),
     dashKanjiPct: document.getElementById("dash-kanji-pct"),
     dashTitle: document.getElementById("dash-title"),
+    dashRankMedal: document.getElementById("dash-rank-medal"),
+    dashRankName: document.getElementById("dash-rank-name"),
     dashMasteryLabel: document.getElementById("dash-mastery-label"),
     dashKanjiBar: document.getElementById("dash-kanji-bar"),
     statRemain: document.getElementById("stat-remain"),
@@ -389,6 +407,204 @@
       });
     });
 
+    // 手書きのかきごこち（ペン／筆）切替
+    if (KQ.el.penStyleButtons) {
+      KQ.el.penStyleButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          KQ.setPenStyle(btn.dataset.penStyle || "pen");
+          btn.blur();
+        });
+      });
+    }
+
+    // 手書きの色（基本7色＋虹色）切替
+    if (KQ.el.penColorButtons) {
+      KQ.el.penColorButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          KQ.setPenColor(btn.dataset.penColor || "ink");
+          btn.blur();
+        });
+      });
+    }
+
+    // 手書きエフェクト（8択）切替＆押下中ライブプレビュー
+    let effectPreviewEngine = null;
+    let effectPreviewTimerId = null;
+    let effectPreviewStopTimerId = null;
+    let effectPreviewBtn = null;
+    let effectPreviewId = "none";
+    let effectPreviewPointerId = null;
+    let effectPreviewX = 120;
+    let effectPreviewY = 120;
+    let effectPreviewAngle = 0;
+    let effectPreviewStartedAt = 0;
+    let effectPreviewHandledPointerDown = false;
+
+    function getEffectPreviewEngine() {
+      if (!effectPreviewEngine && KQ.el.effectPreviewCanvas && KQ.HW && typeof KQ.HW.createEffectEngine === "function") {
+        effectPreviewEngine = KQ.HW.createEffectEngine(KQ.el.effectPreviewCanvas, { maxParticles: 200 });
+      }
+      return effectPreviewEngine;
+    }
+
+    function updateEffectPreviewCoords(ev, btn) {
+      const cv = KQ.el.effectPreviewCanvas;
+      if (!cv || typeof cv.getBoundingClientRect !== "function") return;
+      const cvRect = cv.getBoundingClientRect();
+      if (!cvRect || cvRect.width <= 0 || cvRect.height <= 0) return;
+      if (ev && typeof ev.clientX === "number" && typeof ev.clientY === "number" && (ev.clientX !== 0 || ev.clientY !== 0)) {
+        effectPreviewX = Math.max(0, Math.min(cvRect.width, ev.clientX - cvRect.left));
+        effectPreviewY = Math.max(0, Math.min(cvRect.height, ev.clientY - cvRect.top));
+      } else if (btn && typeof btn.getBoundingClientRect === "function") {
+        const bRect = btn.getBoundingClientRect();
+        effectPreviewX = bRect.left - cvRect.left + bRect.width * 0.5;
+        effectPreviewY = bRect.top - cvRect.top + bRect.height * 0.5;
+      }
+    }
+
+    function stopEffectPreview() {
+      if (effectPreviewStopTimerId) {
+        clearTimeout(effectPreviewStopTimerId);
+        effectPreviewStopTimerId = null;
+      }
+      if (effectPreviewTimerId) {
+        clearInterval(effectPreviewTimerId);
+        effectPreviewTimerId = null;
+      }
+      if (effectPreviewBtn) {
+        effectPreviewBtn.classList.remove("is-previewing");
+        effectPreviewBtn = null;
+      }
+      effectPreviewPointerId = null;
+      effectPreviewId = "none";
+      if (KQ.pencilSfx && typeof KQ.pencilSfx.stop === "function") {
+        KQ.pencilSfx.stop();
+      }
+    }
+    KQ.stopEffectPreview = stopEffectPreview;
+
+    function startEffectPreview(effectId, btn, ev, autoStopMs) {
+      stopEffectPreview();
+      if (!effectId || effectId === "none") return;
+      const eng = getEffectPreviewEngine();
+      if (eng) eng.resize();
+      updateEffectPreviewCoords(ev, btn);
+      effectPreviewBtn = btn;
+      effectPreviewId = effectId;
+      effectPreviewAngle = 0;
+      effectPreviewStartedAt = Date.now();
+      effectPreviewPointerId = ev && ev.pointerId !== undefined ? ev.pointerId : null;
+      if (btn) btn.classList.add("is-previewing");
+
+      if (eng) {
+        eng.spawn(effectId, effectPreviewX, effectPreviewY, 12, -4, true);
+      }
+      if (KQ.state.pencilSoundEnabled && KQ.pencilSfx) {
+        KQ.pencilSfx.start();
+      }
+      effectPreviewTimerId = setInterval(() => {
+        const curEng = getEffectPreviewEngine();
+        if (!effectPreviewId || effectPreviewId === "none") return;
+        effectPreviewAngle += 0.55;
+        const r = 18;
+        const ox = Math.cos(effectPreviewAngle) * r;
+        const oy = Math.sin(effectPreviewAngle) * (r * 0.55);
+        const dx = -Math.sin(effectPreviewAngle) * 14;
+        const dy = Math.cos(effectPreviewAngle) * 9;
+        if (curEng) {
+          curEng.spawn(effectPreviewId, effectPreviewX + ox, effectPreviewY + oy, dx, dy, false);
+        }
+        if (KQ.state.pencilSoundEnabled && KQ.pencilSfx && typeof KQ.pencilSfx.previewPulse === "function") {
+          KQ.pencilSfx.previewPulse(effectPreviewId);
+        }
+      }, 55);
+
+      if (autoStopMs && autoStopMs > 0) {
+        effectPreviewStopTimerId = setTimeout(stopEffectPreview, autoStopMs);
+      }
+    }
+
+    function releaseEffectPreview() {
+      if (!effectPreviewTimerId) return;
+      const elapsed = Date.now() - effectPreviewStartedAt;
+      const minHoldMs = 360;
+      if (elapsed < minHoldMs) {
+        if (effectPreviewStopTimerId) clearTimeout(effectPreviewStopTimerId);
+        effectPreviewStopTimerId = setTimeout(stopEffectPreview, minHoldMs - elapsed);
+      } else {
+        stopEffectPreview();
+      }
+    }
+
+    if (KQ.el.penEffectButtons) {
+      KQ.el.penEffectButtons.forEach((btn) => {
+        const effectId = btn.dataset.penEffect || "none";
+        btn.addEventListener("pointerdown", (ev) => {
+          if (ev && ev.pointerType === "mouse" && ev.button !== 0) return;
+          effectPreviewHandledPointerDown = true;
+          KQ.setPenEffect(effectId, { silent: true });
+          if (effectId === "none") {
+            stopEffectPreview();
+            if (KQ.state.soundEnabled) KQ.sfx.click();
+          } else {
+            startEffectPreview(effectId, btn, ev, 0);
+          }
+        });
+        btn.addEventListener("pointermove", (ev) => {
+          if (!effectPreviewTimerId || effectPreviewBtn !== btn) return;
+          if (effectPreviewPointerId !== null && ev.pointerId !== undefined && ev.pointerId !== effectPreviewPointerId) return;
+          updateEffectPreviewCoords(ev, btn);
+        });
+        btn.addEventListener("pointerup", () => releaseEffectPreview());
+        btn.addEventListener("pointercancel", () => releaseEffectPreview());
+        btn.addEventListener("pointerleave", () => {
+          if (effectPreviewBtn === btn) releaseEffectPreview();
+        });
+        btn.addEventListener("click", (ev) => {
+          if (effectPreviewHandledPointerDown) {
+            effectPreviewHandledPointerDown = false;
+            btn.blur();
+            return;
+          }
+          // キーボード（Enter / Space）操作時
+          KQ.setPenEffect(effectId, { silent: true });
+          if (effectId === "none") {
+            stopEffectPreview();
+            if (KQ.state.soundEnabled) KQ.sfx.click();
+          } else {
+            startEffectPreview(effectId, btn, ev, 420);
+          }
+          btn.blur();
+        });
+      });
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        window.addEventListener("pointerup", releaseEffectPreview);
+        window.addEventListener("pointercancel", releaseEffectPreview);
+        window.addEventListener("blur", stopEffectPreview);
+      }
+    }
+
+    // ホーム画面の筆設定フッター（4項目）：各ボタンで個別設定ページが飛び出す
+    if (KQ.el.penDockButtons) {
+      KQ.el.penDockButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          KQ.closeHeaderMenu();
+          KQ.openSettingsModal({ tab: btn.dataset.openSetting || "font", singleMode: true });
+          btn.blur();
+        });
+      });
+    }
+
+    // 設定モーダル内のタブ切替
+    if (KQ.el.settingsTabButtons) {
+      KQ.el.settingsTabButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          KQ.setSettingsTab(btn.dataset.settingsTab || "font");
+          btn.blur();
+        });
+      });
+    }
+
     // 効果音ON/OFF（独立切替・ON時=se03）
     KQ.el.soundToggle.addEventListener("click", () => {
       KQ.setSfxEnabled(!KQ.state.soundEnabled);
@@ -582,10 +798,12 @@
       KQ.closeHeaderMenu();
       KQ.switchScreen("start");
     });
-    KQ.el.openPrintModeBtn.addEventListener("click", () => {
-      KQ.sfx.home();
-      KQ.openPrintScreen("create");
-    });
+    if (KQ.el.openPrintModeBtn) {
+      KQ.el.openPrintModeBtn.addEventListener("click", () => {
+        KQ.sfx.home();
+        KQ.openPrintScreen("create");
+      });
+    }
     KQ.el.printBackHomeBtn.addEventListener("click", () => {
       KQ.sfx.home();
       KQ.switchScreen("start");
@@ -938,7 +1156,7 @@
     // 設定モーダル（見本漢字フォント選択・データ保存/復元・スプレッドシート連携・バージョン更新）
     KQ.el.settingsBtn.addEventListener("click", () => {
       KQ.closeHeaderMenu();
-      KQ.openSettingsModal();
+      KQ.openSettingsModal({ tab: "font", singleMode: false });
     });
     KQ.el.settingsCloseBtn.addEventListener("click", () => {
       KQ.closeSettingsModal();
@@ -1399,6 +1617,10 @@
     KQ.applyKanjiFont();
     KQ.applyGradeTexts();
     KQ.syncSoundUI();
+    KQ.syncPenStyleUI();
+    KQ.syncPenColorUI();
+    KQ.syncPenEffectUI();
+    KQ.syncHomePenDockUI();
     KQ.syncModeUI();
     KQ.syncSheetSyncUI();
     KQ.syncHandwritingPrefsUI();
@@ -1583,6 +1805,13 @@
     setSfxVolume: KQ.setSfxVolumeLevel,
     setPencilEnabled: KQ.setPencilSoundEnabled,
     setPencilVolume: KQ.setPencilVolumeLevel,
+    getPenStyle: () => KQ.state.penStyle,
+    setPenStyle: KQ.setPenStyle,
+    getPenColor: () => KQ.state.penColor,
+    setPenColor: KQ.setPenColor,
+    getPenEffect: () => KQ.state.penEffect,
+    setPenEffect: KQ.setPenEffect,
+    stopEffectPreview: () => (typeof KQ.stopEffectPreview === "function" ? KQ.stopEffectPreview() : undefined),
     playSe: (code, arg) => {
       if (typeof KQ.sfx[code] === "function") KQ.sfx[code](arg);
     },
@@ -1625,6 +1854,7 @@
   // 手書き認識＆画数辞書公開API（単一HTMLプレビュー版・テスト互換用）
   window.KANJI_QUEST_HW_API = {
     getStrokeCount: (ch) => KQ.HW.getStandardStrokeCount(ch),
+    computeBrushProfile: KQ.HW.computeBrushProfile,
     evalChar: KQ.HW.evalChar
   };
 

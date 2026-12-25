@@ -356,6 +356,7 @@
           window.localStorage.setItem(KQ.FONT_STORAGE_KEY, KQ.state.kanjiFontId);
         } catch (_) {}
         applyKanjiFont();
+        if (typeof KQ.syncHomePenDockUI === "function") KQ.syncHomePenDockUI();
         KQ.sfx.click();
         renderFontOptions();
       });

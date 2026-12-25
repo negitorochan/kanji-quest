@@ -85,6 +85,18 @@
       if (savedPencilVol !== null) {
         KQ.state.pencilVolumeLevel = KQ.clampVolumeLevel(savedPencilVol);
       }
+      const savedPenStyle = window.localStorage.getItem(KQ.PEN_STYLE_STORAGE_KEY);
+      if (savedPenStyle === "brush" || savedPenStyle === "pen") {
+        KQ.state.penStyle = savedPenStyle;
+      }
+      const savedPenColor = window.localStorage.getItem(KQ.PEN_COLOR_STORAGE_KEY);
+      if (savedPenColor) {
+        KQ.state.penColor = KQ.normalizePenColor(savedPenColor);
+      }
+      const savedPenEffect = window.localStorage.getItem(KQ.PEN_EFFECT_STORAGE_KEY);
+      if (savedPenEffect) {
+        KQ.state.penEffect = KQ.normalizePenEffect(savedPenEffect);
+      }
       const savedReadingMode = window.localStorage.getItem(KQ.READING_MODE_STORAGE_KEY);
       if (savedReadingMode === "choice" || savedReadingMode === "kana") {
         KQ.state.readingInputMode = savedReadingMode;
@@ -215,19 +227,37 @@
 
   // ---------- 全手書き文字データの軽量SVG保存・自動削除・ストレージ容量計測 ----------
   // ストローク列を 0..100 整数座標（1画最大20点）に圧縮して localStorage 容量を極小化
-  function compressStrokesForLog(strokes, logicalSize) {
+  // 筆モード（options.penStyle === "brush"）時は各点の相対太さ指標 ws（1..15）を第3要素に付与
+  function compressStrokesForLog(strokes, logicalSize, options) {
     if (!Array.isArray(strokes) || strokes.length === 0) return [];
     const scale = logicalSize > 0 ? 100 / logicalSize : 1;
+    const isBrush = Boolean(options && options.penStyle === "brush");
+    const canBrushProfile = isBrush && KQ.HW && typeof KQ.HW.computeBrushProfile === "function";
     const out = [];
     for (let i = 0; i < strokes.length; i++) {
       const s = strokes[i];
       if (!Array.isArray(s) || s.length === 0) continue;
+      let prof = null;
+      if (canBrushProfile) {
+        const dwell = typeof s._dwellMs === "number" ? s._dwellMs : 0;
+        prof = KQ.HW.computeBrushProfile(s, logicalSize || 200, true, dwell);
+      }
       const pts = [];
       for (let j = 0; j < s.length; j++) {
         const x = Math.max(0, Math.min(100, Math.round(s[j].x * scale)));
         const y = Math.max(0, Math.min(100, Math.round(s[j].y * scale)));
-        if (pts.length > 0 && pts[pts.length - 1][0] === x && pts[pts.length - 1][1] === y) continue;
-        pts.push([x, y]);
+        let w = 0;
+        if (prof) {
+          const baseR = prof.baseR > 0 ? prof.baseR : 1;
+          const rVal = prof.isDot ? prof.dotRadius : (prof.radii[j] !== undefined ? prof.radii[j] : baseR);
+          w = Math.max(1, Math.min(15, Math.round((rVal / baseR) * 10)));
+        }
+        if (pts.length > 0 && pts[pts.length - 1][0] === x && pts[pts.length - 1][1] === y) {
+          // 同一座標へ丸められた場合は太い方（墨だまり）を残す
+          if (prof && w > pts[pts.length - 1][2]) pts[pts.length - 1][2] = w;
+          continue;
+        }
+        pts.push(prof ? [x, y, w] : [x, y]);
       }
       let sampled = pts;
       if (pts.length > 20) {
@@ -236,8 +266,20 @@
         for (let k = 1; k < 19; k++) sampled.push(pts[Math.round(k * step)]);
         sampled.push(pts[pts.length - 1]);
       }
+      if (prof && !prof.isDot && prof.tailTip) {
+        const tx = Math.max(0, Math.min(100, Math.round(prof.tailTip.x * scale)));
+        const ty = Math.max(0, Math.min(100, Math.round(prof.tailTip.y * scale)));
+        const lastP = sampled[sampled.length - 1];
+        if (lastP && (tx !== lastP[0] || ty !== lastP[1])) {
+          sampled.push([tx, ty, 1]);
+        }
+      }
       if (sampled.length > 0) {
-        out.push([sampled.map((p) => p[0]), sampled.map((p) => p[1])]);
+        if (prof) {
+          out.push([sampled.map((p) => p[0]), sampled.map((p) => p[1]), sampled.map((p) => p[2])]);
+        } else {
+          out.push([sampled.map((p) => p[0]), sampled.map((p) => p[1])]);
+        }
       }
     }
     return out;
@@ -300,7 +342,8 @@
       ? raw.chars.slice(0, 6).map((c) => {
           const expected = String(c.expected || "");
           const fallbackSt = KQ.HW && KQ.HW.getStandardStrokeCount ? KQ.HW.getStandardStrokeCount(expected) : null;
-          return {
+          const penColor = typeof c.penColor === "string" && c.penColor ? KQ.normalizePenColor(c.penColor) : undefined;
+          const item = {
             expected,
             recognized: String(c.recognized || ""),
             status: String(c.status || "miss"),
@@ -308,6 +351,8 @@
             expectedStrokes: typeof c.expectedStrokes === "number" ? c.expectedStrokes : fallbackSt,
             ink: Array.isArray(c.ink) ? c.ink.slice(0, 40) : []
           };
+          if (penColor && penColor !== "ink") item.penColor = penColor;
+          return item;
         })
       : [];
     const outcome = raw.outcome === "correct" ? "correct" : raw.outcome === "retry" ? "retry" : (fallbackOutcome || "retry");
@@ -459,19 +504,24 @@
     if (normalizeHwMaxItems(KQ.hwLogPrefs.maxItems) === 0) return null;
     const nowMs = typeof customNowMs === "number" ? customNowMs : Date.now();
     const chars = Array.isArray(hwItems)
-      ? hwItems.map((it) => ({
-          expected: it.expected,
-          recognized: it.recognized || "",
-          status: it.status || "miss",
-          drawnStrokes: it.drawnStrokes || 0,
-          expectedStrokes:
-            typeof it.expectedStrokes === "number"
-              ? it.expectedStrokes
-              : (KQ.HW && KQ.HW.getStandardStrokeCount ? KQ.HW.getStandardStrokeCount(it.expected) : null),
-          ink: Array.isArray(it.compactInk)
-            ? it.compactInk
-            : compressStrokesForLog(it.strokes || [], it.logicalSize || 200)
-        }))
+      ? hwItems.map((it) => {
+          const usedColor = KQ.normalizePenColor(it.penColor || KQ.state.penColor);
+          const item = {
+            expected: it.expected,
+            recognized: it.recognized || "",
+            status: it.status || "miss",
+            drawnStrokes: it.drawnStrokes || 0,
+            expectedStrokes:
+              typeof it.expectedStrokes === "number"
+                ? it.expectedStrokes
+                : (KQ.HW && KQ.HW.getStandardStrokeCount ? KQ.HW.getStandardStrokeCount(it.expected) : null),
+            ink: Array.isArray(it.compactInk)
+              ? it.compactInk
+              : compressStrokesForLog(it.strokes || [], it.logicalSize || 200, { penStyle: it.penStyle || KQ.state.penStyle })
+          };
+          if (usedColor && usedColor !== "ink") item.penColor = usedColor;
+          return item;
+        })
       : [];
     const entry = {
       id: `hw_${nowMs}_${++KQ.hwLog.seq}`,
@@ -685,6 +735,9 @@
       KQ.SFX_VOLUME_STORAGE_KEY,
       KQ.PENCIL_SOUND_STORAGE_KEY,
       KQ.PENCIL_VOLUME_STORAGE_KEY,
+      KQ.PEN_STYLE_STORAGE_KEY,
+      KQ.PEN_COLOR_STORAGE_KEY,
+      KQ.PEN_EFFECT_STORAGE_KEY,
       KQ.STUDY_TIME_STORAGE_KEY,
       KQ.COMBO_STORAGE_KEY,
       KQ.SHEET_SYNC_STORAGE_KEY,
@@ -777,25 +830,84 @@
     return res;
   }
 
-  function renderCompactInkSvg(ink) {
+  let svgRainbowSeq = 0;
+
+  function renderCompactInkSvg(ink, penColor) {
     if (!Array.isArray(ink) || ink.length === 0) {
       return `<span class="mistake-ink-empty">${KQ.escapeHtml(KQ.formatForGrade("{未記入|みきにゅう}"))}</span>`;
     }
+    const colorId = typeof penColor === "string" && penColor ? KQ.normalizePenColor(penColor) : "ink";
+    const colorOpt = (KQ.PEN_COLOR_OPTIONS || []).find((o) => o.id === colorId) || null;
+    const isRainbow = Boolean(colorOpt && colorOpt.isRainbow);
+    let gradDef = "";
+    let penStroke = "#182032";
+    let brushFill = "#141821";
+    if (isRainbow) {
+      const gradId = `kq_rb_${++svgRainbowSeq}`;
+      gradDef = `<defs><linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">` +
+        `<stop offset="0%" stop-color="#ff3b6b"/>` +
+        `<stop offset="17%" stop-color="#ff7a1a"/>` +
+        `<stop offset="33%" stop-color="#f5b800"/>` +
+        `<stop offset="50%" stop-color="#22c55e"/>` +
+        `<stop offset="67%" stop-color="#0ea5e9"/>` +
+        `<stop offset="83%" stop-color="#6366f1"/>` +
+        `<stop offset="100%" stop-color="#a855f7"/>` +
+        `</linearGradient></defs>`;
+      penStroke = `url(#${gradId})`;
+      brushFill = `url(#${gradId})`;
+    } else if (colorOpt) {
+      penStroke = colorOpt.penColor || penStroke;
+      brushFill = colorOpt.brushColor || brushFill;
+    }
+
     const parts = [];
     for (let i = 0; i < ink.length; i++) {
       const s = ink[i];
       if (!Array.isArray(s) || !Array.isArray(s[0]) || !Array.isArray(s[1]) || s[0].length === 0) continue;
       const xs = s[0], ys = s[1];
-      if (xs.length === 1) {
-        parts.push(`<circle cx="${xs[0]}" cy="${ys[0]}" r="2.7" fill="#182032"/>`);
+      const ws = Array.isArray(s[2]) && s[2].length === xs.length ? s[2] : null;
+      if (ws) {
+        // 筆モード（可変幅ポリゴンで止め・ハネ・払いを履歴SVGでも再現）
+        if (xs.length === 1) {
+          const r = Math.max(1.0, Math.min(4.2, ws[0] * 0.23));
+          parts.push(`<ellipse cx="${xs[0]}" cy="${ys[0]}" rx="${(r * 1.15).toFixed(2)}" ry="${(r * 0.85).toFixed(2)}" transform="rotate(24 ${xs[0]} ${ys[0]})" fill="${brushFill}"/>`);
+        } else {
+          const radii = ws.map((w) => Math.max(0.30, Math.min(4.0, w * 0.22)));
+          const left = [];
+          const right = [];
+          for (let j = 0; j < xs.length; j++) {
+            const pPrev = j > 0 ? j - 1 : 0;
+            const pNext = j < xs.length - 1 ? j + 1 : xs.length - 1;
+            const dx = xs[pNext] - xs[pPrev];
+            const dy = ys[pNext] - ys[pPrev];
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
+            const r = radii[j];
+            left.push(`${(xs[j] + nx * r).toFixed(1)} ${(ys[j] + ny * r).toFixed(1)}`);
+            right.push(`${(xs[j] - nx * r).toFixed(1)} ${(ys[j] - ny * r).toFixed(1)}`);
+          }
+          const d = `M${left[0]} L${left.slice(1).join(" L")} L${right.reverse().join(" L")} Z`;
+          parts.push(`<path d="${d}" fill="${brushFill}"/>`);
+          if (ws[0] >= 9) {
+            parts.push(`<circle cx="${xs[0]}" cy="${ys[0]}" r="${radii[0].toFixed(2)}" fill="${brushFill}"/>`);
+          }
+          const lastIdx = xs.length - 1;
+          if (ws[lastIdx] >= 10) {
+            parts.push(`<circle cx="${xs[lastIdx]}" cy="${ys[lastIdx]}" r="${radii[lastIdx].toFixed(2)}" fill="${brushFill}"/>`);
+          }
+        }
+      } else if (xs.length === 1) {
+        parts.push(`<circle cx="${xs[0]}" cy="${ys[0]}" r="2.7" fill="${penStroke}"/>`);
       } else {
         let d = `M${xs[0]} ${ys[0]}`;
         for (let j = 1; j < xs.length; j++) d += ` L${xs[j]} ${ys[j]}`;
-        parts.push(`<path d="${d}" fill="none" stroke="#182032" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+        parts.push(`<path d="${d}" fill="none" stroke="${penStroke}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>`);
       }
     }
     return `
       <svg class="mistake-ink-svg" viewBox="0 0 100 100" aria-hidden="true">
+        ${gradDef}
         <line x1="50" y1="6" x2="50" y2="94" stroke="rgba(31,138,112,0.22)" stroke-width="1" stroke-dasharray="3 3"/>
         <line x1="6" y1="50" x2="94" y2="50" stroke="rgba(31,138,112,0.22)" stroke-width="1" stroke-dasharray="3 3"/>
         ${parts.join("")}
@@ -858,8 +970,8 @@
                       ? `△ ${c.recognized || "？"}`
                       : `❌ ${c.recognized || "？"}`;
             const boxHtml = zoomable
-              ? `<button type="button" class="mistake-ink-box is-zoomable ${stCls}" data-zoom-hw-id="${KQ.escapeHtml(entry.id)}" title="${zoomTitleAttr}" aria-label="${zoomTitleAttr}">${renderCompactInkSvg(c.ink)}</button>`
-              : `<div class="mistake-ink-box ${stCls}">${renderCompactInkSvg(c.ink)}</div>`;
+              ? `<button type="button" class="mistake-ink-box is-zoomable ${stCls}" data-zoom-hw-id="${KQ.escapeHtml(entry.id)}" title="${zoomTitleAttr}" aria-label="${zoomTitleAttr}">${renderCompactInkSvg(c.ink, c.penColor)}</button>`
+              : `<div class="mistake-ink-box ${stCls}">${renderCompactInkSvg(c.ink, c.penColor)}</div>`;
             return `
               <div class="mistake-char-col">
                 ${boxHtml}
@@ -1032,6 +1144,9 @@
       },
       prefs: {
         inputMode: KQ.state.inputMode,
+        penStyle: KQ.state.penStyle,
+        penColor: KQ.state.penColor,
+        penEffect: KQ.state.penEffect,
         readingInputMode: KQ.state.readingInputMode,
         kanjiFontId: KQ.state.kanjiFontId,
         soundEnabled: KQ.state.soundEnabled,
@@ -1137,6 +1252,18 @@
         KQ.state.inputMode = data.prefs.inputMode;
         try { window.localStorage.setItem(KQ.MODE_STORAGE_KEY, KQ.state.inputMode); } catch (_) {}
       }
+      if (data.prefs.penStyle === "brush" || data.prefs.penStyle === "pen") {
+        KQ.state.penStyle = data.prefs.penStyle;
+        try { window.localStorage.setItem(KQ.PEN_STYLE_STORAGE_KEY, KQ.state.penStyle); } catch (_) {}
+      }
+      if (data.prefs.penColor) {
+        KQ.state.penColor = KQ.normalizePenColor(data.prefs.penColor);
+        try { window.localStorage.setItem(KQ.PEN_COLOR_STORAGE_KEY, KQ.state.penColor); } catch (_) {}
+      }
+      if (data.prefs.penEffect) {
+        KQ.state.penEffect = KQ.normalizePenEffect(data.prefs.penEffect);
+        try { window.localStorage.setItem(KQ.PEN_EFFECT_STORAGE_KEY, KQ.state.penEffect); } catch (_) {}
+      }
       if (data.prefs.readingInputMode === "choice" || data.prefs.readingInputMode === "kana") {
         KQ.state.readingInputMode = data.prefs.readingInputMode;
         try { window.localStorage.setItem(KQ.READING_MODE_STORAGE_KEY, KQ.state.readingInputMode); } catch (_) {}
@@ -1172,6 +1299,10 @@
     KQ.applyKanjiFont();
     KQ.applyGradeTexts();
     KQ.syncSoundUI();
+    if (typeof KQ.syncPenStyleUI === "function") KQ.syncPenStyleUI();
+    if (typeof KQ.syncPenColorUI === "function") KQ.syncPenColorUI();
+    if (typeof KQ.syncPenEffectUI === "function") KQ.syncPenEffectUI();
+    if (typeof KQ.syncHomePenDockUI === "function") KQ.syncHomePenDockUI();
     KQ.syncModeUI();
     KQ.updateStartDashboard();
     if (KQ.el.settingsModal && !KQ.el.settingsModal.classList.contains("hidden")) KQ.renderFontOptions();

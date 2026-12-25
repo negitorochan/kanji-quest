@@ -26,19 +26,814 @@
     "一二三四五六七八九十百千万上下左右大小中円人口目耳手足力気心体頭顔首声名男女父母兄弟姉妹友達先生学校年時分半今昔朝昼夕夜春夏秋冬東西南北前後内外高安長短広狭強弱明暗新古早遅多寡遠近軽重白黒赤青黄緑茶色山川田木林森花草竹石土火水金空雲雨雪風星日月天光音歌絵図本字文話言読聞見思考知行来出入立歩走止休起寝食飲買売作使持待送返開閉始終切合集動働運転飛落流泳洗着脱笑泣怒喜楽苦痛病薬医犬猫鳥魚虫馬牛羊米麦肉魚豆野菜海池湖谷原野島森道橋駅車電船飛行機店社家室門窓戸机椅子紙筆絵時計鏡玉糸布毛皮羽角貝王主公自他同別正誤真偽善悪美醜勝負受優待得特持待";
 
   // ==========================================================================
-  // 1. iPad / Apple Pencil / タッチ / マウス対応 手書きパッド
+  // 1. iPad / Apple Pencil / タッチ / マウス対応 手書きパッド（ペン・毛筆対応）
   // ==========================================================================
+
+  /**
+   * 1画の点列から毛筆（筆）の太さプロファイル・折れ・止め/ハネ/払い・余韻先端を計算する純粋関数
+   */
+  function computeBrushProfile(pts, logicalSize, isFinished, endDwellMs) {
+    const size = Math.max(120, Number(logicalSize) || 200);
+    const dwell = Math.max(0, Math.min(1800, Number(endDwellMs) || 0));
+    const effDwell = Math.max(0, dwell - 140); // 140msまでは通常止めとし、急な墨だまり膨張を防ぐ
+    const baseWidth = Math.max(4.5, size * 0.042);
+    const baseR = baseWidth * 0.50;
+
+    if (!pts || pts.length <= 1) {
+      const dotR = baseR * (1.02 + Math.min(0.22, effDwell / 3600));
+      return {
+        isDot: true,
+        baseR,
+        dotRadius: dotR,
+        angle: Math.PI * 0.24,
+        radii: [dotR],
+        endType: "dot",
+        hookIdx: -1,
+        corners: [],
+        endSpeed: 0,
+        tailTip: null,
+        hasDryBrush: false
+      };
+    }
+
+    const n = pts.length;
+    const dists = new Array(n).fill(0);
+    const cumLen = new Array(n).fill(0);
+    const rawSpeeds = new Array(n).fill(0);
+
+    for (let i = 1; i < n; i++) {
+      const dx = pts[i].x - pts[i - 1].x;
+      const dy = pts[i].y - pts[i - 1].y;
+      const d = Math.hypot(dx, dy);
+      const dt = Math.max(4, (Number(pts[i].t) || 0) - (Number(pts[i - 1].t) || 0));
+      dists[i] = d;
+      cumLen[i] = cumLen[i - 1] + d;
+      rawSpeeds[i] = (d / size) / (dt / 1000);
+    }
+    rawSpeeds[0] = rawSpeeds[1] * 0.65;
+    const totalLen = cumLen[n - 1];
+
+    // 速度の3点移動平均（微細なタッチノイズを抑える）
+    const vSmooth = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      const s0 = rawSpeeds[Math.max(0, i - 1)];
+      const s1 = rawSpeeds[i];
+      const s2 = rawSpeeds[Math.min(n - 1, i + 1)];
+      vSmooth[i] = (s0 + s1 * 2 + s2) / 4;
+    }
+
+    // 速度・実筆圧から基本半径を算出（遅いほど太く、速いほど細い）
+    const radii = new Array(n).fill(baseR);
+    for (let i = 0; i < n; i++) {
+      const speedFactor = 1 / (1 + Math.pow(Math.max(0, vSmooth[i]) / 1.45, 1.22));
+      let combined = speedFactor;
+      if (pts[i].hasPressure && typeof pts[i].p === "number") {
+        const clampedP = Math.max(0.05, Math.min(1, pts[i].p));
+        const pFactor = 0.42 + 1.0 * Math.pow(clampedP, 0.85);
+        combined = speedFactor * 0.5 + Math.min(1.28, pFactor) * 0.5;
+      }
+      radii[i] = baseR * (0.30 + 1.05 * combined);
+    }
+
+    // 始筆（入筆の墨だまり）
+    radii[0] = Math.max(radii[0], baseR * 1.10);
+    const entryDist = baseR * 2.2;
+    for (let i = 1; i < n && cumLen[i] <= entryDist; i++) {
+      const t = cumLen[i] / entryDist;
+      const entryBoost = baseR * (1.10 - 0.12 * t);
+      if (radii[i] < entryBoost) {
+        radii[i] = radii[i] * t + entryBoost * (1 - t);
+      }
+    }
+
+    // 折れ（転折）の角度計算ヘルパー（前後 minArm 以上離れた点を参照してノイズ除去）
+    const minArm = Math.max(2.5, size * 0.015);
+    const getCosAt = (idx) => {
+      let pIdx = idx - 1;
+      while (pIdx > 0 && Math.hypot(pts[idx].x - pts[pIdx].x, pts[idx].y - pts[pIdx].y) < minArm) {
+        pIdx--;
+      }
+      let nIdx = idx + 1;
+      while (nIdx < n - 1 && Math.hypot(pts[nIdx].x - pts[idx].x, pts[nIdx].y - pts[idx].y) < minArm) {
+        nIdx++;
+      }
+      const v1x = pts[idx].x - pts[pIdx].x;
+      const v1y = pts[idx].y - pts[pIdx].y;
+      const v2x = pts[nIdx].x - pts[idx].x;
+      const v2y = pts[nIdx].y - pts[idx].y;
+      const m1 = Math.hypot(v1x, v1y);
+      const m2 = Math.hypot(v2x, v2y);
+      if (m1 < 1.2 || m2 < 1.2) return 1;
+      return (v1x * v2x + v1y * v2y) / (m1 * m2);
+    };
+
+    const corners = [];
+    for (let i = 1; i < n - 1; i++) {
+      const cosA = getCosAt(i);
+      if (cosA < 0.42) {
+        radii[i] = Math.min(baseR * 1.42, Math.max(radii[i] * 1.16, baseR * 1.18));
+        // 近接点の二重登録を抑制
+        if (corners.length === 0 || cumLen[i] - cumLen[corners[corners.length - 1]] > baseR * 1.6) {
+          corners.push(i);
+        }
+      }
+    }
+
+    // 末尾3区間の平均・最大正規化速度を算出
+    const tailStart = Math.max(1, n - 3);
+    let sumTail = 0;
+    let cntTail = 0;
+    let maxTail = 0;
+    for (let i = tailStart; i < n; i++) {
+      sumTail += rawSpeeds[i];
+      if (rawSpeeds[i] > maxTail) maxTail = rawSpeeds[i];
+      cntTail++;
+    }
+    const avgTail = cntTail > 0 ? sumTail / cntTail : 0;
+    const endSpeed = Math.max(avgTail, maxTail * 0.85);
+
+    // 終筆判定（ハネ / 払い / 止め）
+    let endType = "tome";
+    let hookIdx = -1;
+    let tailTip = null;
+    let hasDryBrush = false;
+
+    const maxHookDistFromEnd = size * 0.24;
+    const maxHookLenRatio = totalLen * 0.38;
+    const minHookLen = size * 0.025;
+    let bestHookCos = 0.30;
+
+    for (let i = n - 2; i >= 1; i--) {
+      const fromEnd = totalLen - cumLen[i];
+      if (fromEnd > maxHookDistFromEnd || fromEnd > Math.max(minHookLen * 1.5, maxHookLenRatio)) {
+        break;
+      }
+      if (fromEnd < minHookLen) continue;
+      const cosA = getCosAt(i);
+      if (cosA < bestHookCos) {
+        bestHookCos = cosA;
+        hookIdx = i;
+      }
+    }
+
+    if (hookIdx >= 1) {
+      endType = "hane";
+      const hookR = Math.min(baseR * 1.46, Math.max(radii[hookIdx] * 1.20, baseR * 1.22));
+      radii[hookIdx] = hookR;
+      if (hookIdx - 1 >= 0) {
+        radii[hookIdx - 1] = Math.max(radii[hookIdx - 1], hookR * 0.86);
+      }
+      const hookLen = Math.max(1, totalLen - cumLen[hookIdx]);
+      for (let j = hookIdx + 1; j < n; j++) {
+        const u = Math.max(0, Math.min(1, (cumLen[j] - cumLen[hookIdx]) / hookLen));
+        radii[j] = Math.max(baseR * 0.10, hookR * Math.pow(1 - u, 1.35));
+      }
+      const tipPrev = pts[Math.max(hookIdx, n - 2)];
+      const tipLast = pts[n - 1];
+      const tdx = tipLast.x - tipPrev.x;
+      const tdy = tipLast.y - tipPrev.y;
+      const tLen = Math.hypot(tdx, tdy) || 1;
+      const tipExt = Math.min(baseR * 1.6, hookLen * 0.35);
+      tailTip = {
+        x: tipLast.x + (tdx / tLen) * tipExt,
+        y: tipLast.y + (tdy / tLen) * tipExt
+      };
+    } else if (endSpeed >= 1.25 && dwell < 65 && totalLen >= baseR * 1.2) {
+      endType = "harai";
+      const taperDist = Math.min(totalLen * 0.34, size * 0.26);
+      for (let j = n - 1; j >= 0; j--) {
+        const fromEnd = totalLen - cumLen[j];
+        if (fromEnd >= taperDist) break;
+        const u = 1 - fromEnd / taperDist; // 0(開始) -> 1(終端)
+        const factor = Math.max(0.08, Math.pow(1 - u, 1.25));
+        radii[j] *= factor;
+      }
+      // 終端点が確実に細くなるよう保証
+      radii[n - 1] = Math.min(radii[n - 1], baseR * 0.12);
+      const refIdx = Math.max(0, n - 3);
+      const tdx = pts[n - 1].x - pts[refIdx].x;
+      const tdy = pts[n - 1].y - pts[refIdx].y;
+      const tLen = Math.hypot(tdx, tdy) || 1;
+      const tipExt = Math.min(baseR * 2.2, endSpeed * baseR * 0.65);
+      tailTip = {
+        x: pts[n - 1].x + (tdx / tLen) * tipExt,
+        y: pts[n - 1].y + (tdy / tLen) * tipExt
+      };
+      if (endSpeed > 2.2) {
+        hasDryBrush = true;
+      }
+    } else {
+      endType = "tome";
+      const dwellBoost = Math.min(0.26, effDwell / 4200); // 140ms後から約1.2秒かけてゆっくり最大+26%へ溜まる
+      const tomeR = Math.min(baseR * 1.48, Math.max(radii[n - 1] * 1.12, baseR * 1.12) * (1 + dwellBoost));
+      radii[n - 1] = tomeR;
+      if (n - 2 >= 1) {
+        radii[n - 2] = Math.max(radii[n - 2], tomeR * 0.88);
+      }
+      if (n - 3 >= 1) {
+        radii[n - 3] = Math.max(radii[n - 3], tomeR * 0.78);
+      }
+    }
+
+    // 半径の急激な段差を軽く平滑化（ハネ頂点・先端および止め終端の特徴は維持）
+    const smoothed = radii.slice();
+    const smoothEnd = endType === "hane" && hookIdx >= 1 ? hookIdx : n - 1;
+    for (let i = 1; i < smoothEnd; i++) {
+      if (corners.includes(i) || i === hookIdx) continue;
+      smoothed[i] = (radii[i - 1] + radii[i] * 2 + radii[i + 1]) / 4;
+    }
+
+    return {
+      isDot: false,
+      baseR,
+      radii: smoothed,
+      endType,
+      hookIdx,
+      corners,
+      endSpeed,
+      tailTip,
+      hasDryBrush
+    };
+  }
+
+  // 筆の色パレット定義（白背景で読みやすい基本7色＋虹色）
+  const PEN_COLOR_MAP = {
+    ink: { pen: "#182032", brush: "#141821", bleed: "rgba(20, 24, 33, 0.13)", dry: "rgba(20, 24, 33, 0.42)" },
+    navy: { pen: "#1d4ed8", brush: "#1e3a8a", bleed: "rgba(30, 58, 138, 0.15)", dry: "rgba(30, 58, 138, 0.42)" },
+    crimson: { pen: "#dc2626", brush: "#b91c1c", bleed: "rgba(185, 28, 28, 0.15)", dry: "rgba(185, 28, 28, 0.42)" },
+    forest: { pen: "#15803d", brush: "#166534", bleed: "rgba(22, 101, 52, 0.15)", dry: "rgba(22, 101, 52, 0.42)" },
+    purple: { pen: "#7e22ce", brush: "#6b21a8", bleed: "rgba(107, 33, 168, 0.15)", dry: "rgba(107, 33, 168, 0.42)" },
+    orange: { pen: "#ea580c", brush: "#c2410c", bleed: "rgba(194, 65, 12, 0.15)", dry: "rgba(194, 65, 12, 0.42)" },
+    brown: { pen: "#7c2d12", brush: "#6c2710", bleed: "rgba(108, 39, 16, 0.15)", dry: "rgba(108, 39, 16, 0.42)" },
+    rainbow: { isRainbow: true }
+  };
+
+  const RAINBOW_STOPS = [
+    [255, 59, 107],  // 明るいピンク赤
+    [255, 122, 26],  // 明るいオレンジ
+    [245, 184, 0],   // 明るいイエロー
+    [34, 197, 94],   // 明るいグリーン
+    [14, 165, 233],  // 明るいスカイブルー
+    [99, 102, 241],  // 明るいインディゴ
+    [168, 85, 247]   // 明るいパープル
+  ];
+
+  const VALID_PEN_EFFECTS = ["none", "spark", "sparkle", "fire", "ice", "butterfly", "gun", "smoke"];
+
+  function normalizePenColorId(id) {
+    return Object.prototype.hasOwnProperty.call(PEN_COLOR_MAP, id) ? id : "ink";
+  }
+
+  function normalizePenEffectId(id) {
+    return VALID_PEN_EFFECTS.includes(id) ? id : "none";
+  }
+
+  // 累積距離と画番号から七色グラデーションを滑らかに補間サンプリング
+  function sampleRainbowColor(distPx, strokeIndex, logicalSize, alpha) {
+    const span = Math.max(120, (Number(logicalSize) || 200) * 1.05);
+    let phase = ((Number(distPx) || 0) / span) + ((Number(strokeIndex) || 0) * 0.17);
+    phase = phase - Math.floor(phase);
+    const segCount = RAINBOW_STOPS.length;
+    const pos = phase * segCount;
+    const idx0 = Math.floor(pos) % segCount;
+    const idx1 = (idx0 + 1) % segCount;
+    const frac = pos - Math.floor(pos);
+    const c0 = RAINBOW_STOPS[idx0];
+    const c1 = RAINBOW_STOPS[idx1];
+    const r = Math.round(c0[0] + (c1[0] - c0[0]) * frac);
+    const g = Math.round(c0[1] + (c1[1] - c0[1]) * frac);
+    const b = Math.round(c0[2] + (c1[2] - c0[2]) * frac);
+    if (typeof alpha === "number" && alpha >= 0 && alpha < 1) {
+      return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(2)})`;
+    }
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  // 共通パーティクルエンジン（手書きマス＆設定画面エフェクトライブプレビューで共用）
+  function createEffectEngine(fxCanvas, engineOpts) {
+    const fxCtx = fxCanvas && typeof fxCanvas.getContext === "function" ? fxCanvas.getContext("2d") : null;
+    const maxParticles = Math.max(40, Number(engineOpts && engineOpts.maxParticles) || 160);
+    const particles = [];
+    let rafId = null;
+    let lastFrameMs = 0;
+    let lastButterflySpawnAt = 0;
+    let width = 200;
+    let height = 200;
+    let dpr = 1;
+
+    function resize(explicitW, explicitH) {
+      if (!fxCanvas) return;
+      const rect = typeof fxCanvas.getBoundingClientRect === "function" ? fxCanvas.getBoundingClientRect() : null;
+      const w = Math.max(60, Math.round(explicitW || (rect && rect.width) || fxCanvas.clientWidth || width || 200));
+      const h = Math.max(60, Math.round(explicitH || (rect && rect.height) || fxCanvas.clientHeight || height || 200));
+      const nextDpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 3);
+      width = w;
+      height = h;
+      dpr = nextDpr;
+      fxCanvas.width = Math.round(width * dpr);
+      fxCanvas.height = Math.round(height * dpr);
+    }
+
+    function clearCanvas() {
+      if (!fxCtx || !fxCanvas) return;
+      fxCtx.save();
+      if (typeof fxCtx.setTransform === "function") fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fxCtx.clearRect(0, 0, width, height);
+      fxCtx.restore();
+    }
+
+    function stopLoop() {
+      if (rafId !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(rafId);
+      }
+      rafId = null;
+      lastFrameMs = 0;
+    }
+
+    function drawFourPointStar(c, x, y, r, rot, color, alpha) {
+      c.save();
+      c.globalAlpha = Math.max(0, Math.min(1, alpha));
+      c.translate(x, y);
+      if (typeof c.rotate === "function") c.rotate(rot);
+      c.fillStyle = color;
+      c.beginPath();
+      const inner = r * 0.28;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4;
+        const rad = i % 2 === 0 ? r : inner;
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        if (i === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      }
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+
+    function drawIceCrystal(c, x, y, r, rot, color, alpha) {
+      c.save();
+      c.globalAlpha = Math.max(0, Math.min(1, alpha));
+      c.translate(x, y);
+      if (typeof c.rotate === "function") c.rotate(rot);
+      c.strokeStyle = color;
+      c.lineWidth = Math.max(1.1, r * 0.2);
+      c.lineCap = "round";
+      for (let i = 0; i < 3; i++) {
+        const ang = (i * Math.PI) / 3;
+        const cos = Math.cos(ang);
+        const sin = Math.sin(ang);
+        c.beginPath();
+        c.moveTo(-cos * r, -sin * r);
+        c.lineTo(cos * r, sin * r);
+        c.stroke();
+        // 先端の短いV字枝
+        for (const sign of [-1, 1]) {
+          const bx = cos * r * 0.62 * sign;
+          const by = sin * r * 0.62 * sign;
+          const bLen = r * 0.36;
+          const a1 = ang + Math.PI / 5;
+          const a2 = ang - Math.PI / 5;
+          c.beginPath();
+          c.moveTo(bx + Math.cos(a1) * bLen * sign, by + Math.sin(a1) * bLen * sign);
+          c.lineTo(bx, by);
+          c.lineTo(bx + Math.cos(a2) * bLen * sign, by + Math.sin(a2) * bLen * sign);
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
+
+    function drawButterfly(c, x, y, size, rot, flap, color, alpha) {
+      c.save();
+      c.globalAlpha = Math.max(0, Math.min(1, alpha));
+      c.translate(x, y);
+      if (typeof c.rotate === "function") c.rotate(rot);
+      const wingW = Math.max(1.2, size * flap);
+      const wingH = Math.max(1.2, size * 0.85);
+      c.fillStyle = color;
+      for (const side of [-1, 1]) {
+        c.beginPath();
+        if (typeof c.ellipse === "function") {
+          c.ellipse(side * wingW * 0.58, -size * 0.16, wingW * 0.62, wingH * 0.66, side * 0.28, 0, Math.PI * 2);
+        } else {
+          c.arc(side * wingW * 0.55, -size * 0.15, Math.max(1, (wingW + wingH) * 0.3), 0, Math.PI * 2);
+        }
+        c.fill();
+        c.beginPath();
+        if (typeof c.ellipse === "function") {
+          c.ellipse(side * wingW * 0.44, size * 0.34, wingW * 0.44, wingH * 0.44, side * -0.22, 0, Math.PI * 2);
+        } else {
+          c.arc(side * wingW * 0.42, size * 0.32, Math.max(0.8, (wingW + wingH) * 0.2), 0, Math.PI * 2);
+        }
+        c.fill();
+      }
+      // 胴体
+      c.fillStyle = "#64748b";
+      c.beginPath();
+      if (typeof c.ellipse === "function") {
+        c.ellipse(0, size * 0.08, Math.max(0.7, size * 0.14), Math.max(1.4, size * 0.56), 0, 0, Math.PI * 2);
+      } else {
+        c.arc(0, size * 0.08, Math.max(0.8, size * 0.2), 0, Math.PI * 2);
+      }
+      c.fill();
+      c.restore();
+    }
+
+    function renderFrame() {
+      if (!fxCtx) return;
+      const now = performance.now();
+      const dt = lastFrameMs > 0 ? Math.min(0.05, Math.max(0.008, (now - lastFrameMs) / 1000)) : 1 / 60;
+      lastFrameMs = now;
+
+      fxCtx.save();
+      if (typeof fxCtx.setTransform === "function") fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fxCtx.clearRect(0, 0, width, height);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.age += dt;
+        if (p.age >= p.life) {
+          particles.splice(i, 1);
+          continue;
+        }
+        const t = p.age / p.life;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        if (p.kind === "spark") {
+          p.vx *= 0.94;
+          p.vy = p.vy * 0.94 + 210 * dt;
+          const alpha = Math.pow(1 - t, 1.35);
+          fxCtx.save();
+          fxCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          fxCtx.strokeStyle = p.color;
+          fxCtx.lineWidth = Math.max(1.0, p.size * (1 - t * 0.5));
+          fxCtx.lineCap = "round";
+          fxCtx.beginPath();
+          fxCtx.moveTo(p.x, p.y);
+          fxCtx.lineTo(p.x - p.vx * 0.032, p.y - p.vy * 0.032);
+          fxCtx.stroke();
+          fxCtx.restore();
+        } else if (p.kind === "sparkle") {
+          p.vx *= 0.96;
+          p.vy -= 18 * dt;
+          p.rot += p.vRot * dt;
+          const twinkle = 0.55 + 0.45 * Math.sin(p.age * 20 + p.phase);
+          const alpha = Math.sin(t * Math.PI) * twinkle;
+          if (p.isStar) {
+            drawFourPointStar(fxCtx, p.x, p.y, p.size * (0.75 + 0.35 * twinkle), p.rot, p.color, alpha);
+          } else {
+            fxCtx.save();
+            fxCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+            fxCtx.fillStyle = p.color;
+            fxCtx.beginPath();
+            fxCtx.arc(p.x, p.y, Math.max(0.8, p.size * 0.5), 0, Math.PI * 2);
+            fxCtx.fill();
+            fxCtx.restore();
+          }
+        } else if (p.kind === "fire") {
+          p.vx += Math.sin(p.age * 16 + p.phase) * 32 * dt;
+          p.vx *= 0.95;
+          p.vy -= 85 * dt;
+          const rad = Math.max(0.8, p.size * (1 - t * 0.72));
+          const alpha = (1 - t) * (p.isEmber ? 0.80 : 0.48);
+          const color = p.isEmber
+            ? p.color
+            : t < 0.20 ? "#fde047" : t < 0.50 ? "#fb923c" : t < 0.80 ? "#f97316" : "#dc2626";
+          fxCtx.save();
+          fxCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          fxCtx.fillStyle = color;
+          fxCtx.beginPath();
+          fxCtx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+          fxCtx.fill();
+          fxCtx.restore();
+        } else if (p.kind === "ice") {
+          p.vx *= 0.96;
+          p.vy = p.vy * 0.96 + 52 * dt;
+          p.rot += p.vRot * dt;
+          const twinkle = 0.7 + 0.3 * Math.sin(p.age * 16 + p.phase);
+          const alpha = Math.pow(1 - t, 1.1) * twinkle;
+          if (p.isCrystal) {
+            drawIceCrystal(fxCtx, p.x, p.y, p.size, p.rot, p.color, alpha);
+          } else {
+            fxCtx.save();
+            fxCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+            fxCtx.translate(p.x, p.y);
+            if (typeof fxCtx.rotate === "function") fxCtx.rotate(p.rot);
+            fxCtx.fillStyle = p.color;
+            fxCtx.beginPath();
+            fxCtx.moveTo(0, -p.size);
+            fxCtx.lineTo(p.size * 0.65, 0);
+            fxCtx.lineTo(0, p.size);
+            fxCtx.lineTo(-p.size * 0.65, 0);
+            fxCtx.closePath();
+            fxCtx.fill();
+            fxCtx.restore();
+          }
+        } else if (p.kind === "butterfly") {
+          p.vx += Math.sin(p.age * 7 + p.phase) * 48 * dt;
+          p.vy -= 18 * dt;
+          p.vx *= 0.985;
+          const flap = 0.25 + 0.75 * Math.abs(Math.sin(p.age * 20 + p.phase));
+          const rot = Math.atan2(p.vy, p.vx) + Math.PI / 2;
+          const alpha = t < 0.14 ? t / 0.14 : Math.pow(1 - (t - 0.14) / 0.86, 1.05);
+          drawButterfly(fxCtx, p.x, p.y, p.size, rot, flap, p.color, alpha);
+        } else if (p.kind === "gun") {
+          if (p.sub === "flash") {
+            const alpha = Math.pow(1 - t, 1.6);
+            drawFourPointStar(fxCtx, p.x, p.y, p.size * (1 + t * 0.8), p.rot, p.color, alpha);
+          } else if (p.sub === "tracer") {
+            const alpha = Math.pow(1 - t, 1.15);
+            fxCtx.save();
+            fxCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+            fxCtx.strokeStyle = p.color;
+            fxCtx.lineWidth = Math.max(1.2, p.size * (1 - t * 0.35));
+            fxCtx.lineCap = "round";
+            fxCtx.beginPath();
+            fxCtx.moveTo(p.x, p.y);
+            fxCtx.lineTo(p.x - p.vx * 0.048, p.y - p.vy * 0.048);
+            fxCtx.stroke();
+            fxCtx.strokeStyle = "#ffffff";
+            fxCtx.lineWidth = Math.max(0.7, p.size * 0.42);
+            fxCtx.beginPath();
+            fxCtx.moveTo(p.x, p.y);
+            fxCtx.lineTo(p.x - p.vx * 0.025, p.y - p.vy * 0.025);
+            fxCtx.stroke();
+            fxCtx.restore();
+          } else {
+            // 薬莢スパーク／小煙
+            p.vx *= 0.92;
+            p.vy = p.vy * 0.92 + (p.sub === "shell" ? 190 * dt : -24 * dt);
+            const alpha = (1 - t) * (p.sub === "shell" ? 0.9 : 0.48);
+            fxCtx.save();
+            fxCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+            fxCtx.fillStyle = p.color;
+            fxCtx.beginPath();
+            fxCtx.arc(p.x, p.y, Math.max(0.8, p.size * (p.sub === "shell" ? 1 : 1 + t * 1.1)), 0, Math.PI * 2);
+            fxCtx.fill();
+            fxCtx.restore();
+          }
+        } else if (p.kind === "smoke") {
+          p.vx += Math.sin(p.age * 5.2 + p.phase) * 20 * dt;
+          p.vx *= 0.97;
+          p.vy -= 18 * dt;
+          const rad = Math.max(1.5, p.size * (1 + t * 1.15));
+          const alpha = (t < 0.16 ? t / 0.16 : Math.pow(1 - (t - 0.16) / 0.84, 1.25)) * 0.24;
+          fxCtx.save();
+          fxCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          fxCtx.fillStyle = p.color;
+          fxCtx.beginPath();
+          fxCtx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+          fxCtx.fill();
+          fxCtx.restore();
+        }
+      }
+
+      fxCtx.restore();
+
+      if (particles.length > 0 && typeof requestAnimationFrame === "function") {
+        rafId = requestAnimationFrame(renderFrame);
+      } else {
+        stopLoop();
+        clearCanvas();
+      }
+    }
+
+    function ensureLoop() {
+      if (!fxCtx || rafId !== null || typeof requestAnimationFrame !== "function") return;
+      lastFrameMs = performance.now();
+      rafId = requestAnimationFrame(renderFrame);
+    }
+
+    function spawn(effectKind, x, y, dx, dy, isDown) {
+      const kind = normalizePenEffectId(effectKind);
+      if (kind === "none") return;
+      const moveLen = Math.hypot(dx || 0, dy || 0);
+      const fwdAng = moveLen > 0.5 ? Math.atan2(dy || 0, dx || 0) : (Math.random() * Math.PI * 2);
+      const backAng = moveLen > 0.5 ? Math.atan2(-(dy || 0), -(dx || 0)) : Math.random() * Math.PI * 2;
+
+      if (kind === "spark") {
+        const colors = ["#fffbeb", "#fde047", "#fb923c", "#ef4444"];
+        const count = isDown ? 9 : 4;
+        for (let i = 0; i < count; i++) {
+          const ang = isDown
+            ? (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4
+            : backAng + (Math.random() - 0.5) * 1.9;
+          const speed = 75 + Math.random() * 145;
+          particles.push({
+            kind: "spark",
+            x, y,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed - 25,
+            size: 1.8 + Math.random() * 1.8,
+            color: colors[i % colors.length],
+            age: 0,
+            life: 0.18 + Math.random() * 0.18
+          });
+        }
+      } else if (kind === "sparkle") {
+        const colors = ["#ffffff", "#fef08a", "#fde047", "#bae6fd", "#fbcfe8"];
+        const count = isDown ? 6 : 2;
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const speed = 12 + Math.random() * 38;
+          particles.push({
+            kind: "sparkle",
+            x: x + (Math.random() - 0.5) * 10,
+            y: y + (Math.random() - 0.5) * 10,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed - 16,
+            size: 3.5 + Math.random() * 4.2,
+            isStar: Math.random() < 0.72,
+            rot: Math.random() * Math.PI,
+            vRot: (Math.random() - 0.5) * 5.0,
+            phase: Math.random() * Math.PI * 2,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            age: 0,
+            life: 0.42 + Math.random() * 0.30
+          });
+        }
+      } else if (kind === "fire") {
+        const count = isDown ? 6 : 3;
+        for (let i = 0; i < count; i++) {
+          const isEmber = i === count - 1 && Math.random() < 0.55;
+          particles.push({
+            kind: "fire",
+            x: x + (Math.random() - 0.5) * (isEmber ? 8 : 6),
+            y: y + (Math.random() - 0.5) * 4,
+            vx: (Math.random() - 0.5) * (isEmber ? 46 : 28) - (dx || 0) * 0.8,
+            vy: -(isEmber ? 65 + Math.random() * 65 : 28 + Math.random() * 46),
+            size: isEmber ? 1.4 + Math.random() * 1.2 : 3.9 + Math.random() * 3.6,
+            isEmber,
+            phase: Math.random() * Math.PI * 2,
+            color: isEmber ? "#fde047" : "#fb923c",
+            age: 0,
+            life: isEmber ? 0.36 + Math.random() * 0.22 : 0.28 + Math.random() * 0.24
+          });
+        }
+      } else if (kind === "ice") {
+        // 白〜淡い氷色を7割、はっきりした水色〜青を3割に抑えたバランス
+        const colors = ["#ffffff", "#ffffff", "#f0f9ff", "#f0f9ff", "#e0f2fe", "#e0f2fe", "#bae6fd", "#7dd3fc", "#38bdf8", "#0ea5e9"];
+        const count = isDown ? 5 : (Math.random() < 0.7 ? 2 : 1);
+        for (let i = 0; i < count; i++) {
+          const ang = isDown
+            ? (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5
+            : backAng + (Math.random() - 0.5) * 2.1;
+          const speed = 28 + Math.random() * 72;
+          const isCrystal = i % 2 === 0;
+          particles.push({
+            kind: "ice",
+            x: x + (Math.random() - 0.5) * 8,
+            y: y + (Math.random() - 0.5) * 8,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed - 12,
+            size: isCrystal ? 5.2 + Math.random() * 4.2 : 2.8 + Math.random() * 2.4,
+            isCrystal,
+            rot: Math.random() * Math.PI,
+            vRot: (Math.random() - 0.5) * 4.2,
+            phase: Math.random() * Math.PI * 2,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            age: 0,
+            life: 0.45 + Math.random() * 0.35
+          });
+        }
+      } else if (kind === "butterfly") {
+        const colors = ["#ff9ec4", "#ffb3c6", "#93c5fd", "#fde68a", "#c4b5fd", "#6ee7b7", "#fdba74"];
+        const nowPerf = performance.now();
+        if (!isDown && lastButterflySpawnAt > 0 && nowPerf - lastButterflySpawnAt < 85) {
+          return;
+        }
+        lastButterflySpawnAt = nowPerf;
+        const count = isDown ? 3 : 1;
+        for (let i = 0; i < count; i++) {
+          const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+          const speed = 28 + Math.random() * 48;
+          particles.push({
+            kind: "butterfly",
+            x: x + (Math.random() - 0.5) * 14,
+            y: y + (Math.random() - 0.5) * 12,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed - 16,
+            size: 5.5 + Math.random() * 3.8,
+            phase: Math.random() * Math.PI * 2,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            age: 0,
+            life: 0.90 + Math.random() * 0.45
+          });
+        }
+      } else if (kind === "gun") {
+        const colors = ["#fef08a", "#fb923c", "#facc15"];
+        // マズルフラッシュ
+        particles.push({
+          kind: "gun",
+          sub: "flash",
+          x, y, vx: 0, vy: 0,
+          size: isDown ? 11 : 8,
+          rot: Math.random() * Math.PI,
+          color: Math.random() < 0.5 ? "#fef08a" : "#fb923c",
+          age: 0,
+          life: 0.09
+        });
+        // 光の弾丸トレーサー
+        const bulletCount = isDown ? 3 : 2;
+        for (let i = 0; i < bulletCount; i++) {
+          const ang = fwdAng + (Math.random() - 0.5) * 0.55;
+          const speed = 260 + Math.random() * 140;
+          particles.push({
+            kind: "gun",
+            sub: "tracer",
+            x, y,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed,
+            size: 2.8 + Math.random() * 1.4,
+            color: colors[i % colors.length],
+            age: 0,
+            life: 0.16 + Math.random() * 0.08
+          });
+        }
+        // 薬莢スパーク＋小煙
+        particles.push({
+          kind: "gun",
+          sub: "shell",
+          x, y,
+          vx: (Math.random() - 0.5) * 110,
+          vy: -(65 + Math.random() * 55),
+          size: 2.0,
+          color: "#eab308",
+          age: 0,
+          life: 0.30
+        });
+        particles.push({
+          kind: "gun",
+          sub: "puff",
+          x: x + (Math.random() - 0.5) * 6,
+          y: y + (Math.random() - 0.5) * 6,
+          vx: (Math.random() - 0.5) * 24,
+          vy: -(18 + Math.random() * 20),
+          size: 4.5,
+          color: "#cbd5e1",
+          age: 0,
+          life: 0.34
+        });
+      } else if (kind === "smoke") {
+        const colors = ["#e2e8f0", "#cbd5e1", "#94a3b8", "#f1f5f9"];
+        const count = isDown ? 5 : 2;
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            kind: "smoke",
+            x: x + (Math.random() - 0.5) * 12,
+            y: y + (Math.random() - 0.5) * 8,
+            vx: (Math.random() - 0.5) * 26 - (dx || 0) * 0.3,
+            vy: -(22 + Math.random() * 34),
+            size: 5.2 + Math.random() * 4.0,
+            phase: Math.random() * Math.PI * 2,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            age: 0,
+            life: 0.65 + Math.random() * 0.40
+          });
+        }
+      }
+
+      if (particles.length > maxParticles) {
+        particles.splice(0, particles.length - maxParticles);
+      }
+      ensureLoop();
+    }
+
+    function clear() {
+      stopLoop();
+      lastButterflySpawnAt = 0;
+      particles.length = 0;
+      clearCanvas();
+    }
+
+    return {
+      resize,
+      spawn,
+      clear,
+      getParticleCount: () => particles.length,
+      destroy: clear
+    };
+  }
+
   function createPad(canvas, options) {
     const opts = options || {};
     const onChange = typeof opts.onChange === "function" ? opts.onChange : () => {};
     const onStrokeStart = typeof opts.onStrokeStart === "function" ? opts.onStrokeStart : () => {};
     const onStrokeMove = typeof opts.onStrokeMove === "function" ? opts.onStrokeMove : () => {};
     const onStrokeEnd = typeof opts.onStrokeEnd === "function" ? opts.onStrokeEnd : () => {};
-    const strokeColor = opts.strokeColor || "#182032";
+    let penColor = normalizePenColorId(opts.penColor || "ink");
+    let penStyle = opts.penStyle === "brush" ? "brush" : "pen";
+    let penEffect = normalizePenEffectId(opts.penEffect);
+    const fxCanvas = opts.fxCanvas || null;
+    const fxEngine = fxCanvas ? createEffectEngine(fxCanvas, { maxParticles: 160 }) : null;
 
     const ctx = canvas.getContext("2d");
-    const strokes = []; // 各画: [{ x, y, t }, ...]（論理座標系 0..logicalSize）
+    const strokes = []; // 各画: [{ x, y, t, p, hasPressure }, ...]（論理座標系 0..logicalSize、_dwellMs 保持）
     let currentStroke = null;
+    let currentDwellMs = 0;
+    let dwellTimerId = null;
     let activePointerId = null;
     let activePointerType = "";
     let strokeStartOrigin = 0;
@@ -71,7 +866,13 @@
       dpr = nextDpr;
       canvas.width = Math.round(logicalSize * dpr);
       canvas.height = Math.round(logicalSize * dpr);
+      if (fxEngine) fxEngine.resize(logicalSize, logicalSize);
       redraw();
+    }
+
+    function spawnEffectParticles(x, y, dx, dy, isDown) {
+      if (penEffect === "none" || !fxEngine) return;
+      fxEngine.spawn(penEffect, x, y, dx, dy, isDown);
     }
 
     function getPoint(e) {
@@ -97,7 +898,9 @@
         t = lastPointTime + 1;
       }
       lastPointTime = t;
-      return { x, y, t };
+      const hasPressure = e.pointerType === "pen" && typeof e.pressure === "number" && e.pressure > 0;
+      const p = hasPressure ? Math.max(0.05, Math.min(1, e.pressure)) : 0.5;
+      return { x, y, t, p, hasPressure };
     }
 
     function isLikelyPalmTouch(e) {
@@ -134,22 +937,74 @@
       return dx * dx + dy * dy;
     }
 
-    function drawSingleStroke(pts) {
+    function drawSingleStroke(pts, strokeIndex) {
       if (!pts || pts.length === 0) return;
       const baseWidth = Math.max(4.5, logicalSize * 0.042);
-      ctx.strokeStyle = strokeColor;
-      ctx.fillStyle = strokeColor;
+      const colorSpec = PEN_COLOR_MAP[penColor] || PEN_COLOR_MAP.ink;
+      const isRainbow = Boolean(colorSpec.isRainbow);
       ctx.lineWidth = baseWidth;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
       if (pts.length === 1) {
+        ctx.fillStyle = isRainbow ? sampleRainbowColor(0, strokeIndex, logicalSize) : colorSpec.pen;
         ctx.beginPath();
         ctx.arc(pts[0].x, pts[0].y, baseWidth * 0.52, 0, Math.PI * 2);
         ctx.fill();
         return;
       }
 
+      if (isRainbow) {
+        // 虹色ペン：2次ベジェを密に分割して累積距離ごとに七色へ滑らかに変化
+        const segPts = [{ x: pts[0].x, y: pts[0].y, d: 0 }];
+        const pushSeg = (x, y) => {
+          const prev = segPts[segPts.length - 1];
+          const step = Math.hypot(x - prev.x, y - prev.y);
+          if (step < 0.8) return;
+          segPts.push({ x, y, d: prev.d + step });
+        };
+        if (pts.length === 2) {
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const steps = Math.max(1, Math.min(40, Math.ceil(dist / 2.8)));
+          for (let s = 1; s <= steps; s++) {
+            const t = s / steps;
+            pushSeg(pts[0].x + (pts[1].x - pts[0].x) * t, pts[0].y + (pts[1].y - pts[0].y) * t);
+          }
+        } else {
+          let cur = pts[0];
+          const sampleQuad = (p0, pc, p1) => {
+            const approx = Math.hypot(pc.x - p0.x, pc.y - p0.y) + Math.hypot(p1.x - pc.x, p1.y - pc.y);
+            const steps = Math.max(2, Math.min(20, Math.ceil(approx / 2.8)));
+            for (let s = 1; s <= steps; s++) {
+              const t = s / steps;
+              const mt = 1 - t;
+              pushSeg(
+                mt * mt * p0.x + 2 * mt * t * pc.x + t * t * p1.x,
+                mt * mt * p0.y + 2 * mt * t * pc.y + t * t * p1.y
+              );
+            }
+          };
+          for (let i = 1; i < pts.length - 1; i++) {
+            const mid = { x: (pts[i].x + pts[i + 1].x) * 0.5, y: (pts[i].y + pts[i + 1].y) * 0.5 };
+            sampleQuad(cur, pts[i], mid);
+            cur = mid;
+          }
+          const last = pts[pts.length - 1];
+          sampleQuad(cur, pts[pts.length - 2], last);
+          pushSeg(last.x, last.y);
+        }
+        for (let i = 1; i < segPts.length; i++) {
+          ctx.strokeStyle = sampleRainbowColor((segPts[i - 1].d + segPts[i].d) * 0.5, strokeIndex, logicalSize);
+          ctx.beginPath();
+          ctx.moveTo(segPts[i - 1].x, segPts[i - 1].y);
+          ctx.lineTo(segPts[i].x, segPts[i].y);
+          ctx.stroke();
+        }
+        return;
+      }
+
+      ctx.strokeStyle = colorSpec.pen;
+      ctx.fillStyle = colorSpec.pen;
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       if (pts.length === 2) {
@@ -167,15 +1022,242 @@
       ctx.stroke();
     }
 
+    function drawEllipseOrCircle(cx, cy, rx, ry, angle, fill) {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      if (typeof ctx.ellipse === "function") {
+        ctx.ellipse(cx, cy, Math.max(0.4, rx), Math.max(0.4, ry), angle || 0, 0, Math.PI * 2);
+      } else {
+        ctx.arc(cx, cy, Math.max(0.4, (rx + ry) * 0.5), 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+
+    function drawBrushStroke(pts, isFinished, endDwellMs, strokeIndex) {
+      if (!pts || pts.length === 0) return;
+      const prof = computeBrushProfile(pts, logicalSize, isFinished, endDwellMs);
+      const colorSpec = PEN_COLOR_MAP[penColor] || PEN_COLOR_MAP.ink;
+      const isRainbow = Boolean(colorSpec.isRainbow);
+      const getInkAt = (distPx) => (isRainbow ? sampleRainbowColor(distPx, strokeIndex, logicalSize) : colorSpec.brush);
+      const getBleedAt = (distPx) => (isRainbow ? sampleRainbowColor(distPx, strokeIndex, logicalSize, 0.16) : colorSpec.bleed);
+      const getDryAt = (distPx) => (isRainbow ? sampleRainbowColor(distPx, strokeIndex, logicalSize, 0.44) : colorSpec.dry);
+
+      if (prof.isDot) {
+        const r = prof.dotRadius;
+        drawEllipseOrCircle(pts[0].x, pts[0].y, r * 1.18 + 0.8, r * 0.88 + 0.8, prof.angle, getBleedAt(0));
+        drawEllipseOrCircle(pts[0].x, pts[0].y, r * 1.15, r * 0.85, prof.angle, getInkAt(0));
+        return;
+      }
+
+      // 2次ベジェ中点補間で密な点列 { x, y, r, d } を生成
+      const dense = [];
+      const pushDense = (x, y, r) => {
+        if (dense.length > 0) {
+          const prev = dense[dense.length - 1];
+          const step = Math.hypot(x - prev.x, y - prev.y);
+          if (step < 0.35) return;
+          dense.push({ x, y, r: Math.max(0.25, r), d: prev.d + step });
+          return;
+        }
+        dense.push({ x, y, r: Math.max(0.25, r), d: 0 });
+      };
+
+      const sampleQuad = (p0, r0, pc, rc, p1, r1) => {
+        const approxLen = Math.hypot(pc.x - p0.x, pc.y - p0.y) + Math.hypot(p1.x - pc.x, p1.y - pc.y);
+        const steps = Math.max(2, Math.min(20, Math.ceil(approxLen / 2.2)));
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          const mt = 1 - t;
+          const x = mt * mt * p0.x + 2 * mt * t * pc.x + t * t * p1.x;
+          const y = mt * mt * p0.y + 2 * mt * t * pc.y + t * t * p1.y;
+          const r = mt * mt * r0 + 2 * mt * t * rc + t * t * r1;
+          pushDense(x, y, r);
+        }
+      };
+
+      pushDense(pts[0].x, pts[0].y, prof.radii[0]);
+      if (pts.length === 2) {
+        const steps = Math.max(2, Math.min(18, Math.ceil(Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) / 2.2)));
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          pushDense(
+            pts[0].x + (pts[1].x - pts[0].x) * t,
+            pts[0].y + (pts[1].y - pts[0].y) * t,
+            prof.radii[0] + (prof.radii[1] - prof.radii[0]) * t
+          );
+        }
+      } else {
+        let curPt = pts[0];
+        let curR = prof.radii[0];
+        for (let i = 1; i < pts.length - 1; i++) {
+          const midPt = { x: (pts[i].x + pts[i + 1].x) * 0.5, y: (pts[i].y + pts[i + 1].y) * 0.5 };
+          const midR = (prof.radii[i] + prof.radii[i + 1]) * 0.5;
+          sampleQuad(curPt, curR, pts[i], prof.radii[i], midPt, midR);
+          curPt = midPt;
+          curR = midR;
+        }
+        const lastIdx = pts.length - 1;
+        sampleQuad(curPt, curR, pts[lastIdx - 1], prof.radii[lastIdx - 1], pts[lastIdx], prof.radii[lastIdx]);
+      }
+
+      if (prof.tailTip) {
+        pushDense(prof.tailTip.x, prof.tailTip.y, Math.max(0.25, prof.baseR * 0.04));
+      }
+
+      // 元点列 pts[i] の累積距離をスタンプ色用に計算
+      const ptDists = new Array(pts.length).fill(0);
+      for (let i = 1; i < pts.length; i++) {
+        ptDists[i] = ptDists[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      }
+
+      if (dense.length >= 2) {
+        const left = [];
+        const right = [];
+        for (let i = 0; i < dense.length; i++) {
+          const prev = dense[i > 0 ? i - 1 : 0];
+          const next = dense[i < dense.length - 1 ? i + 1 : dense.length - 1];
+          const dx = next.x - prev.x;
+          const dy = next.y - prev.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = -dy / len;
+          const ny = dx / len;
+          const r = dense[i].r;
+          left.push({ x: dense[i].x + nx * r, y: dense[i].y + ny * r });
+          right.push({ x: dense[i].x - nx * r, y: dense[i].y - ny * r });
+        }
+
+        if (isRainbow) {
+          // 虹色毛筆：各台形セグメントを七色補間し、隙間防止の極細同色ストロークで密着塗り
+          ctx.lineWidth = 0.7;
+          ctx.lineJoin = "round";
+          for (let i = 1; i < dense.length; i++) {
+            const cHex = getInkAt((dense[i - 1].d + dense[i].d) * 0.5);
+            ctx.fillStyle = cHex;
+            ctx.strokeStyle = cHex;
+            ctx.beginPath();
+            ctx.moveTo(left[i - 1].x, left[i - 1].y);
+            ctx.lineTo(left[i].x, left[i].y);
+            ctx.lineTo(right[i].x, right[i].y);
+            ctx.lineTo(right[i - 1].x, right[i - 1].y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else {
+          ctx.fillStyle = colorSpec.brush;
+          ctx.beginPath();
+          ctx.moveTo(left[0].x, left[0].y);
+          for (let i = 1; i < left.length; i++) {
+            ctx.lineTo(left[i].x, left[i].y);
+          }
+          for (let i = right.length - 1; i >= 0; i--) {
+            ctx.lineTo(right[i].x, right[i].y);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // 始筆（入筆スタンプ＋わずかな和紙滲み）
+      const r0 = prof.radii[0];
+      drawEllipseOrCircle(pts[0].x, pts[0].y, r0 * 1.12 + 0.8, r0 * 0.84 + 0.8, Math.PI * 0.22, getBleedAt(0));
+      drawEllipseOrCircle(pts[0].x, pts[0].y, r0 * 1.10, r0 * 0.82, Math.PI * 0.22, getInkAt(0));
+
+      // 折れ（転折）の墨だまり
+      for (let i = 0; i < prof.corners.length; i++) {
+        const ci = prof.corners[i];
+        if (ci === prof.hookIdx) continue;
+        const cr = prof.radii[ci];
+        drawEllipseOrCircle(pts[ci].x, pts[ci].y, cr + 0.9, cr + 0.9, 0, getBleedAt(ptDists[ci]));
+        drawEllipseOrCircle(pts[ci].x, pts[ci].y, cr, cr, 0, getInkAt(ptDists[ci]));
+      }
+
+      // ハネ頂点・止めの墨だまり
+      if (prof.endType === "hane" && prof.hookIdx >= 0) {
+        const hr = prof.radii[prof.hookIdx];
+        const hp = pts[prof.hookIdx];
+        drawEllipseOrCircle(hp.x, hp.y, hr + 1.0, hr + 1.0, 0, getBleedAt(ptDists[prof.hookIdx]));
+        drawEllipseOrCircle(hp.x, hp.y, hr, hr, 0, getInkAt(ptDists[prof.hookIdx]));
+      } else if (prof.endType === "tome") {
+        const lastIdx = pts.length - 1;
+        const tr = prof.radii[lastIdx];
+        const tp = pts[lastIdx];
+        drawEllipseOrCircle(tp.x, tp.y, tr + 0.9, tr + 0.9, 0, getBleedAt(ptDists[lastIdx]));
+        drawEllipseOrCircle(tp.x, tp.y, tr, tr, 0, getInkAt(ptDists[lastIdx]));
+      }
+
+      // 高速払いの繊細なかすれ毛筋（2本）
+      if (prof.hasDryBrush && dense.length >= 4) {
+        const startDry = Math.max(0, Math.floor(dense.length * 0.65));
+        const endDist = dense[dense.length - 1].d;
+        ctx.save();
+        ctx.strokeStyle = getDryAt(endDist);
+        ctx.lineWidth = Math.max(0.7, prof.baseR * 0.14);
+        ctx.lineCap = "round";
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          for (let i = startDry; i < dense.length; i++) {
+            const prev = dense[i > 0 ? i - 1 : 0];
+            const next = dense[i < dense.length - 1 ? i + 1 : dense.length - 1];
+            const dx = next.x - prev.x;
+            const dy = next.y - prev.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const off = Math.max(0.5, dense[i].r * 0.9) * side;
+            const px = dense[i].x + (-dy / len) * off;
+            const py = dense[i].y + (dx / len) * off;
+            if (i === startDry) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    function stopDwellTimer() {
+      if (dwellTimerId !== null) {
+        clearInterval(dwellTimerId);
+        dwellTimerId = null;
+      }
+    }
+
+    function startDwellTimer() {
+      stopDwellTimer();
+      if (penStyle !== "brush") return;
+      dwellTimerId = setInterval(() => {
+        if (!currentStroke || penStyle !== "brush") {
+          stopDwellTimer();
+          return;
+        }
+        const elapsed = Math.max(0, performance.now() - lastMovePerfMs);
+        if (elapsed >= 140 && elapsed <= 1800) {
+          currentDwellMs = Math.min(1800, elapsed);
+          redraw();
+        } else if (elapsed > 1800) {
+          currentDwellMs = 1800;
+          redraw();
+          stopDwellTimer();
+        }
+      }, 40);
+    }
+
     function redraw() {
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, logicalSize, logicalSize);
       for (let i = 0; i < strokes.length; i++) {
-        drawSingleStroke(strokes[i]);
+        if (penStyle === "brush") {
+          drawBrushStroke(strokes[i], true, typeof strokes[i]._dwellMs === "number" ? strokes[i]._dwellMs : 0, i);
+        } else {
+          drawSingleStroke(strokes[i], i);
+        }
       }
       if (currentStroke) {
-        drawSingleStroke(currentStroke);
+        if (penStyle === "brush") {
+          drawBrushStroke(currentStroke, false, currentDwellMs, strokes.length);
+        } else {
+          drawSingleStroke(currentStroke, strokes.length);
+        }
       }
       ctx.restore();
     }
@@ -196,15 +1278,34 @@
       const prevType = activePointerType;
       const stroke = currentStroke;
       const nowPerf = performance.now();
+      const finalDwellMs = lastMovePerfMs > 0 ? Math.min(1800, Math.max(0, nowPerf - lastMovePerfMs)) : 0;
+      let endNormSpeed = 0;
+      if (stroke && stroke.length >= 2) {
+        const tailStart = Math.max(1, stroke.length - 3);
+        let sumSp = 0;
+        let cntSp = 0;
+        let maxSp = 0;
+        for (let i = tailStart; i < stroke.length; i++) {
+          const d = Math.hypot(stroke[i].x - stroke[i - 1].x, stroke[i].y - stroke[i - 1].y);
+          const dt = Math.max(4, (stroke[i].t || 0) - (stroke[i - 1].t || 0));
+          const sp = (d / Math.max(120, logicalSize)) / (dt / 1000);
+          sumSp += sp;
+          if (sp > maxSp) maxSp = sp;
+          cntSp++;
+        }
+        endNormSpeed = Math.max(cntSp > 0 ? sumSp / cntSp : 0, maxSp * 0.85);
+      }
       if (prevType === "pen") lastGlobalPenActiveAt = nowPerf;
+      stopDwellTimer();
       releaseCaptureSafe(prevId);
 
       currentStroke = null;
+      currentDwellMs = 0;
       activePointerId = null;
       activePointerType = "";
       lastPointerActivityPerfMs = 0;
       lastMovePerfMs = 0;
-      onStrokeEnd();
+      onStrokeEnd({ endNormSpeed, pointerType: prevType, penStyle });
 
       if (stroke && stroke.length > 0 && mode !== "discard") {
         const isCanceled = mode === "cancel";
@@ -221,6 +1322,7 @@
           nowPerf - lastGlobalPenActiveAt < 5000;
 
         if (!isTinyCancelNoise && !isAccidentalTouchTap) {
+          stroke._dwellMs = finalDwellMs;
           strokes.push(stroke);
         }
       }
@@ -268,7 +1370,10 @@
 
       const pt = getPoint(e);
       currentStroke = [pt];
-      onStrokeStart({ pointerType: activePointerType, x: pt.x, y: pt.y, logicalSize });
+      currentDwellMs = 0;
+      startDwellTimer();
+      spawnEffectParticles(pt.x, pt.y, 0, 0, true);
+      onStrokeStart({ pointerType: activePointerType, x: pt.x, y: pt.y, logicalSize, penStyle, penEffect });
       redraw();
     }
 
@@ -287,6 +1392,8 @@
       const list = events && events.length > 0 ? events : [e];
       let added = false;
       let totalDist = 0;
+      let lastDx = 0;
+      let lastDy = 0;
       for (let i = 0; i < list.length; i++) {
         const pt = getPoint(list[i]);
         const prev = currentStroke[currentStroke.length - 1];
@@ -296,18 +1403,28 @@
         if (distSq >= minStepSq) {
           currentStroke.push(pt);
           totalDist += Math.sqrt(distSq);
+          lastDx = dx;
+          lastDy = dy;
           added = true;
         }
       }
       if (added) {
         lastMovePerfMs = nowPerf;
+        currentDwellMs = 0;
+        if (penStyle === "brush" && dwellTimerId === null) {
+          startDwellTimer();
+        }
+        const tip = currentStroke[currentStroke.length - 1];
+        spawnEffectParticles(tip.x, tip.y, lastDx, lastDy, false);
         onStrokeMove({
           dist: totalDist,
           dtMs,
           speed: totalDist / dtMs,
           normSpeed: (totalDist / Math.max(120, logicalSize)) / (dtMs / 1000),
           logicalSize,
-          pointerType: activePointerType
+          pointerType: activePointerType,
+          penStyle,
+          penEffect
         });
         redraw();
       }
@@ -361,14 +1478,17 @@
       resize,
       clear() {
         const wasDrawing = activePointerId !== null || Boolean(currentStroke);
+        stopDwellTimer();
+        if (fxEngine) fxEngine.clear();
         releaseCaptureSafe(activePointerId);
         strokes.length = 0;
         currentStroke = null;
+        currentDwellMs = 0;
         activePointerId = null;
         activePointerType = "";
         lastPointerActivityPerfMs = 0;
         lastMovePerfMs = 0;
-        if (wasDrawing) onStrokeEnd();
+        if (wasDrawing) onStrokeEnd({ endNormSpeed: 0, pointerType: "", penStyle });
         redraw();
         onChange(0);
       },
@@ -385,25 +1505,72 @@
         return strokes.length;
       },
       getStrokes() {
-        return strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y, t: p.t })));
+        return strokes.map((s) => {
+          const copy = s.map((p) => ({
+            x: p.x,
+            y: p.y,
+            t: p.t,
+            p: p.p !== undefined ? p.p : 0.5,
+            hasPressure: Boolean(p.hasPressure)
+          }));
+          if (typeof s._dwellMs === "number") copy._dwellMs = s._dwellMs;
+          return copy;
+        });
       },
       setStrokes(nextStrokes) {
         const wasDrawing = activePointerId !== null || Boolean(currentStroke);
+        stopDwellTimer();
         releaseCaptureSafe(activePointerId);
         strokes.length = 0;
         if (Array.isArray(nextStrokes)) {
           for (let i = 0; i < nextStrokes.length; i++) {
-            strokes.push(nextStrokes[i].map((p) => ({ x: p.x, y: p.y, t: p.t })));
+            const copy = nextStrokes[i].map((p) => ({
+              x: p.x,
+              y: p.y,
+              t: p.t,
+              p: p.p !== undefined ? p.p : 0.5,
+              hasPressure: Boolean(p.hasPressure)
+            }));
+            if (typeof nextStrokes[i]._dwellMs === "number") copy._dwellMs = nextStrokes[i]._dwellMs;
+            strokes.push(copy);
           }
         }
         currentStroke = null;
+        currentDwellMs = 0;
         activePointerId = null;
         activePointerType = "";
         lastPointerActivityPerfMs = 0;
         lastMovePerfMs = 0;
-        if (wasDrawing) onStrokeEnd();
+        if (wasDrawing) onStrokeEnd({ endNormSpeed: 0, pointerType: "", penStyle });
         redraw();
         onChange(strokes.length);
+      },
+      setPenStyle(nextStyle) {
+        penStyle = nextStyle === "brush" ? "brush" : "pen";
+        if (penStyle !== "brush") stopDwellTimer();
+        redraw();
+      },
+      getPenStyle() {
+        return penStyle;
+      },
+      setPenColor(nextColor) {
+        penColor = normalizePenColorId(nextColor);
+        redraw();
+      },
+      getPenColor() {
+        return penColor;
+      },
+      setPenEffect(nextEffect) {
+        penEffect = normalizePenEffectId(nextEffect);
+        if (penEffect === "none" && fxEngine) {
+          fxEngine.clear();
+        }
+      },
+      getPenEffect() {
+        return penEffect;
+      },
+      getEffectParticleCount() {
+        return fxEngine ? fxEngine.getParticleCount() : 0;
       },
       getLogicalSize() {
         return logicalSize;
@@ -420,13 +1587,16 @@
       },
       destroy() {
         const wasDrawing = activePointerId !== null || Boolean(currentStroke);
+        stopDwellTimer();
+        if (fxEngine) fxEngine.destroy();
         releaseCaptureSafe(activePointerId);
         currentStroke = null;
+        currentDwellMs = 0;
         activePointerId = null;
         activePointerType = "";
         lastPointerActivityPerfMs = 0;
         lastMovePerfMs = 0;
-        if (wasDrawing) onStrokeEnd();
+        if (wasDrawing) onStrokeEnd({ endNormSpeed: 0, pointerType: "", penStyle });
         canvas.removeEventListener("pointerdown", handlePointerDown);
         canvas.removeEventListener("pointermove", handlePointerMove);
         canvas.removeEventListener("pointerup", finishStroke);
@@ -1050,6 +2220,9 @@
 
   window.KANJI_HANDWRITING = {
     createPad,
+    createEffectEngine,
+    sampleRainbowColor,
+    computeBrushProfile,
     recognizeChar,
     preloadLocalTemplates,
     getStandardStrokeCount,
