@@ -1103,6 +1103,88 @@ body.is-free-fullscreen {
   background: conic-gradient(from 0deg, #ff3b6b, #ff7a1a, #f5b800, #22c55e, #0ea5e9, #6366f1, #a855f7, #ff3b6b);
 }
 
+/* 左下フローティング：丸型もどす・やりなおすアイコンボタン */
+.free-history-fab {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.free-circle-btn {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  background: rgba(226, 230, 236, 0.92);
+  color: #4b5563;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.24);
+  backdrop-filter: blur(4px);
+  transition: transform 0.12s ease, background 0.12s ease, opacity 0.15s ease;
+}
+
+.free-circle-btn svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+.free-circle-btn:hover:not(:disabled) {
+  background: rgba(212, 218, 226, 0.96);
+  transform: translateY(-1px);
+}
+
+.free-circle-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.free-circle-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+/* 自由練習：保存確認／全部けす確認モーダル */
+.free-confirm-dialog {
+  max-width: 380px;
+  width: min(92vw, 380px);
+}
+
+.free-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.free-confirm-msg {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.65;
+  text-align: center;
+}
+
+.free-confirm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.free-confirm-actions > button {
+  width: 100%;
+  justify-content: center;
+  padding: 11px 14px;
+  font-size: 14px;
+}
+
 /* 漢字ピッカーモーダル */
 .tpick-grid {
   display: grid;
@@ -1197,6 +1279,19 @@ body.is-free-fullscreen {
 
 @media (max-width: 520px) {
   .free-bg-picker-grid { grid-template-columns: 1fr; }
+  .free-history-fab {
+    left: 10px;
+    bottom: 10px;
+    gap: 10px;
+  }
+  .free-circle-btn {
+    width: 48px;
+    height: 48px;
+  }
+  .free-circle-btn svg {
+    width: 24px;
+    height: 24px;
+  }
   .prop-shodo-left,
   .prop-shodo-right,
   .prop-desk-left,

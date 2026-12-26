@@ -857,6 +857,7 @@
 
     let ctx = canvas.getContext("2d");
     const strokes = []; // 各画: [{ x, y, t, p, hasPressure }, ...]（論理座標系 0..logicalWidth / 0..logicalHeight、_dwellMs 保持）
+    const redoStack = []; // undo された画をやりなおし用に保持
     let currentStroke = null;
     let currentDwellMs = 0;
     let dwellTimerId = null;
@@ -888,14 +889,20 @@
       ) {
         return;
       }
-      // 縦横回転やリサイズでキャンバス寸法が変わった時は既存ストロークも比例スケーリング
-      if (logicalWidth > 0 && logicalHeight > 0 && (w !== logicalWidth || h !== logicalHeight) && strokes.length > 0) {
+      // 縦横回転やリサイズでキャンバス寸法が変わった時は既存ストローク・やりなおしスタックも比例スケーリング
+      if (logicalWidth > 0 && logicalHeight > 0 && (w !== logicalWidth || h !== logicalHeight)) {
         const ratioX = w / logicalWidth;
         const ratioY = h / logicalHeight;
         for (let i = 0; i < strokes.length; i++) {
           for (let j = 0; j < strokes[i].length; j++) {
             strokes[i][j].x *= ratioX;
             strokes[i][j].y *= ratioY;
+          }
+        }
+        for (let i = 0; i < redoStack.length; i++) {
+          for (let j = 0; j < redoStack[i].length; j++) {
+            redoStack[i][j].x *= ratioX;
+            redoStack[i][j].y *= ratioY;
           }
         }
       }
@@ -1519,6 +1526,7 @@
         if (!isTinyCancelNoise && !isAccidentalTouchTap) {
           stroke._dwellMs = finalDwellMs;
           strokes.push(stroke);
+          redoStack.length = 0;
         }
       }
       redraw();
@@ -1682,6 +1690,7 @@
         if (fxEngine) fxEngine.clear();
         releaseCaptureSafe(activePointerId);
         strokes.length = 0;
+        redoStack.length = 0;
         currentStroke = null;
         currentDwellMs = 0;
         activePointerId = null;
@@ -1694,9 +1703,25 @@
       },
       undo() {
         if (strokes.length === 0) return;
-        strokes.pop();
+        const popped = strokes.pop();
+        if (popped) redoStack.push(popped);
         redraw();
         onChange(strokes.length);
+      },
+      redo() {
+        if (redoStack.length === 0) return;
+        strokes.push(redoStack.pop());
+        redraw();
+        onChange(strokes.length);
+      },
+      canUndo() {
+        return strokes.length > 0;
+      },
+      canRedo() {
+        return redoStack.length > 0;
+      },
+      getRedoCount() {
+        return redoStack.length;
       },
       hasInk() {
         return strokes.length > 0;
@@ -1725,6 +1750,7 @@
         stopDwellTimer();
         releaseCaptureSafe(activePointerId);
         strokes.length = 0;
+        redoStack.length = 0;
         if (Array.isArray(nextStrokes)) {
           for (let i = 0; i < nextStrokes.length; i++) {
             const copy = nextStrokes[i].map((p) => ({

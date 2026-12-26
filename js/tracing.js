@@ -14,6 +14,8 @@
   let animStartMs = 0;
   let lastResultScore = null;
   let tracingChecked = false;
+  let freeDirty = false;
+  let pendingFreeConfirmAction = null; // "home" | "picker" | "clear" | null
   let freeResizeBound = false;
   let freeResizeTimer = null;
   let currentZoomArtId = null;
@@ -675,6 +677,7 @@
     };
     tracingStore.gallery.unshift(item);
     saveTracingGallery();
+    freeDirty = false;
     updateTracingStartUI();
     return { ok: true, item };
   }
@@ -771,9 +774,110 @@
       KQ.el.freeEffectSelect.value = KQ.state.penEffect || "none";
     }
     const cnt = tracingPad ? tracingPad.getStrokeCount() : 0;
-    if (KQ.el.freeUndoBtn) KQ.el.freeUndoBtn.disabled = cnt === 0;
+    const canUndo = tracingPad && typeof tracingPad.canUndo === "function" ? tracingPad.canUndo() : cnt > 0;
+    const canRedo = tracingPad && typeof tracingPad.canRedo === "function" ? tracingPad.canRedo() : false;
+    if (KQ.el.freeUndoBtn) KQ.el.freeUndoBtn.disabled = !canUndo;
+    if (KQ.el.freeRedoBtn) KQ.el.freeRedoBtn.disabled = !canRedo;
     if (KQ.el.freeClearBtn) KQ.el.freeClearBtn.disabled = cnt === 0;
     if (KQ.el.freeSaveArtBtn) KQ.el.freeSaveArtBtn.disabled = cnt === 0;
+  }
+
+  // ---------- 自由練習：離脱時（保存確認）／全部けす確認モーダル ----------
+  function openFreeConfirmModal(actionType) {
+    const modal = KQ.el.freeConfirmModal;
+    if (!modal) return;
+    pendingFreeConfirmAction = actionType;
+    const isClear = actionType === "clear";
+    if (KQ.el.freeConfirmTitle) {
+      KQ.el.freeConfirmTitle.textContent = isClear
+        ? KQ.formatForGrade("🗑️ {全部|ぜんぶ} けしますか？")
+        : KQ.formatForGrade("💾 ほぞんして もどりますか？");
+    }
+    if (KQ.el.freeConfirmMsg) {
+      KQ.el.freeConfirmMsg.textContent = isClear
+        ? KQ.formatForGrade("いま かいている ものを {全部|ぜんぶ} けします。よろしいですか？")
+        : actionType === "picker"
+          ? KQ.formatForGrade("はいけいを かえると、いま かいている ものが きえてしまいます。ほぞんしてから もどりますか？")
+          : KQ.formatForGrade("ホームに もどると、いま かいている ものが きえてしまいます。ほぞんしてから もどりますか？");
+    }
+    if (KQ.el.freeConfirmSaveBtn) {
+      KQ.el.freeConfirmSaveBtn.classList.toggle("hidden", isClear);
+    }
+    if (KQ.el.freeConfirmPrimaryBtn) {
+      KQ.el.freeConfirmPrimaryBtn.classList.toggle("is-danger-outline", isClear);
+      KQ.el.freeConfirmPrimaryBtn.textContent = isClear
+        ? KQ.formatForGrade("🗑️ {全部|ぜんぶ}けす")
+        : KQ.formatForGrade("そのまま もどる");
+    }
+    modal.classList.remove("hidden");
+    if (KQ.sfx && typeof KQ.sfx.modalOpen === "function") KQ.sfx.modalOpen();
+  }
+
+  function closeFreeConfirmModal(opts) {
+    pendingFreeConfirmAction = null;
+    if (KQ.el.freeConfirmModal) KQ.el.freeConfirmModal.classList.add("hidden");
+    if (!(opts && opts.silent) && KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
+  }
+
+  function executeFreeNavigation(target) {
+    if (target === "picker") {
+      showFreeBgPicker();
+    } else if (target === "home") {
+      if (KQ.sfx && typeof KQ.sfx.home === "function") KQ.sfx.home();
+      if (typeof KQ.switchScreen === "function") KQ.switchScreen("start");
+    }
+  }
+
+  function requestFreeLeave(target) {
+    const hasUnsaved = Boolean(tracingPad && tracingPad.hasInk() && freeDirty);
+    if (hasUnsaved) {
+      openFreeConfirmModal(target === "picker" ? "picker" : "home");
+      return true; // 確認モーダル表示中
+    }
+    executeFreeNavigation(target === "picker" ? "picker" : "home");
+    return false;
+  }
+
+  function requestFreeClear() {
+    if (!tracingPad || !tracingPad.hasInk()) return false;
+    openFreeConfirmModal("clear");
+    return true;
+  }
+
+  function executeFreeConfirmSaveAndLeave() {
+    const target = pendingFreeConfirmAction;
+    if (target !== "home" && target !== "picker") return;
+    if (!tracingPad || !tracingPad.hasInk()) {
+      closeFreeConfirmModal({ silent: true });
+      executeFreeNavigation(target);
+      return;
+    }
+    const entered = window.prompt("さくひんの なまえを いれてね：", `さくひん ${tracingStore.gallery.length + 1}`);
+    if (entered === null) {
+      closeFreeConfirmModal({ silent: true });
+      return;
+    }
+    const res = saveFreeArtwork(entered);
+    if (res.ok) {
+      freeDirty = false;
+      closeFreeConfirmModal({ silent: true });
+      if (KQ.sfx && typeof KQ.sfx.correct === "function") KQ.sfx.correct(1);
+      executeFreeNavigation(target);
+    }
+  }
+
+  function executeFreeConfirmPrimary() {
+    const act = pendingFreeConfirmAction;
+    closeFreeConfirmModal({ silent: true });
+    if (act === "clear") {
+      if (KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
+      if (tracingPad) tracingPad.clear();
+      freeDirty = false;
+      syncFreeToolbarUI();
+    } else if (act === "home" || act === "picker") {
+      freeDirty = false;
+      executeFreeNavigation(act);
+    }
   }
 
   // ステージ空き領域からテーマ比率に厳密一致するキャンバスボード寸法を計算して適用
@@ -955,7 +1059,11 @@
       },
       onChange(count) {
         if (isFree) {
-          if (KQ.el.freeUndoBtn) KQ.el.freeUndoBtn.disabled = count === 0;
+          freeDirty = count > 0;
+          const canUndo = tracingPad && typeof tracingPad.canUndo === "function" ? tracingPad.canUndo() : count > 0;
+          const canRedo = tracingPad && typeof tracingPad.canRedo === "function" ? tracingPad.canRedo() : false;
+          if (KQ.el.freeUndoBtn) KQ.el.freeUndoBtn.disabled = !canUndo;
+          if (KQ.el.freeRedoBtn) KQ.el.freeRedoBtn.disabled = !canRedo;
           if (KQ.el.freeClearBtn) KQ.el.freeClearBtn.disabled = count === 0;
           if (KQ.el.freeSaveArtBtn) KQ.el.freeSaveArtBtn.disabled = count === 0;
           return;
@@ -1054,6 +1162,8 @@
     KQ.state.tracingSubMode = "free";
     KQ.state.tracingFreeStep = "picker";
     KQ.state.tracingChar = "";
+    freeDirty = false;
+    closeFreeConfirmModal({ silent: true });
     unbindFreeResizeListener();
     destroyTracingPad();
     if (document && document.body) document.body.dataset.learningMode = "tracing";
@@ -1068,6 +1178,8 @@
     KQ.state.tracingBgTheme = meta.id;
     KQ.state.tracingFreeStep = "canvas";
     KQ.state.tracingChar = "";
+    freeDirty = false;
+    closeFreeConfirmModal({ silent: true });
     // テーマに応じた初期筆タイプ＆色（黒板はチョーク専用に強制固定）
     KQ.state.tracingFreePenStyle = meta.chalkOnly ? "chalk" : (meta.defaultPenStyle || "pen");
     KQ.state.tracingFreeColor = meta.defaultColor || (meta.chalkOnly ? "white" : "ink");
@@ -1124,6 +1236,7 @@
   }
 
   function cleanupTracingScreen() {
+    closeFreeConfirmModal({ silent: true });
     unbindFreeResizeListener();
     if (typeof document !== "undefined" && document.body && document.body.classList) {
       document.body.classList.remove("is-free-fullscreen");
@@ -1368,14 +1481,11 @@
     }
 
     // 自由練習 ステップ2（全画面リアルキャンバス）
-    if (KQ.el.freeBackPickerBtn) {
-      KQ.el.freeBackPickerBtn.addEventListener("click", () => showFreeBgPicker());
-    }
     if (KQ.el.freeBackHomeBtn) {
-      KQ.el.freeBackHomeBtn.addEventListener("click", () => {
-        if (KQ.sfx && typeof KQ.sfx.home === "function") KQ.sfx.home();
-        KQ.switchScreen("start");
-      });
+      KQ.el.freeBackHomeBtn.addEventListener("click", () => requestFreeLeave("home"));
+    }
+    if (KQ.el.freeBackPickerBtn) {
+      KQ.el.freeBackPickerBtn.addEventListener("click", () => requestFreeLeave("picker"));
     }
     if (KQ.el.freeUndoBtn) {
       KQ.el.freeUndoBtn.addEventListener("click", () => {
@@ -1383,10 +1493,27 @@
         if (tracingPad) tracingPad.undo();
       });
     }
+    if (KQ.el.freeRedoBtn) {
+      KQ.el.freeRedoBtn.addEventListener("click", () => {
+        if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
+        if (tracingPad && typeof tracingPad.redo === "function") tracingPad.redo();
+      });
+    }
     if (KQ.el.freeClearBtn) {
-      KQ.el.freeClearBtn.addEventListener("click", () => {
-        if (KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
-        if (tracingPad) tracingPad.clear();
+      KQ.el.freeClearBtn.addEventListener("click", () => requestFreeClear());
+    }
+    if (KQ.el.freeConfirmSaveBtn) {
+      KQ.el.freeConfirmSaveBtn.addEventListener("click", executeFreeConfirmSaveAndLeave);
+    }
+    if (KQ.el.freeConfirmPrimaryBtn) {
+      KQ.el.freeConfirmPrimaryBtn.addEventListener("click", executeFreeConfirmPrimary);
+    }
+    if (KQ.el.freeConfirmCancelBtn) {
+      KQ.el.freeConfirmCancelBtn.addEventListener("click", () => closeFreeConfirmModal());
+    }
+    if (KQ.el.freeConfirmModal) {
+      KQ.el.freeConfirmModal.addEventListener("click", (e) => {
+        if (e.target === KQ.el.freeConfirmModal) closeFreeConfirmModal();
       });
     }
     if (KQ.el.freePenStyleButtons) {
@@ -1513,6 +1640,10 @@
     showFreeBgPicker,
     openFreeCanvas,
     setFreePenStyle,
+    openFreeConfirmModal,
+    closeFreeConfirmModal,
+    requestFreeLeave,
+    requestFreeClear,
     checkCurrentTracing,
     cleanupTracingScreen,
     updateTracingStartUI,

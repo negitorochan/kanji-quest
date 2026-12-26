@@ -907,13 +907,12 @@
       <div id="free-fullscreen-view" class="free-fullscreen-view hidden" aria-label="じゆう練習全画面キャンバス">
         <header class="free-fs-topbar">
           <div class="free-fs-top-group">
-            <button id="free-back-picker-btn" class="ghost-btn-inline free-fs-btn" type="button">← はいけい</button>
             <button id="free-back-home-btn" class="ghost-btn-inline free-fs-btn" type="button">🏠 ホーム</button>
+            <button id="free-back-picker-btn" class="ghost-btn-inline free-fs-btn" type="button">← はいけい</button>
           </div>
           <div id="free-scene-title" class="free-scene-title">🖌️ しゅうじ</div>
           <div class="free-fs-top-group">
-            <button id="free-undo-btn" class="ghost-btn-inline free-fs-btn" type="button" disabled>↩ もどす</button>
-            <button id="free-clear-btn" class="ghost-btn-inline free-fs-btn" type="button" disabled>🗑️ けす</button>
+            <button id="free-clear-btn" class="ghost-btn-inline free-fs-btn" type="button" data-grade-tpl="🗑️ {全部|ぜんぶ}けす" disabled>🗑️ 全部けす</button>
             <button id="free-save-art-btn" class="primary-btn-sm free-fs-btn" type="button" disabled>💾 ほぞん</button>
             <button id="free-open-gallery-btn" class="ghost-btn-inline free-fs-btn" type="button">🖼️ ギャラリー</button>
           </div>
@@ -1222,6 +1221,22 @@
                 <rect x="268" y="19" width="40" height="8" rx="2" fill="#7dd3fc" stroke="#0284c7" stroke-width="0.8" />
               </svg>
             </div>
+          </div>
+
+          <!-- 左下フローティング：丸型アイコンのもどす・やりなおすボタン（文字なし矢印のみ） -->
+          <div class="free-history-fab" role="group" aria-label="もどす・やりなおす">
+            <button id="free-undo-btn" class="free-circle-btn" type="button" aria-label="もどす" title="もどす" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 14L4 9l5-5" />
+                <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+              </svg>
+            </button>
+            <button id="free-redo-btn" class="free-circle-btn" type="button" aria-label="やりなおす" title="やりなおす" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 14l5-5-5-5" />
+                <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -1961,6 +1976,23 @@
             <button id="tracing-art-delete-btn" class="ghost-btn-inline is-danger-outline" type="button">🗑️ けす</button>
             <button id="tracing-art-back-btn" class="ghost-btn-inline" type="button">← いちらんへ</button>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自由練習：離脱時（保存確認）／全部けす確認モーダル -->
+  <div id="free-confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="free-confirm-title">
+    <div class="modal-dialog free-confirm-dialog">
+      <div class="modal-head">
+        <h2 id="free-confirm-title" class="modal-title">💾 ほぞんして もどりますか？</h2>
+      </div>
+      <div class="modal-body free-confirm-body">
+        <p id="free-confirm-msg" class="free-confirm-msg"></p>
+        <div class="free-confirm-actions">
+          <button id="free-confirm-save-btn" class="primary-btn-sm" type="button">💾 ほぞんして もどる</button>
+          <button id="free-confirm-primary-btn" class="ghost-btn-inline" type="button">そのまま もどる</button>
+          <button id="free-confirm-cancel-btn" class="ghost-btn-inline" type="button">キャンセル</button>
         </div>
       </div>
     </div>
