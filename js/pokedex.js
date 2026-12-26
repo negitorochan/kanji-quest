@@ -207,6 +207,19 @@
   }
 
   // ---------- 図鑑・学習記録・学習分析モーダル ----------
+  function resolveActivePokedexMode() {
+    if (KQ.el.screenTracing && !KQ.el.screenTracing.classList.contains("hidden")) {
+      return "tracing";
+    }
+    const inPlayOrResult =
+      (KQ.el.screenPlay && !KQ.el.screenPlay.classList.contains("hidden")) ||
+      (KQ.el.screenResult && !KQ.el.screenResult.classList.contains("hidden"));
+    if (inPlayOrResult) {
+      return KQ.state.quizMode === "reading" ? "reading" : "write";
+    }
+    return ["write", "reading", "tracing"].includes(KQ.state.homeTab) ? KQ.state.homeTab : "write";
+  }
+
   function openManageModal(tabName, keepChar, opts) {
     const wasOpen = KQ.el.manageModal && !KQ.el.manageModal.classList.contains("hidden");
     KQ.flushStudyTime();
@@ -214,6 +227,15 @@
     KQ.state.selectedPokedexChar = keepChar || null;
     if (!wasOpen) {
       KQ.state.expandedHwHistoryKeys.clear();
+      if (!(opts && opts.keepPokedexMode)) {
+        const nextMode = resolveActivePokedexMode();
+        KQ.state.pokedexMode = nextMode;
+        if (nextMode !== "tracing" && KQ.state.pokedexSort === "score") {
+          KQ.state.pokedexSort = "order";
+        } else if (nextMode === "tracing" && KQ.state.pokedexSort === "weak") {
+          KQ.state.pokedexSort = "order";
+        }
+      }
     }
     KQ.el.manageModal.classList.remove("hidden");
     renderModal();
@@ -1077,10 +1099,10 @@
 
       const modeTabsHtml = `
         <div class="pokedex-mode-tabs" role="tablist" aria-label="図鑑のモード切替">
-          <button type="button" class="pokedex-mode-tab is-all ${pMode === "all" ? "is-active" : ""}" data-pokedex-mode="all" role="tab" aria-selected="${pMode === "all"}">${KQ.escapeHtml(KQ.formatForGrade("📚 すべて"))}</button>
           <button type="button" class="pokedex-mode-tab is-write ${pMode === "write" ? "is-active" : ""}" data-pokedex-mode="write" role="tab" aria-selected="${pMode === "write"}">${KQ.escapeHtml(KQ.formatForGrade("✍️ {書|か}く"))}</button>
           <button type="button" class="pokedex-mode-tab is-read ${pMode === "reading" ? "is-active" : ""}" data-pokedex-mode="reading" role="tab" aria-selected="${pMode === "reading"}">${KQ.escapeHtml(KQ.formatForGrade("📖 よみ"))}</button>
           <button type="button" class="pokedex-mode-tab is-trace ${pMode === "tracing" ? "is-active" : ""}" data-pokedex-mode="tracing" role="tab" aria-selected="${pMode === "tracing"}">${KQ.escapeHtml(KQ.formatForGrade("✨ なぞり"))}</button>
+          <button type="button" class="pokedex-mode-tab is-all ${pMode === "all" ? "is-active" : ""}" data-pokedex-mode="all" role="tab" aria-selected="${pMode === "all"}">${KQ.escapeHtml(KQ.formatForGrade("📚 すべて"))}</button>
         </div>
       `;
 

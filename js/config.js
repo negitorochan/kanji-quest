@@ -994,7 +994,7 @@
     analyticsRange: "7d", // "7d" | "14d" | "month"
     analyticsMetric: "time", // "time" | "solved"
     pokedexSort: "order", // "order"（あいうえお順） | "weak"（にがて順） | "score"（スコア順）
-    pokedexMode: "all", // 漢字図鑑モードタブ（"all" | "write" | "reading" | "tracing"）
+    pokedexMode: "write", // 漢字図鑑モードタブ（"write" | "reading" | "tracing" | "all"）
     selectedPokedexChar: null, // 漢字図鑑で単語例を表示中の漢字
     activePrintTab: "create",
     draftSheet: null, // 印刷前の仮問題集 { sourceLabel, questionIds, registeredNo }
