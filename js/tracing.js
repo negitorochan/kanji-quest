@@ -13,6 +13,7 @@
   let animRunning = false;
   let animStartMs = 0;
   let lastResultScore = null;
+  let tracingChecked = false;
   let freePrevColorBeforeChalk = "ink";
   let currentZoomArtId = null;
   let tracingBound = false;
@@ -428,11 +429,11 @@
       }
     }
 
-    // 番号バッジ（①②③…）
+    // 番号バッジ（①②③…）：始点が重なる場合に小さい番号・現在書くべき画が手前に来るよう逆順描画し、activeIdx を最前面に描く
     const baseR = Math.max(9, size * 0.036);
-    for (let i = 0; i < order.length; i++) {
+    const drawBadge = (i) => {
       const s = order[i];
-      if (!s || s.length === 0) continue;
+      if (!s || s.length === 0) return;
       const sx = s[0][0] * scale;
       const sy = s[0][1] * scale;
       const isActive = i === activeIdx;
@@ -452,6 +453,13 @@
       ctx.textBaseline = "middle";
       ctx.fillText(String(i + 1), sx, sy + 0.5);
       ctx.restore();
+    };
+    for (let i = order.length - 1; i >= 0; i--) {
+      if (i === activeIdx) continue;
+      drawBadge(i);
+    }
+    if (activeIdx < order.length) {
+      drawBadge(activeIdx);
     }
 
     ctx.restore();
@@ -770,12 +778,22 @@
     }
 
     const cnt = tracingPad ? tracingPad.getStrokeCount() : 0;
+    const locked = !isFree && tracingChecked;
     if (KQ.el.tracingStrokeCountBadge) {
       KQ.el.tracingStrokeCountBadge.textContent = KQ.formatForGrade(`${cnt}{画|かく}`);
     }
-    if (KQ.el.tracingUndoBtn) KQ.el.tracingUndoBtn.disabled = cnt === 0;
-    if (KQ.el.tracingClearBtn) KQ.el.tracingClearBtn.disabled = cnt === 0;
+    if (KQ.el.tracingUndoBtn) KQ.el.tracingUndoBtn.disabled = locked || cnt === 0;
+    if (KQ.el.tracingClearBtn) KQ.el.tracingClearBtn.disabled = locked || cnt === 0;
     if (KQ.el.tracingSaveArtBtn) KQ.el.tracingSaveArtBtn.disabled = cnt === 0;
+    if (KQ.el.tracingCheckBtn) {
+      KQ.el.tracingCheckBtn.disabled = locked;
+      KQ.el.tracingCheckBtn.textContent = locked
+        ? "✅ チェックずみ"
+        : KQ.formatForGrade("✨ できた！（いっちりつチェック）");
+    }
+    if (KQ.el.tracingRetrySameBtn) {
+      KQ.el.tracingRetrySameBtn.classList.toggle("hidden", !locked);
+    }
   }
 
   function destroyTracingPad() {
@@ -810,11 +828,12 @@
         if (KQ.pencilSfx && typeof KQ.pencilSfx.stop === "function") KQ.pencilSfx.stop(info);
       },
       onChange(count) {
+        const locked = KQ.state.tracingSubMode !== "free" && tracingChecked;
         if (KQ.el.tracingStrokeCountBadge) {
           KQ.el.tracingStrokeCountBadge.textContent = KQ.formatForGrade(`${count}{画|かく}`);
         }
-        if (KQ.el.tracingUndoBtn) KQ.el.tracingUndoBtn.disabled = count === 0;
-        if (KQ.el.tracingClearBtn) KQ.el.tracingClearBtn.disabled = count === 0;
+        if (KQ.el.tracingUndoBtn) KQ.el.tracingUndoBtn.disabled = locked || count === 0;
+        if (KQ.el.tracingClearBtn) KQ.el.tracingClearBtn.disabled = locked || count === 0;
         if (KQ.el.tracingSaveArtBtn) KQ.el.tracingSaveArtBtn.disabled = count === 0;
         renderTracingGuideOverlay(count);
       }
@@ -831,7 +850,9 @@
 
   function clearTracingResultBox() {
     lastResultScore = null;
+    tracingChecked = false;
     if (KQ.el.tracingResultCard) KQ.el.tracingResultCard.classList.add("hidden");
+    if (KQ.el.tracingRetrySameBtn) KQ.el.tracingRetrySameBtn.classList.add("hidden");
   }
 
   function renderTracingResult(res) {
@@ -859,8 +880,18 @@
 
   function checkCurrentTracing() {
     if (KQ.state.tracingSubMode === "free" || !KQ.state.tracingChar || !tracingPad) return null;
+    if (tracingChecked) return lastResultScore;
+    if (typeof tracingPad.hasInk === "function" && !tracingPad.hasInk()) {
+      const emptyRes = evaluateTracingMatch(KQ.state.tracingChar, [], tracingPad.getLogicalSize(), { dryRun: true });
+      renderTracingResult(emptyRes);
+      if (KQ.sfx && typeof KQ.sfx.retry === "function") KQ.sfx.retry();
+      return emptyRes;
+    }
     const res = evaluateTracingMatch(KQ.state.tracingChar, tracingPad.getStrokes(), tracingPad.getLogicalSize());
+    tracingChecked = true;
+    if (typeof tracingPad.setDisabled === "function") tracingPad.setDisabled(true);
     renderTracingResult(res);
+    syncTracingStageUI();
     if (res.score >= 75) {
       if (KQ.sfx && typeof KQ.sfx.correct === "function") KQ.sfx.correct(res.stars);
       if (typeof KQ.celebrateCorrect === "function") KQ.celebrateCorrect(res.rank === "S" ? 44 : 26);
@@ -1097,17 +1128,25 @@
     if (KQ.el.tracingCheckBtn) {
       KQ.el.tracingCheckBtn.addEventListener("click", checkCurrentTracing);
     }
+    if (KQ.el.tracingRetrySameBtn) {
+      KQ.el.tracingRetrySameBtn.addEventListener("click", () => {
+        if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
+        startTracingMode(KQ.state.tracingSubMode, KQ.state.tracingChar, { silent: true });
+      });
+    }
     if (KQ.el.tracingAnimBtn) {
       KQ.el.tracingAnimBtn.addEventListener("click", playStrokeOrderAnimation);
     }
     if (KQ.el.tracingUndoBtn) {
       KQ.el.tracingUndoBtn.addEventListener("click", () => {
+        if (KQ.state.tracingSubMode !== "free" && tracingChecked) return;
         if (KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
         if (tracingPad) tracingPad.undo();
       });
     }
     if (KQ.el.tracingClearBtn) {
       KQ.el.tracingClearBtn.addEventListener("click", () => {
+        if (KQ.state.tracingSubMode !== "free" && tracingChecked) return;
         if (KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
         stopStrokeOrderAnimation();
         if (tracingPad) tracingPad.clear();

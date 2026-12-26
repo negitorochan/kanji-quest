@@ -113,6 +113,7 @@
     tracingAnimBtn: document.getElementById("tracing-anim-btn"),
     tracingOrderSupportNote: document.getElementById("tracing-order-support-note"),
     tracingCheckBtn: document.getElementById("tracing-check-btn"),
+    tracingRetrySameBtn: document.getElementById("tracing-retry-same-btn"),
     tracingResultCard: document.getElementById("tracing-result-card"),
     tracingResultRank: document.getElementById("tracing-result-rank"),
     tracingResultPct: document.getElementById("tracing-result-pct"),
