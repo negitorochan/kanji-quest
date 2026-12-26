@@ -739,168 +739,519 @@
       </div>
     </main>
 
-    <!-- 5. なぞり練習・自由練習画面 -->
+    <!-- 5. なぞり練習・自由練習画面（自由練習は背景選択 → 全画面リアルキャンバスの2ステップ） -->
     <main id="screen-tracing" class="screen tracing-screen hidden" aria-label="なぞり練習画面">
-      <div class="tracing-topbar">
-        <h2 id="tracing-mode-title" class="tracing-topbar-title">✨ なぞり練習</h2>
-        <button id="tracing-back-home-btn" class="ghost-btn-inline" type="button">🏠 ホームへもどる</button>
-      </div>
+      <!-- ビューA：なぞり練習（自分で選ぶ／ランダム／にがて） -->
+      <div id="tracing-practice-view">
+        <div class="tracing-topbar">
+          <h2 id="tracing-mode-title" class="tracing-topbar-title">✨ なぞり練習</h2>
+          <button id="tracing-back-home-btn" class="ghost-btn-inline" type="button">🏠 ホームへもどる</button>
+        </div>
 
-      <div class="tracing-layout">
-        <div class="tracing-stage-col">
-          <div id="tracing-stage-frame" class="tracing-stage-frame" data-bg-theme="default">
-            <div class="tracing-model-layer" aria-hidden="true">
-              <span id="tracing-model-char" class="tracing-model-char" data-opacity="strong"></span>
+        <div class="tracing-layout">
+          <div class="tracing-stage-col">
+            <div id="tracing-stage-frame" class="tracing-stage-frame" data-bg-theme="default">
+              <div class="tracing-model-layer" aria-hidden="true">
+                <span id="tracing-model-char" class="tracing-model-char" data-opacity="strong"></span>
+              </div>
+              <canvas id="tracing-guide-canvas" class="tracing-guide-canvas" aria-hidden="true"></canvas>
+              <canvas id="tracing-canvas" class="tracing-canvas" aria-label="なぞり練習キャンバス"></canvas>
+              <canvas id="tracing-fx-canvas" class="tracing-fx-canvas" aria-hidden="true"></canvas>
             </div>
-            <canvas id="tracing-guide-canvas" class="tracing-guide-canvas" aria-hidden="true"></canvas>
-            <canvas id="tracing-canvas" class="tracing-canvas" aria-label="なぞり練習キャンバス"></canvas>
-            <canvas id="tracing-fx-canvas" class="tracing-fx-canvas" aria-hidden="true"></canvas>
-            <span id="tracing-stamp-seal" class="tracing-stamp-seal hidden" aria-hidden="true">作</span>
+
+            <div class="tracing-canvas-actions">
+              <span id="tracing-stroke-count-badge" class="hw-stroke-badge">0画</span>
+              <button id="tracing-undo-btn" class="hw-pad-btn" type="button" disabled>↩ もどす</button>
+              <button id="tracing-clear-btn" class="hw-pad-btn" type="button" disabled>🗑️ ぜんぶけす</button>
+            </div>
           </div>
 
-          <div class="tracing-canvas-actions">
-            <span id="tracing-stroke-count-badge" class="hw-stroke-badge">0画</span>
-            <button id="tracing-undo-btn" class="hw-pad-btn" type="button" disabled>↩ もどす</button>
-            <button id="tracing-clear-btn" class="hw-pad-btn" type="button" disabled>🗑️ ぜんぶけす</button>
+          <aside class="tracing-side-card">
+            <div id="tracing-practice-panel">
+              <div class="tracing-char-header">
+                <div class="tracing-char-badge">
+                  <span id="tracing-char-heading" class="tracing-char-heading">一</span>
+                  <div class="tracing-char-meta-stack">
+                    <span id="tracing-stroke-meta">1画</span>
+                    <span id="tracing-word-meta"></span>
+                  </div>
+                </div>
+                <span id="tracing-best-meta" class="tracing-best-pill">まだきろくなし</span>
+              </div>
+
+              <div class="tracing-ctrl-row">
+                <span class="tracing-ctrl-label" data-grade-tpl="お{手本|てほん}">お手本</span>
+                <button id="tracing-model-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true">
+                  <span class="toggle-switch-label">ON</span>
+                  <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+                </button>
+              </div>
+
+              <div class="tracing-ctrl-row">
+                <span class="tracing-ctrl-label" data-grade-tpl="かきじゅんヒント（{番号|ばんごう}）">かきじゅんヒント</span>
+                <button id="tracing-hint-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true">
+                  <span class="toggle-switch-label">ON</span>
+                  <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+                </button>
+              </div>
+
+              <div class="tracing-ctrl-row">
+                <span class="tracing-ctrl-label" data-grade-tpl="じゅうじ ガイド{線|せん}">じゅうじ ガイド線</span>
+                <button id="tracing-grid-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true">
+                  <span class="toggle-switch-label">ON</span>
+                  <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+                </button>
+              </div>
+
+              <button id="tracing-anim-btn" class="ghost-btn-inline" type="button" style="width:100%;">▶️ かきじゅんを見る</button>
+              <p id="tracing-order-support-note" class="tracing-order-note hidden" data-grade-tpl="※かきじゅんヒントは {小|しょう}1かんじ たいおう中（なぞり・{一致率|いっちりつ}チェックはつかえるよ）">※かきじゅんヒントは 小1かんじ たいおう中（なぞり・いっちりつチェックはつかえるよ）</p>
+
+              <button id="tracing-check-btn" class="primary-btn" type="button" style="width:100%;">✨ できた！</button>
+
+              <div id="tracing-result-card" class="tracing-result-card hidden" data-rank="S">
+                <span id="tracing-result-rank" class="tracing-result-rank">S</span>
+                <div>
+                  <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
+                    <span id="tracing-result-pct" class="tracing-result-pct">95%</span>
+                    <span id="tracing-result-stars" class="tracing-result-stars">★★★</span>
+                  </div>
+                  <p id="tracing-result-msg" class="tracing-result-msg"></p>
+                  <p id="tracing-result-detail" class="tracing-result-detail"></p>
+                </div>
+              </div>
+
+              <button id="tracing-retry-same-btn" class="ghost-btn-inline hidden" type="button" style="width:100%;" data-grade-tpl="🔄 もういちど {書|か}く">🔄 もういちど 書く</button>
+
+              <div class="settings-btn-grid">
+                <button id="tracing-pick-other-btn" class="ghost-btn-inline" type="button" data-grade-tpl="🔤 べつの{漢字|かんじ}">🔤 べつの漢字</button>
+                <button id="tracing-next-random-btn" class="ghost-btn-inline" type="button" data-grade-tpl="🎲 つぎの1{字|じ}">🎲 つぎの1字</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- ビューB：自由練習 ステップ1（最初に背景を選ぶ画面） -->
+      <div id="free-bg-picker-view" class="free-bg-picker-view hidden">
+        <div class="tracing-topbar">
+          <h2 class="tracing-topbar-title" data-grade-tpl="🎨 はいけいを えらんで はじめよう">🎨 はいけいを えらんで はじめよう</h2>
+          <div class="free-picker-top-actions">
+            <button id="free-picker-gallery-btn" class="ghost-btn-inline" type="button">🖼️ さくひんギャラリー</button>
+            <button id="free-picker-home-btn" class="ghost-btn-inline" type="button">🏠 ホームへもどる</button>
           </div>
         </div>
 
-        <aside class="tracing-side-card">
-          <!-- なぞり練習モード用パネル -->
-          <div id="tracing-practice-panel">
-            <div class="tracing-char-header">
-              <div class="tracing-char-badge">
-                <span id="tracing-char-heading" class="tracing-char-heading">一</span>
-                <div class="tracing-char-meta-stack">
-                  <span id="tracing-stroke-meta">1画</span>
-                  <span id="tracing-word-meta"></span>
-                </div>
-              </div>
-              <span id="tracing-best-meta" class="tracing-best-pill">まだきろくなし</span>
-            </div>
+        <p class="free-picker-lead" data-grade-tpl="{好|す}きな{場所|ばしょ}を えらぶと、がめんいっぱいに キャンバスが ひろがるよ！">好きな場所を えらぶと、がめんいっぱいに キャンバスが ひろがるよ！</p>
 
-            <div class="tracing-ctrl-row">
-              <span class="tracing-ctrl-label" data-grade-tpl="お{手本|てほん}">お手本</span>
-              <button id="tracing-model-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true">
-                <span class="toggle-switch-label">ON</span>
-                <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
-              </button>
-            </div>
+        <div class="free-bg-picker-grid" role="list" aria-label="背景テーマ選択">
+          <button type="button" class="free-bg-pick-card" data-free-pick-bg="shodo">
+            <span class="fbg-mini-stage is-shodo" aria-hidden="true">
+              <span class="fbg-mini-paper">
+                <span class="fbg-mini-bunchin"></span>
+              </span>
+            </span>
+            <span class="fbg-card-title">🖌️ しゅうじ</span>
+            <span class="fbg-card-meta" data-grade-tpl="たて（3:4）・{半紙|はんし}と{文鎮|ぶんちん}">たて（3:4）・半紙と文鎮</span>
+          </button>
 
-            <div class="tracing-ctrl-row">
-              <span class="tracing-ctrl-label" data-grade-tpl="かきじゅんヒント（{番号|ばんごう}）">かきじゅんヒント</span>
-              <button id="tracing-hint-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true">
-                <span class="toggle-switch-label">ON</span>
-                <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
-              </button>
-            </div>
+          <button type="button" class="free-bg-pick-card" data-free-pick-bg="scroll">
+            <span class="fbg-mini-stage is-scroll" aria-hidden="true">
+              <span class="fbg-mini-scroll-rod"></span>
+              <span class="fbg-mini-paper"></span>
+              <span class="fbg-mini-scroll-bottom"></span>
+            </span>
+            <span class="fbg-card-title">🏮 かけじく</span>
+            <span class="fbg-card-meta" data-grade-tpl="たてなが（9:16）・そのまま{書|か}ける">たてなが（9:16）・そのまま書ける</span>
+          </button>
 
-            <div class="tracing-ctrl-row">
-              <span class="tracing-ctrl-label" data-grade-tpl="じゅうじ ガイド{線|せん}">じゅうじ ガイド線</span>
-              <button id="tracing-grid-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true">
-                <span class="toggle-switch-label">ON</span>
-                <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
-              </button>
-            </div>
+          <button type="button" class="free-bg-pick-card" data-free-pick-bg="desk">
+            <span class="fbg-mini-stage is-desk" aria-hidden="true">
+              <span class="fbg-mini-paper"></span>
+              <span class="fbg-mini-cup"></span>
+              <span class="fbg-mini-pen"></span>
+            </span>
+            <span class="fbg-card-title">🪵 デスクのうえ</span>
+            <span class="fbg-card-meta" data-grade-tpl="A4よこ・コーヒーと{筆記用具|ひっきようぐ}">A4よこ・コーヒーと筆記用具</span>
+          </button>
 
-            <button id="tracing-anim-btn" class="ghost-btn-inline" type="button" style="width:100%;">▶️ かきじゅんを見る</button>
-            <p id="tracing-order-support-note" class="tracing-order-note hidden" data-grade-tpl="※かきじゅんヒントは {小|しょう}1かんじ たいおう中（なぞり・{一致率|いっちりつ}チェックはつかえるよ）">※かきじゅんヒントは 小1かんじ たいおう中（なぞり・いっちりつチェックはつかえるよ）</p>
+          <button type="button" class="free-bg-pick-card" data-free-pick-bg="chalkboard">
+            <span class="fbg-mini-stage is-chalkboard" aria-hidden="true">
+              <span class="fbg-mini-paper"></span>
+              <span class="fbg-mini-tray"></span>
+            </span>
+            <span class="fbg-card-title" data-grade-tpl="🏫 {黒板|こくばん}">🏫 黒板</span>
+            <span class="fbg-card-meta">よこなが（16:9）・チョークせんよう</span>
+          </button>
 
-            <button id="tracing-check-btn" class="primary-btn" type="button" style="width:100%;">✨ できた！</button>
+          <button type="button" class="free-bg-pick-card" data-free-pick-bg="paper">
+            <span class="fbg-mini-stage is-paper" aria-hidden="true">
+              <span class="fbg-mini-paper"></span>
+              <span class="fbg-mini-crayon c1"></span>
+              <span class="fbg-mini-crayon c2"></span>
+            </span>
+            <span class="fbg-card-title" data-grade-tpl="🖼️ {画用紙|がようし}">🖼️ 画用紙</span>
+            <span class="fbg-card-meta">よこ（4:3）・クレヨン＆おえかき</span>
+          </button>
 
-            <div id="tracing-result-card" class="tracing-result-card hidden" data-rank="S">
-              <span id="tracing-result-rank" class="tracing-result-rank">S</span>
-              <div>
-                <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
-                  <span id="tracing-result-pct" class="tracing-result-pct">95%</span>
-                  <span id="tracing-result-stars" class="tracing-result-stars">★★★</span>
-                </div>
-                <p id="tracing-result-msg" class="tracing-result-msg"></p>
-                <p id="tracing-result-detail" class="tracing-result-detail"></p>
-              </div>
-            </div>
+          <button type="button" class="free-bg-pick-card" data-free-pick-bg="default">
+            <span class="fbg-mini-stage is-default" aria-hidden="true">
+              <span class="fbg-mini-paper"></span>
+            </span>
+            <span class="fbg-card-title">📝 シンプル</span>
+            <span class="fbg-card-meta">よこ（4:3）・しろいボード</span>
+          </button>
+        </div>
+      </div>
 
-            <button id="tracing-retry-same-btn" class="ghost-btn-inline hidden" type="button" style="width:100%;" data-grade-tpl="🔄 もういちど {書|か}く">🔄 もういちど 書く</button>
+      <!-- ビューC：自由練習 ステップ2（全画面リアルシーン＆キャンバス） -->
+      <div id="free-fullscreen-view" class="free-fullscreen-view hidden" aria-label="じゆう練習全画面キャンバス">
+        <header class="free-fs-topbar">
+          <div class="free-fs-top-group">
+            <button id="free-back-picker-btn" class="ghost-btn-inline free-fs-btn" type="button">← はいけい</button>
+            <button id="free-back-home-btn" class="ghost-btn-inline free-fs-btn" type="button">🏠 ホーム</button>
+          </div>
+          <div id="free-scene-title" class="free-scene-title">🖌️ しゅうじ</div>
+          <div class="free-fs-top-group">
+            <button id="free-undo-btn" class="ghost-btn-inline free-fs-btn" type="button" disabled>↩ もどす</button>
+            <button id="free-clear-btn" class="ghost-btn-inline free-fs-btn" type="button" disabled>🗑️ けす</button>
+            <button id="free-save-art-btn" class="primary-btn-sm free-fs-btn" type="button" disabled>💾 ほぞん</button>
+            <button id="free-open-gallery-btn" class="ghost-btn-inline free-fs-btn" type="button">🖼️ ギャラリー</button>
+          </div>
+        </header>
 
-            <div class="settings-btn-grid">
-              <button id="tracing-pick-other-btn" class="ghost-btn-inline" type="button" data-grade-tpl="🔤 べつの{漢字|かんじ}">🔤 べつの漢字</button>
-              <button id="tracing-next-random-btn" class="ghost-btn-inline" type="button" data-grade-tpl="🎲 つぎの1{字|じ}">🎲 つぎの1字</button>
-            </div>
+        <p id="free-save-msg" class="free-save-toast hidden" role="status" aria-live="polite"></p>
+
+        <!-- 中央フルスクリーン・リアルシーン空間 -->
+        <div id="free-scene-stage" class="free-scene-stage" data-bg-theme="shodo">
+          <!-- 習字シーン周辺小物：硯・墨・水滴・筆置き・筆（両端） -->
+          <div class="scene-props scene-props-shodo" aria-hidden="true">
+            <svg class="prop-shodo-left" viewBox="0 0 180 420" fill="none">
+              <defs>
+                <linearGradient id="suzuriStone" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#3f4652" />
+                  <stop offset="50%" stop-color="#1f242d" />
+                  <stop offset="100%" stop-color="#101319" />
+                </linearGradient>
+                <radialGradient id="inkPool" cx="42%" cy="38%" r="60%">
+                  <stop offset="0%" stop-color="#334155" />
+                  <stop offset="45%" stop-color="#0a0c10" />
+                  <stop offset="100%" stop-color="#000000" />
+                </radialGradient>
+                <linearGradient id="sumiStick" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#1e242e" />
+                  <stop offset="50%" stop-color="#0c0f14" />
+                  <stop offset="100%" stop-color="#2a303b" />
+                </linearGradient>
+                <radialGradient id="suitekiGrad" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#f8fafc" />
+                  <stop offset="55%" stop-color="#93c5fd" />
+                  <stop offset="100%" stop-color="#1d4ed8" />
+                </radialGradient>
+              </defs>
+              <!-- 硯の影 -->
+              <rect x="26" y="138" width="124" height="196" rx="18" fill="rgba(0,0,0,0.48)" />
+              <!-- 硯本体 -->
+              <rect x="20" y="130" width="124" height="196" rx="18" fill="url(#suzuriStone)" stroke="#4b5563" stroke-width="2" />
+              <!-- 墨堂（すり面） -->
+              <rect x="34" y="148" width="96" height="106" rx="10" fill="#232830" stroke="#374151" stroke-width="1.5" />
+              <!-- 墨池（濡れた墨の艶） -->
+              <rect x="34" y="246" width="96" height="64" rx="14" fill="url(#inkPool)" />
+              <ellipse cx="66" cy="264" rx="22" ry="6" fill="rgba(255,255,255,0.22)" />
+              <!-- 固形墨（斜め立てかけ） -->
+              <g transform="rotate(-14 78 158)">
+                <rect x="58" y="88" width="38" height="114" rx="4" fill="url(#sumiStick)" stroke="#475569" stroke-width="1" />
+                <rect x="65" y="102" width="24" height="62" rx="2" fill="none" stroke="#b48a3e" stroke-width="1.4" opacity="0.8" />
+                <circle cx="77" cy="122" r="5" fill="#d4af37" opacity="0.65" />
+              </g>
+              <!-- 水滴（陶器の丸い水差し） -->
+              <circle cx="88" cy="58" r="28" fill="rgba(0,0,0,0.38)" transform="translate(4 6)" />
+              <circle cx="88" cy="58" r="28" fill="url(#suitekiGrad)" stroke="#1e40af" stroke-width="1.5" />
+              <circle cx="88" cy="58" r="6" fill="#0f172a" />
+              <ellipse cx="78" cy="46" rx="8" ry="4" fill="rgba(255,255,255,0.65)" transform="rotate(-28 78 46)" />
+              <!-- 小皿の墨しずく装飾 -->
+              <ellipse cx="86" cy="368" rx="34" ry="12" fill="rgba(0,0,0,0.35)" />
+              <ellipse cx="84" cy="364" rx="32" ry="11" fill="#e5e7eb" stroke="#9ca3af" stroke-width="1.5" />
+              <ellipse cx="84" cy="364" rx="20" ry="6" fill="#1f2937" opacity="0.85" />
+            </svg>
+
+            <svg class="prop-shodo-right" viewBox="0 0 180 420" fill="none">
+              <defs>
+                <linearGradient id="bambooShaft" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#8a6234" />
+                  <stop offset="40%" stop-color="#c9a26b" />
+                  <stop offset="70%" stop-color="#e2c391" />
+                  <stop offset="100%" stop-color="#6e4b25" />
+                </linearGradient>
+                <linearGradient id="brushHair" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#e5dcc8" />
+                  <stop offset="35%" stop-color="#4b5563" />
+                  <stop offset="100%" stop-color="#05070a" />
+                </linearGradient>
+                <linearGradient id="ceramicRest" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="100%" stop-color="#cbd5e1" />
+                </linearGradient>
+              </defs>
+              <!-- 筆置き（陶器） -->
+              <path d="M22 252 Q42 232 62 248 Q84 228 106 248 Q128 230 150 252 L148 274 Q86 282 24 274 Z" fill="rgba(0,0,0,0.38)" transform="translate(3 6)" />
+              <path d="M22 252 Q42 232 62 248 Q84 228 106 248 Q128 230 150 252 L148 274 Q86 282 24 274 Z" fill="url(#ceramicRest)" stroke="#94a3b8" stroke-width="1.5" />
+              <!-- 太筆 -->
+              <g transform="rotate(6 68 210)">
+                <rect x="61" y="28" width="14" height="284" rx="5" fill="rgba(0,0,0,0.36)" transform="translate(6 6)" />
+                <rect x="61" y="28" width="14" height="284" rx="5" fill="url(#bambooShaft)" stroke="#5c3d1e" stroke-width="1" />
+                <rect x="59" y="24" width="18" height="12" rx="3" fill="#27272a" />
+                <rect x="58" y="300" width="20" height="16" rx="2" fill="#f5f0e1" stroke="#a8a29e" stroke-width="1" />
+                <path d="M58 316 C56 346 62 372 68 388 C74 372 80 346 78 316 Z" fill="url(#brushHair)" />
+              </g>
+              <!-- 小筆 -->
+              <g transform="rotate(-5 118 220)">
+                <rect x="113" y="64" width="9" height="252" rx="4" fill="rgba(0,0,0,0.32)" transform="translate(5 5)" />
+                <rect x="113" y="64" width="9" height="252" rx="4" fill="url(#bambooShaft)" stroke="#5c3d1e" stroke-width="1" />
+                <rect x="111" y="308" width="13" height="10" rx="2" fill="#18181b" />
+                <path d="M111 318 C111 340 115 358 117.5 368 C120 358 124 340 124 318 Z" fill="url(#brushHair)" />
+              </g>
+            </svg>
           </div>
 
-          <!-- 自由練習モード用ツールバー -->
-          <div id="tracing-free-panel" class="hidden">
-            <div class="config-group">
-              <span class="tracing-ctrl-label" data-grade-tpl="🖼️ {背景|はいけい}">🖼️ はいけい</span>
-              <div class="free-bg-grid" role="radiogroup" aria-label="背景テーマ">
-                <button type="button" class="free-bg-btn is-selected" data-bg-theme="default" aria-checked="true">📝 デフォルト</button>
-                <button type="button" class="free-bg-btn" data-bg-theme="shodo" aria-checked="false">🖌️ しゅうじ</button>
-                <button type="button" class="free-bg-btn" data-bg-theme="scroll" aria-checked="false">🏮 かけじく</button>
-                <button type="button" class="free-bg-btn" data-bg-theme="desk" aria-checked="false">🪵 デスク</button>
-                <button type="button" class="free-bg-btn" data-bg-theme="chalkboard" aria-checked="false">🏫 こくばん</button>
-                <button type="button" class="free-bg-btn" data-bg-theme="paper" aria-checked="false">🖼️ がようし</button>
-              </div>
+          <!-- デスクシーン周辺小物：真上見下ろしコーヒー＋湯気アニメ・万年筆・シャープペン・消しゴム・定規 -->
+          <div class="scene-props scene-props-desk" aria-hidden="true">
+            <div class="prop-desk-coffee">
+              <svg viewBox="0 0 180 180" fill="none">
+                <defs>
+                  <radialGradient id="coffeeLiquid" cx="40%" cy="35%" r="65%">
+                    <stop offset="0%" stop-color="#6f4e37" />
+                    <stop offset="55%" stop-color="#3e2723" />
+                    <stop offset="100%" stop-color="#1b0f0a" />
+                  </radialGradient>
+                  <linearGradient id="coasterWood" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#a67c52" />
+                    <stop offset="100%" stop-color="#6f4b2a" />
+                  </linearGradient>
+                </defs>
+                <!-- 木製コースター -->
+                <circle cx="90" cy="96" r="68" fill="rgba(0,0,0,0.28)" />
+                <circle cx="90" cy="92" r="66" fill="url(#coasterWood)" stroke="#5a3921" stroke-width="2" />
+                <!-- マグカップ取っ手 -->
+                <path d="M134 78 Q162 78 162 96 Q162 114 134 114" stroke="#f8fafc" stroke-width="14" stroke-linecap="round" fill="none" />
+                <path d="M134 78 Q162 78 162 96 Q162 114 134 114" stroke="#cbd5e1" stroke-width="2" fill="none" />
+                <!-- マグカップ影・本体 -->
+                <circle cx="92" cy="95" r="47" fill="rgba(0,0,0,0.3)" />
+                <circle cx="90" cy="92" r="46" fill="#f8fafc" stroke="#e2e8f0" stroke-width="5" />
+                <!-- コーヒー液体とクレマの艶 -->
+                <circle cx="90" cy="92" r="39" fill="url(#coffeeLiquid)" />
+                <path d="M62 82 A30 30 0 0 1 114 70" stroke="rgba(255,235,205,0.28)" stroke-width="4" stroke-linecap="round" fill="none" />
+                <ellipse cx="75" cy="79" rx="10" ry="5" fill="rgba(255,255,255,0.14)" transform="rotate(-28 75 79)" />
+              </svg>
+              <!-- 立ち上る湯気（3本波打ちアニメーション） -->
+              <svg class="coffee-steam-svg" viewBox="0 0 120 96" fill="none">
+                <path class="coffee-steam steam-1" d="M34 86 C26 68 42 52 32 34 C24 20 34 12 36 4" stroke="rgba(255,255,255,0.78)" stroke-width="6" stroke-linecap="round" />
+                <path class="coffee-steam steam-2" d="M60 88 C52 66 70 48 58 28 C50 16 62 10 60 2" stroke="rgba(255,255,255,0.86)" stroke-width="7" stroke-linecap="round" />
+                <path class="coffee-steam steam-3" d="M86 84 C94 66 78 50 88 32 C94 20 84 12 82 5" stroke="rgba(255,255,255,0.74)" stroke-width="6" stroke-linecap="round" />
+              </svg>
             </div>
 
-            <div class="tracing-ctrl-row">
-              <span class="tracing-ctrl-label">🖌️ ペン／ふで</span>
-              <div class="tracing-seg-group" role="radiogroup" aria-label="筆タイプ">
-                <button type="button" class="tracing-seg-btn is-selected" data-free-pen-style="pen" aria-checked="true">✏️ ペン</button>
-                <button type="button" class="tracing-seg-btn" data-free-pen-style="brush" aria-checked="false">🖌️ ふで</button>
-              </div>
-            </div>
+            <svg class="prop-desk-left" viewBox="0 0 150 380" fill="none">
+              <!-- 定規（真上視点） -->
+              <g transform="rotate(-8 56 190)">
+                <rect x="28" y="34" width="40" height="312" rx="4" fill="rgba(0,0,0,0.22)" transform="translate(5 6)" />
+                <rect x="28" y="34" width="40" height="312" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" opacity="0.92" />
+                <path d="M28 60 H44 M28 84 H38 M28 108 H44 M28 132 H38 M28 156 H44 M28 180 H38 M28 204 H44 M28 228 H38 M28 252 H44 M28 276 H38 M28 300 H44 M28 324 H38" stroke="#92400e" stroke-width="1.6" />
+              </g>
+              <!-- 消しゴム -->
+              <g transform="rotate(14 102 318)">
+                <rect x="78" y="290" width="44" height="58" rx="4" fill="rgba(0,0,0,0.24)" transform="translate(4 5)" />
+                <rect x="78" y="290" width="44" height="58" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+                <rect x="78" y="308" width="44" height="40" rx="2" fill="#2563eb" />
+                <rect x="78" y="318" width="44" height="8" fill="#ffffff" opacity="0.85" />
+              </g>
+            </svg>
 
-            <div class="tracing-ctrl-row">
-              <span class="tracing-ctrl-label">📏 ふとさ</span>
-              <div class="tracing-seg-group" role="radiogroup" aria-label="線の太さ">
-                <button type="button" class="tracing-seg-btn" data-free-width="0.7" aria-checked="false">ほそい</button>
-                <button type="button" class="tracing-seg-btn is-selected" data-free-width="1" aria-checked="true">ふつう</button>
-                <button type="button" class="tracing-seg-btn" data-free-width="1.45" aria-checked="false">ふとい</button>
-              </div>
-            </div>
-
-            <div class="config-group">
-              <span class="tracing-ctrl-label">🎨 いろ</span>
-              <div class="free-color-row" role="radiogroup" aria-label="筆の色">
-                <button type="button" class="free-color-dot is-selected" data-free-color="ink" aria-label="黒" style="background:#182032;"></button>
-                <button type="button" class="free-color-dot" data-free-color="navy" aria-label="青" style="background:#1d4ed8;"></button>
-                <button type="button" class="free-color-dot" data-free-color="crimson" aria-label="赤" style="background:#dc2626;"></button>
-                <button type="button" class="free-color-dot" data-free-color="forest" aria-label="緑" style="background:#15803d;"></button>
-                <button type="button" class="free-color-dot" data-free-color="purple" aria-label="むらさき" style="background:#7e22ce;"></button>
-                <button type="button" class="free-color-dot" data-free-color="orange" aria-label="オレンジ" style="background:#ea580c;"></button>
-                <button type="button" class="free-color-dot" data-free-color="brown" aria-label="茶色" style="background:#7c2d12;"></button>
-                <button type="button" class="free-color-dot is-rainbow" data-free-color="rainbow" aria-label="にじいろ"></button>
-                <button type="button" class="free-color-dot" data-free-color="white" aria-label="白" style="background:#f8fafc;"></button>
-              </div>
-            </div>
-
-            <div class="tracing-ctrl-row">
-              <label class="tracing-ctrl-label" for="free-effect-select">✨ エフェクト</label>
-              <select id="free-effect-select" class="select-field hw-log-select" style="width:auto;min-width:140px;">
-                <option value="none">なし</option>
-                <option value="spark">⚡ ひばな</option>
-                <option value="sparkle">✨ キラキラ</option>
-                <option value="fire">🔥 もえる</option>
-                <option value="ice">❄️ こおり</option>
-                <option value="butterfly">🦋 ちょう</option>
-                <option value="gun">🔫 マシンガン</option>
-                <option value="smoke">💨 けむり</option>
-              </select>
-            </div>
-
-            <div class="tracing-ctrl-row">
-              <span class="tracing-ctrl-label">🟥 ハンコ（らっかん）</span>
-              <button id="tracing-stamp-toggle" class="toggle-switch" type="button" role="switch" aria-checked="false">
-                <span class="toggle-switch-label">OFF</span>
-                <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
-              </button>
-            </div>
-
-            <button id="tracing-save-art-btn" class="primary-btn" type="button" style="width:100%;" disabled>💾 なまえをつけて ほぞん</button>
-            <p id="tracing-save-msg" class="free-save-msg hidden" role="status" aria-live="polite"></p>
-            <button id="tracing-open-gallery-btn" class="ghost-btn-inline" type="button" style="width:100%;">🖼️ さくひんギャラリー</button>
+            <svg class="prop-desk-right-pens" viewBox="0 0 150 260" fill="none">
+              <!-- 万年筆 -->
+              <g transform="rotate(16 58 130)">
+                <rect x="46" y="24" width="16" height="202" rx="7" fill="rgba(0,0,0,0.28)" transform="translate(5 6)" />
+                <rect x="46" y="24" width="16" height="190" rx="7" fill="#1e293b" />
+                <rect x="46" y="88" width="16" height="8" fill="#d4af37" />
+                <rect x="52" y="32" width="4" height="44" rx="2" fill="#d4af37" />
+                <polygon points="46,214 62,214 54,238" fill="#e5c158" />
+                <circle cx="54" cy="224" r="2" fill="#1e293b" />
+              </g>
+              <!-- シャープペンシル -->
+              <g transform="rotate(-12 104 134)">
+                <rect x="98" y="30" width="10" height="196" rx="4" fill="rgba(0,0,0,0.25)" transform="translate(4 5)" />
+                <rect x="98" y="30" width="10" height="186" rx="4" fill="#dc2626" />
+                <rect x="98" y="164" width="10" height="32" fill="#cbd5e1" />
+                <polygon points="98,216 108,216 103,234" fill="#94a3b8" />
+                <rect x="100" y="20" width="6" height="12" rx="2" fill="#e2e8f0" />
+              </g>
+            </svg>
           </div>
-        </aside>
+
+          <!-- 画用紙シーン周辺小物：お絵かきクレヨン＆色鉛筆 -->
+          <div class="scene-props scene-props-paper" aria-hidden="true">
+            <svg class="prop-paper-left" viewBox="0 0 160 360" fill="none">
+              <!-- 赤クレヨン -->
+              <g transform="rotate(-24 72 86)">
+                <rect x="22" y="72" width="96" height="24" rx="4" fill="rgba(0,0,0,0.18)" transform="translate(4 5)" />
+                <rect x="22" y="72" width="96" height="24" rx="4" fill="#ef4444" />
+                <rect x="38" y="72" width="62" height="24" fill="#fee2e2" opacity="0.92" />
+                <rect x="52" y="72" width="6" height="24" fill="#b91c1c" />
+                <rect x="82" y="72" width="6" height="24" fill="#b91c1c" />
+                <polygon points="118,72 138,79 138,89 118,96" fill="#dc2626" />
+              </g>
+              <!-- 黄クレヨン -->
+              <g transform="rotate(14 76 164)">
+                <rect x="20" y="152" width="96" height="24" rx="4" fill="rgba(0,0,0,0.18)" transform="translate(4 5)" />
+                <rect x="20" y="152" width="96" height="24" rx="4" fill="#facc15" />
+                <rect x="36" y="152" width="62" height="24" fill="#fef9c3" opacity="0.92" />
+                <rect x="50" y="152" width="6" height="24" fill="#ca8a04" />
+                <rect x="80" y="152" width="6" height="24" fill="#ca8a04" />
+                <polygon points="116,152 136,159 136,169 116,176" fill="#eab308" />
+              </g>
+              <!-- 青色鉛筆 -->
+              <g transform="rotate(-10 82 260)">
+                <rect x="18" y="250" width="112" height="16" rx="2" fill="rgba(0,0,0,0.18)" transform="translate(4 5)" />
+                <rect x="18" y="250" width="100" height="16" rx="2" fill="#2563eb" />
+                <polygon points="118,250 144,258 118,266" fill="#f3d2b3" />
+                <polygon points="134,255 144,258 134,261" fill="#1d4ed8" />
+              </g>
+            </svg>
+
+            <svg class="prop-paper-right" viewBox="0 0 160 360" fill="none">
+              <!-- 緑クレヨン -->
+              <g transform="rotate(28 84 92)">
+                <rect x="38" y="80" width="96" height="24" rx="4" fill="rgba(0,0,0,0.18)" transform="translate(4 5)" />
+                <rect x="38" y="80" width="96" height="24" rx="4" fill="#22c55e" />
+                <rect x="54" y="80" width="62" height="24" fill="#dcfce7" opacity="0.92" />
+                <rect x="68" y="80" width="6" height="24" fill="#15803d" />
+                <rect x="98" y="80" width="6" height="24" fill="#15803d" />
+                <polygon points="38,80 18,87 18,97 38,104" fill="#16a34a" />
+              </g>
+              <!-- ピンク色鉛筆 -->
+              <g transform="rotate(-16 86 196)">
+                <rect x="34" y="188" width="108" height="16" rx="2" fill="rgba(0,0,0,0.18)" transform="translate(4 5)" />
+                <rect x="46" y="188" width="96" height="16" rx="2" fill="#ec4899" />
+                <polygon points="46,188 20,196 46,204" fill="#f3d2b3" />
+                <polygon points="30,193 20,196 30,199" fill="#db2777" />
+              </g>
+              <!-- オレンジクレヨン -->
+              <g transform="rotate(10 82 288)">
+                <rect x="38" y="276" width="96" height="24" rx="4" fill="rgba(0,0,0,0.18)" transform="translate(4 5)" />
+                <rect x="38" y="276" width="96" height="24" rx="4" fill="#f97316" />
+                <rect x="54" y="276" width="62" height="24" fill="#ffedd5" opacity="0.92" />
+                <rect x="68" y="276" width="6" height="24" fill="#c2410c" />
+                <rect x="98" y="276" width="6" height="24" fill="#c2410c" />
+                <polygon points="38,276 18,283 18,293 38,300" fill="#ea580c" />
+              </g>
+            </svg>
+          </div>
+
+          <!-- キャンバス外装ラッパー（掛け軸表装・黒板木枠＆トレー・習字文鎮・画用紙マステを一体配置） -->
+          <div id="free-canvas-shell" class="free-canvas-shell">
+            <!-- 習字用：重厚な鉄製文鎮SVG -->
+            <div class="shell-decor-bunchin" aria-hidden="true">
+              <svg viewBox="0 0 360 44" fill="none">
+                <defs>
+                  <linearGradient id="ironBunchin" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#64748b" />
+                    <stop offset="22%" stop-color="#1e293b" />
+                    <stop offset="68%" stop-color="#0f172a" />
+                    <stop offset="100%" stop-color="#020617" />
+                  </linearGradient>
+                  <linearGradient id="ironKnob" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#94a3b8" />
+                    <stop offset="45%" stop-color="#334155" />
+                    <stop offset="100%" stop-color="#0f172a" />
+                  </linearGradient>
+                </defs>
+                <!-- 濃いドロップシャドウ -->
+                <rect x="14" y="16" width="332" height="24" rx="5" fill="rgba(0,0,0,0.42)" />
+                <!-- 重厚な鉄バー本体 -->
+                <rect x="10" y="10" width="334" height="24" rx="4" fill="url(#ironBunchin)" stroke="#475569" stroke-width="1.2" />
+                <line x1="16" y1="13" x2="338" y2="13" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-linecap="round" />
+                <!-- 中央つまみ（重り） -->
+                <ellipse cx="177" cy="22" rx="22" ry="9" fill="rgba(0,0,0,0.35)" />
+                <ellipse cx="177" cy="18" rx="18" ry="8" fill="url(#ironKnob)" stroke="#64748b" stroke-width="1.2" />
+                <ellipse cx="173" cy="15" rx="6" ry="2.2" fill="rgba(255,255,255,0.38)" />
+              </svg>
+            </div>
+
+            <!-- 掛け軸用：上部の掛け紐・八双・風帯・下部の木軸と軸先 -->
+            <div class="shell-decor-scroll-top" aria-hidden="true">
+              <div class="scroll-nail"></div>
+              <div class="scroll-cord"></div>
+              <div class="scroll-hassou"></div>
+              <div class="scroll-futai futai-l"></div>
+              <div class="scroll-futai futai-r"></div>
+            </div>
+            <div class="shell-decor-scroll-bottom" aria-hidden="true">
+              <span class="scroll-jikusaki left"></span>
+              <span class="scroll-jiku"></span>
+              <span class="scroll-jikusaki right"></span>
+            </div>
+
+            <!-- 画用紙用：四隅のマスキングテープ -->
+            <span class="shell-tape tape-tl" aria-hidden="true"></span>
+            <span class="shell-tape tape-tr" aria-hidden="true"></span>
+            <span class="shell-tape tape-bl" aria-hidden="true"></span>
+            <span class="shell-tape tape-br" aria-hidden="true"></span>
+
+            <!-- 描画ボード（比率厳密フィット） -->
+            <div id="free-canvas-board" class="free-canvas-board">
+              <canvas id="free-canvas" class="free-canvas" aria-label="じゆう練習キャンバス"></canvas>
+              <canvas id="free-fx-canvas" class="free-fx-canvas" aria-hidden="true"></canvas>
+            </div>
+
+            <!-- 黒板用：下部チョーク受けトレー＋黒板消し＆4色チョーク -->
+            <div class="shell-decor-chalk-tray" aria-hidden="true">
+              <svg class="tray-items-svg" viewBox="0 0 380 34" fill="none">
+                <!-- 黒板消し -->
+                <g transform="translate(18 4)">
+                  <rect x="0" y="14" width="66" height="12" rx="2" fill="#e5e7eb" />
+                  <rect x="0" y="10" width="66" height="7" rx="1" fill="#374151" />
+                  <rect x="0" y="2" width="66" height="9" rx="2" fill="#d97706" stroke="#92400e" stroke-width="1" />
+                  <rect x="14" y="4" width="38" height="3" rx="1" fill="#fde68a" opacity="0.55" />
+                </g>
+                <!-- 白チョーク -->
+                <rect x="116" y="19" width="44" height="8" rx="2" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8" />
+                <!-- 黄チョーク -->
+                <rect x="172" y="19" width="38" height="8" rx="2" fill="#fef08a" stroke="#eab308" stroke-width="0.8" />
+                <!-- ピンクチョーク -->
+                <rect x="222" y="19" width="34" height="8" rx="2" fill="#fda4af" stroke="#f43f5e" stroke-width="0.8" />
+                <!-- 水色チョーク -->
+                <rect x="268" y="19" width="40" height="8" rx="2" fill="#7dd3fc" stroke="#0284c7" stroke-width="0.8" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- 下部コンパクトツールバー -->
+        <footer class="free-fs-toolbar">
+          <div id="free-pen-style-group" class="tracing-seg-group" role="radiogroup" aria-label="筆タイプ">
+            <button type="button" class="tracing-seg-btn is-selected" data-free-pen-style="pen" aria-checked="true">✏️ ペン</button>
+            <button type="button" class="tracing-seg-btn" data-free-pen-style="brush" aria-checked="false">🖌️ ふで</button>
+          </div>
+          <span id="free-chalk-lock-badge" class="free-chalk-lock-badge hidden">🖍️ チョーク（こくばんせんよう）</span>
+
+          <div class="tracing-seg-group" role="radiogroup" aria-label="線の太さ">
+            <button type="button" class="tracing-seg-btn" data-free-width="0.7" aria-checked="false">ほそい</button>
+            <button type="button" class="tracing-seg-btn is-selected" data-free-width="1" aria-checked="true">ふつう</button>
+            <button type="button" class="tracing-seg-btn" data-free-width="1.45" aria-checked="false">ふとい</button>
+          </div>
+
+          <div id="free-color-row" class="free-color-row" role="radiogroup" aria-label="筆の色"></div>
+
+          <select id="free-effect-select" class="select-field hw-log-select free-fs-effect-select" aria-label="エフェクト">
+            <option value="none">✨ エフェクトなし</option>
+            <option value="spark">⚡ ひばな</option>
+            <option value="sparkle">✨ キラキラ</option>
+            <option value="fire">🔥 もえる</option>
+            <option value="ice">❄️ こおり</option>
+            <option value="butterfly">🦋 ちょう</option>
+            <option value="gun">🔫 マシンガン</option>
+            <option value="smoke">💨 けむり</option>
+          </select>
+        </footer>
       </div>
     </main>
   </div>

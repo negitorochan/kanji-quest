@@ -363,7 +363,7 @@
     const SPARKLE_NOTES = [1047, 1319, 1568, 1976, 2093, 2349, 2637];
     const ICE_NOTES = [2960, 3322, 3729, 4186, 4699];
 
-    function getActiveMode(overrideEffect) {
+    function getActiveMode(overrideEffect, overrideStyle) {
       const eff = overrideEffect !== undefined ? overrideEffect : KQ.state.penEffect;
       if (
         eff === "spark" ||
@@ -376,7 +376,9 @@
       ) {
         return eff;
       }
-      return KQ.state.penStyle === "brush" ? "brush" : "pen";
+      const st = overrideStyle !== undefined ? overrideStyle : KQ.state.penStyle;
+      if (st === "chalk") return "chalk";
+      return st === "brush" ? "brush" : "pen";
     }
 
     function playIceCrystal(volScale, delaySec) {
@@ -773,6 +775,34 @@
         smokeGain.connect(ctx.destination);
         smokeSrc.start(ctx.currentTime);
 
+        // 8. チョーク（chalk：カサカサ）用バッファ：乾いた粒状感のあるホワイトノイズ＋細かな凹凸変調
+        const chalkBuffer = ctx.createBuffer(1, len, sampleRate);
+        const ckData = chalkBuffer.getChannelData(0);
+        let ckGrain = 0.7;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          if ((i & 47) === 0) ckGrain = 0.42 + Math.random() * 0.68;
+          const tooth = 0.65 + 0.35 * Math.sin((2 * Math.PI * 26 * i) / sampleRate);
+          ckData[i] = Math.max(-1, Math.min(1, w * ckGrain * tooth));
+        }
+        const chalkSrc = ctx.createBufferSource();
+        chalkSrc.buffer = chalkBuffer;
+        chalkSrc.loop = true;
+        const chalkHp = ctx.createBiquadFilter();
+        chalkHp.type = "highpass";
+        chalkHp.frequency.setValueAtTime(1100, ctx.currentTime);
+        const chalkBp = ctx.createBiquadFilter();
+        chalkBp.type = "bandpass";
+        chalkBp.frequency.setValueAtTime(2100, ctx.currentTime);
+        if (chalkBp.Q && typeof chalkBp.Q.setValueAtTime === "function") chalkBp.Q.setValueAtTime(1.5, ctx.currentTime);
+        const chalkGain = ctx.createGain();
+        chalkGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        chalkSrc.connect(chalkHp);
+        chalkHp.connect(chalkBp);
+        chalkBp.connect(chalkGain);
+        chalkGain.connect(ctx.destination);
+        chalkSrc.start(ctx.currentTime);
+
         nodes = {
           ctx,
           src,
@@ -803,7 +833,11 @@
           smokeSrc,
           smokeHp,
           smokeBp,
-          smokeGain
+          smokeGain,
+          chalkSrc,
+          chalkHp,
+          chalkBp,
+          chalkGain
         };
         return nodes;
       } catch (_) {
@@ -834,6 +868,7 @@
       if (keepKey !== "ice" && n.iceGain) setParamSmooth(n.iceGain.gain, 0.0001, now, c);
       if (keepKey !== "butterfly" && n.butterflyGain) setParamSmooth(n.butterflyGain.gain, 0.0001, now, c);
       if (keepKey !== "smoke" && n.smokeGain) setParamSmooth(n.smokeGain.gain, 0.0001, now, c);
+      if (keepKey !== "chalk" && n.chalkGain) setParamSmooth(n.chalkGain.gain, 0.0001, now, c);
     }
 
     function silenceNow(tc) {
@@ -848,7 +883,7 @@
       } catch (_) {}
     }
 
-    function start() {
+    function start(info) {
       if (!KQ.state.pencilSoundEnabled) return;
       const ctx = getAudioContext();
       if (!ctx) return;
@@ -861,7 +896,7 @@
       clearIdle();
       const now = ctx.currentTime;
       const volScale = getVolumeScale(KQ.state.pencilVolumeLevel);
-      const mode = getActiveMode();
+      const mode = getActiveMode(info && info.effectOverride, info && info.penStyle);
 
       if (mode === "spark") {
         muteAllExcept(n, "spark", now, 0.008);
@@ -916,6 +951,14 @@
         setParamSmooth(n.smokeBp.frequency, lastFreq, now, 0.014);
         setParamSmooth(n.smokeGain.gain, lastGain, now, 0.012);
         idleTimer = setTimeout(() => silenceNow(0.035), 90);
+      } else if (mode === "chalk") {
+        // 黒板にチョークが当たる軽い「コツッ」
+        muteAllExcept(n, "chalk", now, 0.006);
+        lastFreq = 2200;
+        lastGain = Math.min(0.32, 0.085 * volScale);
+        setParamSmooth(n.chalkBp.frequency, lastFreq, now, 0.010);
+        setParamSmooth(n.chalkGain.gain, lastGain, now, 0.008);
+        idleTimer = setTimeout(() => silenceNow(0.022), 55);
       } else if (mode === "brush") {
         // 入筆の「トン・スッ」：ペン側を即ミュートし、筆ボディ層を柔らかく立ち上げ
         muteAllExcept(n, "brush", now, 0.008);
@@ -952,7 +995,7 @@
       const normSpeed = Math.max(0, Number(info && info.normSpeed) || 0);
       const volScale = getVolumeScale(KQ.state.pencilVolumeLevel);
       const now = ctx.currentTime;
-      const mode = getActiveMode(info && info.effectOverride);
+      const mode = getActiveMode(info && info.effectOverride, info && info.penStyle);
 
       if (mode === "spark") {
         const intensity = Math.min(1, Math.pow(normSpeed / 3.0, 0.72));
@@ -1036,6 +1079,16 @@
         lastFreq = freq;
         lastGain = g;
         idleTimer = setTimeout(() => silenceNow(0.036), 95);
+      } else if (mode === "chalk") {
+        const intensity = Math.min(1, Math.pow(normSpeed / 3.0, 0.72));
+        const freq = Math.round(1700 + intensity * 1200); // 1700〜2900Hz（乾いたカサカサ感）
+        const g = Math.min(0.34, (0.052 + intensity * 0.145) * volScale);
+        muteAllExcept(n, "chalk", now, 0.008);
+        setParamSmooth(n.chalkBp.frequency, freq, now, 0.014);
+        setParamSmooth(n.chalkGain.gain, g, now, 0.012);
+        lastFreq = freq;
+        lastGain = g;
+        idleTimer = setTimeout(() => silenceNow(0.028), 70);
       } else if (mode === "brush") {
         const intensity = Math.min(1, Math.pow(normSpeed / 3.0, 0.7));
         const bodyFreq = Math.round(400 + intensity * 460); // 400Hz(ゆっくり止め)〜860Hz(運筆)
@@ -1180,7 +1233,7 @@
 
     function stop(info) {
       const endSpeed = Number(info && info.endNormSpeed) || 0;
-      const mode = getActiveMode();
+      const mode = getActiveMode(info && info.effectOverride, info && info.penStyle);
       if (mode === "brush" && KQ.state.pencilSoundEnabled && endSpeed >= 1.35 && nodes) {
         // 払って離した瞬間の「シュッ！」という穂先の抜け音
         clearIdle();
@@ -1215,6 +1268,7 @@
         activeAudioMode: getActiveMode(),
         hasNodes: Boolean(nodes),
         hasBrushNodes: Boolean(nodes && nodes.brushSrc),
+        hasChalkNodes: Boolean(nodes && nodes.chalkSrc),
         hasEffectNodes: Boolean(nodes && nodes.sparkGain && nodes.fireGain && nodes.iceGain && nodes.butterflyGain && nodes.smokeGain),
         lastGain,
         lastFreq

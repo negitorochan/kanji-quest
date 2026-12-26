@@ -166,30 +166,10 @@
   display: block;
 }
 
-/* レイヤー順：手書き(2) < お手本(5) < エフェクト(6) < 書き順ガイド・数字(7) < 落款(8) */
+/* レイヤー順：手書き(2) < お手本(5) < エフェクト(6) < 書き順ガイド・数字(7) */
 .tracing-canvas { z-index: 2; touch-action: none; cursor: crosshair; }
 .tracing-fx-canvas { pointer-events: none; z-index: 6; }
 .tracing-guide-canvas { pointer-events: none; z-index: 7; }
-
-/* 落款（赤いハンコ） */
-.tracing-stamp-seal {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 4px;
-  background: #dc2626;
-  color: #ffffff;
-  font-family: "Yuji Syuku", "Klee One", serif;
-  font-size: 19px;
-  font-weight: 700;
-  z-index: 8;
-  pointer-events: none;
-  box-shadow: 0 2px 5px rgba(220, 38, 38, 0.35);
-}
 
 .tracing-canvas-actions {
   display: flex;
@@ -397,69 +377,730 @@
   font-weight: 700;
 }
 
-/* 自由練習ツールバー */
-.free-bg-grid {
+/* ==========================================================================
+   自由練習 ステップ1：背景選択画面
+   ========================================================================== */
+.free-bg-picker-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.free-picker-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.free-picker-lead {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.free-bg-picker-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 16px;
 }
 
-.free-bg-btn {
-  padding: 7px 6px;
-  border-radius: 10px;
-  border: 1.5px solid var(--border);
-  background: var(--bg-soft);
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 800;
+.free-bg-pick-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 2px solid var(--border);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-family: inherit;
+  text-align: center;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.free-bg-btn.is-selected {
+.free-bg-pick-card:hover {
+  transform: translateY(-3px);
   border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary-dark);
+  box-shadow: var(--shadow-md);
+}
+
+.fbg-mini-stage {
+  position: relative;
+  width: 100%;
+  height: 128px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 10px;
+}
+
+.fbg-mini-paper {
+  position: relative;
+  display: block;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+
+/* 習字ミニチュア（縦 3:4） */
+.fbg-mini-stage.is-shodo {
+  background: radial-gradient(circle at 50% 45%, #243248, #141d2b);
+}
+.fbg-mini-stage.is-shodo .fbg-mini-paper {
+  height: 98px;
+  aspect-ratio: 3 / 4;
+  background: linear-gradient(180deg, #fcf8ec, #f2e8d0);
+  border-radius: 2px;
+}
+.fbg-mini-bunchin {
+  position: absolute;
+  top: 7px;
+  left: 12%;
+  right: 12%;
+  height: 7px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #475569, #0f172a);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+
+/* 掛け軸ミニチュア（縦長 9:16） */
+.fbg-mini-stage.is-scroll {
+  background: linear-gradient(180deg, #d8cab2, #c1b092);
+}
+.fbg-mini-stage.is-scroll .fbg-mini-paper {
+  height: 82px;
+  aspect-ratio: 9 / 16;
+  background: #fbf4e2;
+  border-top: 8px solid #b59254;
+  border-bottom: 10px solid #b59254;
+  border-left: 7px solid #8c6d3f;
+  border-right: 7px solid #8c6d3f;
+}
+.fbg-mini-scroll-rod {
+  width: 58px;
+  height: 4px;
+  background: #5c4322;
+  border-radius: 2px;
+  margin-bottom: -2px;
+}
+.fbg-mini-scroll-bottom {
+  width: 68px;
+  height: 6px;
+  background: linear-gradient(90deg, #f3e8d2 0 12%, #4a351c 12% 88%, #f3e8d2 88% 100%);
+  border-radius: 3px;
+  margin-top: -2px;
+}
+
+/* デスクミニチュア（A4横） */
+.fbg-mini-stage.is-desk {
+  background: repeating-linear-gradient(90deg, #b88b5a 0 14px, #ab7f50 14px 15px, #c09362 15px 32px);
+}
+.fbg-mini-stage.is-desk .fbg-mini-paper {
+  width: 68%;
+  aspect-ratio: 297 / 210;
+  background: #fffdf8;
+  border-radius: 2px;
+}
+.fbg-mini-cup {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: radial-gradient(circle, #3e2723 55%, #f8fafc 58% 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.fbg-mini-pen {
+  position: absolute;
+  bottom: 18px;
+  right: 18px;
+  width: 4px;
+  height: 42px;
+  border-radius: 2px;
+  background: #1e293b;
+  transform: rotate(22deg);
+}
+
+/* 黒板ミニチュア（横長 16:9） */
+.fbg-mini-stage.is-chalkboard {
+  background: #d8cfc0;
+}
+.fbg-mini-stage.is-chalkboard .fbg-mini-paper {
+  width: 90%;
+  aspect-ratio: 16 / 9;
+  background: radial-gradient(circle at 30% 35%, #275843, #1b4332 70%);
+  border: 6px solid #7c4d25;
+  border-bottom-width: 10px;
+  border-radius: 4px;
+}
+.fbg-mini-tray {
+  position: absolute;
+  bottom: 24px;
+  left: 24%;
+  width: 18px;
+  height: 5px;
+  border-radius: 2px;
+  background: #d97706;
+  box-shadow: 24px 1px 0 -1px #ffffff, 38px 1px 0 -1px #fef08a;
+}
+
+/* 画用紙ミニチュア（横 4:3） */
+.fbg-mini-stage.is-paper {
+  background: repeating-linear-gradient(0deg, #f3e5cc 0 18px, #ecd9b9 18px 19px);
+}
+.fbg-mini-stage.is-paper .fbg-mini-paper {
+  width: 72%;
+  aspect-ratio: 4 / 3;
+  background: #fffdf7;
+  border-radius: 2px;
+}
+.fbg-mini-crayon {
+  position: absolute;
+  width: 28px;
+  height: 7px;
+  border-radius: 2px;
+}
+.fbg-mini-crayon.c1 { left: 10px; top: 28px; background: #ef4444; transform: rotate(-28deg); }
+.fbg-mini-crayon.c2 { right: 10px; bottom: 26px; background: #22c55e; transform: rotate(22deg); }
+
+/* シンプルミニチュア（横 4:3） */
+.fbg-mini-stage.is-default {
+  background: #e5e7eb;
+}
+.fbg-mini-stage.is-default .fbg-mini-paper {
+  width: 74%;
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+}
+
+.fbg-card-title {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.fbg-card-meta {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+/* ==========================================================================
+   自由練習 ステップ2：全画面リアルシーン＆比率別キャンバス
+   ========================================================================== */
+body.is-free-fullscreen {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.free-fullscreen-view {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: #0f172a;
+}
+
+.free-fs-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1.5px solid rgba(15, 23, 42, 0.12);
+  flex-shrink: 0;
+  z-index: 20;
+  flex-wrap: wrap;
+}
+
+.free-fs-top-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.free-fs-btn {
+  padding: 6px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.free-scene-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.free-save-toast {
+  position: fixed;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #065f46;
+  color: #ecfdf5;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  z-index: 140;
+  pointer-events: none;
+}
+
+.free-scene-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 16px;
+}
+
+/* --- 6シーン空間背景 --- */
+.free-scene-stage[data-bg-theme="shodo"] {
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 5px),
+    radial-gradient(ellipse at center, #25344b 0%, #162030 68%, #0c1320 100%);
+}
+
+.free-scene-stage[data-bg-theme="scroll"] {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 248, 224, 0.55) 0%, transparent 58%),
+    repeating-radial-gradient(circle at 20% 30%, rgba(92, 68, 38, 0.045) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #dfd2bc 0%, #c8b698 55%, #b19d7d 100%);
+}
+
+.free-scene-stage[data-bg-theme="desk"] {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(255, 244, 214, 0.26) 0%, transparent 62%),
+    repeating-linear-gradient(90deg, #b88a58 0 64px, #a87b4b 64px 66px, #c09362 66px 136px, #ad7f4f 136px 138px),
+    linear-gradient(180deg, #ba8e5d 0%, #9b6e3f 100%);
+}
+
+.free-scene-stage[data-bg-theme="chalkboard"] {
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(255, 250, 232, 0.35), transparent 65%),
+    linear-gradient(180deg, #eae2d0 0%, #d4cab4 78%, #b8a58a 100%);
+}
+
+.free-scene-stage[data-bg-theme="paper"] {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.45), transparent 72%),
+    repeating-linear-gradient(0deg, #f5e6cb 0 42px, #e9d4b2 42px 44px, #f7ead3 44px 92px);
+}
+
+.free-scene-stage[data-bg-theme="default"] {
+  background: radial-gradient(circle at 50% 40%, #f8fafc 0%, #e2e8f0 100%);
+}
+
+/* --- 周辺小物レイヤーの表示制御 --- */
+.scene-props {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+  z-index: 2;
+}
+
+.free-scene-stage[data-bg-theme="shodo"] .scene-props-shodo,
+.free-scene-stage[data-bg-theme="desk"] .scene-props-desk,
+.free-scene-stage[data-bg-theme="paper"] .scene-props-paper {
+  display: block;
+}
+
+.prop-shodo-left {
+  position: absolute;
+  left: clamp(6px, 2.2vw, 38px);
+  top: 50%;
+  transform: translateY(-50%);
+  height: clamp(200px, 60vh, 420px);
+  width: auto;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45));
+}
+
+.prop-shodo-right {
+  position: absolute;
+  right: clamp(6px, 2.2vw, 38px);
+  top: 50%;
+  transform: translateY(-50%);
+  height: clamp(200px, 62vh, 430px);
+  width: auto;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45));
+}
+
+.prop-desk-coffee {
+  position: absolute;
+  top: clamp(8px, 2vh, 26px);
+  right: clamp(10px, 2.4vw, 36px);
+  width: clamp(92px, 14vw, 152px);
+  aspect-ratio: 1 / 1;
+}
+
+.prop-desk-coffee > svg:first-child {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.coffee-steam-svg {
+  position: absolute;
+  left: 16%;
+  top: -22%;
+  width: 68%;
+  height: 62%;
+  pointer-events: none;
+  filter: blur(1.4px);
+}
+
+.coffee-steam {
+  opacity: 0;
+  animation: coffeeSteam 3.2s ease-in-out infinite;
+}
+.coffee-steam.steam-2 { animation-delay: 1.05s; }
+.coffee-steam.steam-3 { animation-delay: 2.1s; }
+
+@keyframes coffeeSteam {
+  0% { opacity: 0; transform: translateY(16px) scaleX(0.85); }
+  25% { opacity: 0.58; }
+  65% { opacity: 0.34; transform: translateY(-10px) scaleX(1.12); }
+  100% { opacity: 0; transform: translateY(-28px) scaleX(1.26); }
+}
+
+.prop-desk-left {
+  position: absolute;
+  left: clamp(6px, 1.8vw, 30px);
+  top: 50%;
+  transform: translateY(-50%);
+  height: clamp(180px, 56vh, 360px);
+  width: auto;
+}
+
+.prop-desk-right-pens {
+  position: absolute;
+  right: clamp(8px, 2.2vw, 34px);
+  bottom: clamp(10px, 3vh, 36px);
+  height: clamp(130px, 36vh, 240px);
+  width: auto;
+}
+
+.prop-paper-left {
+  position: absolute;
+  left: clamp(4px, 1.5vw, 24px);
+  top: 50%;
+  transform: translateY(-50%);
+  height: clamp(170px, 54vh, 340px);
+  width: auto;
+}
+
+.prop-paper-right {
+  position: absolute;
+  right: clamp(4px, 1.5vw, 24px);
+  top: 50%;
+  transform: translateY(-50%);
+  height: clamp(170px, 54vh, 340px);
+  width: auto;
+}
+
+/* --- キャンバス外装シェル（文鎮・掛け軸表装・黒板木枠＆トレー・マステ） --- */
+.free-canvas-shell {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+}
+
+.shell-decor-bunchin,
+.shell-decor-scroll-top,
+.shell-decor-scroll-bottom,
+.shell-decor-chalk-tray,
+.shell-tape {
+  display: none;
+  pointer-events: none;
+}
+
+.free-canvas-board {
+  position: relative;
+  background: #ffffff;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+.free-canvas,
+.free-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.free-canvas { z-index: 2; touch-action: none; cursor: crosshair; }
+.free-fx-canvas { z-index: 3; pointer-events: none; }
+
+/* 習字：半紙＋重厚な鉄製文鎮 */
+.free-scene-stage[data-bg-theme="shodo"] .free-canvas-board {
+  background:
+    radial-gradient(circle at 20% 25%, rgba(160, 130, 80, 0.06), transparent 45%),
+    radial-gradient(circle at 80% 78%, rgba(160, 130, 80, 0.07), transparent 48%),
+    repeating-linear-gradient(90deg, rgba(130, 105, 65, 0.028) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #fdfaf0 0%, #f5eed8 100%);
+  border: 1px solid #d9cbb0;
+  border-radius: 2px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 0 26px rgba(146, 118, 70, 0.14);
+}
+.free-scene-stage[data-bg-theme="shodo"] .shell-decor-bunchin {
+  display: block;
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 72%;
+  max-width: 340px;
+  z-index: 8;
+}
+
+/* 掛け軸：表装フレーム＋掛緒＋八双＋風帯＋軸先 */
+.free-scene-stage[data-bg-theme="scroll"] .free-canvas-shell {
+  padding: 28px 22px 34px;
+  background:
+    repeating-linear-gradient(45deg, rgba(212, 175, 55, 0.14) 0 4px, transparent 4px 12px),
+    repeating-linear-gradient(-45deg, rgba(212, 175, 55, 0.12) 0 4px, transparent 4px 12px),
+    linear-gradient(180deg, #9f8048 0%, #7d6133 100%);
+  border-radius: 4px;
+  box-shadow: 0 18px 42px rgba(48, 32, 12, 0.42), inset 0 0 0 3px #c8a45c;
+  margin-top: 22px;
+}
+.free-scene-stage[data-bg-theme="scroll"] .free-canvas-board {
+  background:
+    repeating-linear-gradient(0deg, rgba(148, 120, 72, 0.025) 0 2px, transparent 2px 5px),
+    linear-gradient(180deg, #fdf8ec 0%, #f5ebd2 100%);
+  border: 3px solid #d4af37;
+  box-shadow: inset 0 0 16px rgba(130, 100, 50, 0.16);
+  border-radius: 1px;
+}
+.free-scene-stage[data-bg-theme="scroll"] .shell-decor-scroll-top {
+  display: block;
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  top: -26px;
+  height: 54px;
+  z-index: 6;
+}
+.scroll-nail {
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle at 35% 35%, #9ca3af, #1f2937);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+}
+.scroll-cord {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 68%;
+  height: 22px;
+  transform: translateX(-50%);
+  border-left: 3px solid #a17a34;
+  border-right: 3px solid #a17a34;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.scroll-hassou {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 20px;
+  height: 11px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #7a582e, #3f2b14);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+}
+.scroll-futai {
+  position: absolute;
+  top: 29px;
+  width: 14px;
+  height: 46px;
+  background: linear-gradient(180deg, #b89143, #8f6b29);
+  border: 1px solid #d9be7a;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.28);
+}
+.scroll-futai.futai-l { left: 16%; }
+.scroll-futai.futai-r { right: 16%; }
+
+.free-scene-stage[data-bg-theme="scroll"] .shell-decor-scroll-bottom {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  left: -18px;
+  right: -18px;
+  bottom: -10px;
+  height: 18px;
+  z-index: 6;
+}
+.scroll-jiku {
+  flex: 1;
+  height: 14px;
+  background: linear-gradient(180deg, #6e4e27 0%, #3d2812 75%, #231609 100%);
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.42);
+}
+.scroll-jikusaki {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #faf3e0, #c8b68e);
+  border: 1px solid #8c7a56;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.36);
+}
+
+/* デスク：A4横の上質コピー用紙 */
+.free-scene-stage[data-bg-theme="desk"] .free-canvas-board {
+  background: linear-gradient(180deg, #ffffff 0%, #faf8f2 100%);
+  border: 1px solid #e7e2d5;
+  border-radius: 2px;
+  box-shadow: 0 12px 30px rgba(56, 34, 14, 0.36), 3px 3px 0 rgba(255, 255, 255, 0.72), 6px 6px 10px rgba(0, 0, 0, 0.16);
+}
+
+/* 黒板：重厚な木枠＋チョーク拭き跡ムラ＋下部トレー＆黒板消し */
+.free-scene-stage[data-bg-theme="chalkboard"] .free-canvas-shell {
+  padding: 16px 16px 0;
+  background: linear-gradient(180deg, #9a6737 0%, #6f451f 100%);
+  border-radius: 8px;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.32), inset 0 0 0 2px #b68452;
+}
+.free-scene-stage[data-bg-theme="chalkboard"] .free-canvas-board {
+  background:
+    radial-gradient(ellipse at 25% 32%, rgba(255, 255, 255, 0.08), transparent 44%),
+    radial-gradient(ellipse at 74% 68%, rgba(255, 255, 255, 0.06), transparent 48%),
+    linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.04) 40%, transparent 56%),
+    linear-gradient(180deg, #1f4c39 0%, #173c2c 100%);
+  border-radius: 2px;
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.38);
+}
+.free-scene-stage[data-bg-theme="chalkboard"] .shell-decor-chalk-tray {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% + 26px);
+  height: 30px;
+  margin-top: 8px;
+  background: linear-gradient(180deg, #a67241 0%, #69411d 100%);
+  border-radius: 0 0 6px 6px;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3), inset 0 2px 3px rgba(255, 235, 200, 0.25);
+}
+.tray-items-svg {
+  height: 28px;
+  width: auto;
+  max-width: 96%;
+  transform: translateY(-4px);
+}
+
+/* 画用紙：凸凹質感＋四隅パステルマスキングテープ */
+.free-scene-stage[data-bg-theme="paper"] .free-canvas-board {
+  background:
+    repeating-radial-gradient(circle at 25% 25%, rgba(160, 145, 118, 0.03) 0 1px, transparent 1px 4px),
+    radial-gradient(circle at 50% 45%, #fffef9 55%, #f6f1e4 100%);
+  border: 1px solid #e6dec9;
+  border-radius: 2px;
+  box-shadow: 0 10px 26px rgba(92, 72, 42, 0.2);
+}
+.free-scene-stage[data-bg-theme="paper"] .shell-tape {
+  display: block;
+  position: absolute;
+  width: 56px;
+  height: 18px;
+  opacity: 0.82;
+  z-index: 8;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+.shell-tape.tape-tl { top: -4px; left: -14px; background: #fca5a5; transform: rotate(-34deg); }
+.shell-tape.tape-tr { top: -4px; right: -14px; background: #fde68a; transform: rotate(34deg); }
+.shell-tape.tape-bl { bottom: -4px; left: -14px; background: #93c5fd; transform: rotate(32deg); }
+.shell-tape.tape-br { bottom: -4px; right: -14px; background: #86efac; transform: rotate(-32deg); }
+
+/* --- 下部コンパクトツールバー --- */
+.free-fs-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border-top: 1.5px solid rgba(15, 23, 42, 0.12);
+  flex-shrink: 0;
+  z-index: 20;
+  flex-wrap: wrap;
+}
+
+.free-chalk-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #1e4635;
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.free-fs-effect-select {
+  width: auto;
+  min-width: 146px;
+  padding: 6px 28px 6px 10px;
+  font-size: 12.5px;
 }
 
 .free-color-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  align-items: center;
+  gap: 6px;
 }
 
 .free-color-dot {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   border: 2.5px solid #ffffff;
-  box-shadow: 0 0 0 1.5px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 0 0 1.5px rgba(15, 23, 42, 0.28);
   cursor: pointer;
   padding: 0;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
 .free-color-dot.is-selected {
-  transform: scale(1.12);
+  transform: scale(1.16);
   box-shadow: 0 0 0 3px var(--primary);
 }
 
 .free-color-dot.is-rainbow {
   background: conic-gradient(from 0deg, #ff3b6b, #ff7a1a, #f5b800, #22c55e, #0ea5e9, #6366f1, #a855f7, #ff3b6b);
-}
-
-.free-save-msg {
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: 9px;
-  background: #ecfdf5;
-  border: 1px solid #86efac;
-  color: #166534;
-  font-size: 12px;
-  font-weight: 800;
 }
 
 /* 漢字ピッカーモーダル */
@@ -536,5 +1177,32 @@
 @media (max-width: 820px) {
   .tracing-layout { grid-template-columns: 1fr; }
   .tracing-stage-frame { max-width: 340px; }
-  .free-bg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .free-bg-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prop-shodo-left,
+  .prop-shodo-right,
+  .prop-desk-left,
+  .prop-desk-right-pens,
+  .prop-paper-left,
+  .prop-paper-right {
+    opacity: 0.72;
+    transform: translateY(-50%) scale(0.72);
+  }
+  .prop-shodo-left { transform-origin: left center; }
+  .prop-shodo-right { transform-origin: right center; }
+  .prop-paper-left { transform-origin: left center; }
+  .prop-paper-right { transform-origin: right center; }
+  .prop-desk-left { transform-origin: left center; }
+  .prop-desk-right-pens { transform-origin: right bottom; transform: scale(0.72); }
+}
+
+@media (max-width: 520px) {
+  .free-bg-picker-grid { grid-template-columns: 1fr; }
+  .prop-shodo-left,
+  .prop-shodo-right,
+  .prop-desk-left,
+  .prop-desk-right-pens,
+  .prop-paper-left,
+  .prop-paper-right {
+    display: none !important;
+  }
 }

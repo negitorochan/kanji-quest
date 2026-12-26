@@ -386,14 +386,14 @@
 
   const TRACING_GALLERY_MAX = 30;
 
-  // 自由練習モード用背景テーマ（6種）
+  // 自由練習モード用背景テーマ（6種・比率＆推奨筆タイプ・チョーク限定指定付き）
   const TRACING_BG_THEMES = [
-    { id: "default", icon: "📝", labelTpl: "デフォルト" },
-    { id: "shodo", icon: "🖌️", labelTpl: "しゅうじ（{半紙|はんし}）" },
-    { id: "scroll", icon: "🏮", labelTpl: "かけじく" },
-    { id: "desk", icon: "🪵", labelTpl: "デスクのうえ" },
-    { id: "chalkboard", icon: "🏫", labelTpl: "{黒板|こくばん}" },
-    { id: "paper", icon: "🖼️", labelTpl: "{画用紙|がようし}" }
+    { id: "shodo", icon: "🖌️", labelTpl: "しゅうじ", subTpl: "たて・{半紙|はんし}", aspectW: 3, aspectH: 4, defaultPenStyle: "brush", defaultColor: "ink" },
+    { id: "scroll", icon: "🏮", labelTpl: "かけじく", subTpl: "たてなが・そのまま{書|か}ける", aspectW: 9, aspectH: 16, defaultPenStyle: "brush", defaultColor: "ink" },
+    { id: "desk", icon: "🪵", labelTpl: "デスクのうえ", subTpl: "A4よこ・コーヒーと{筆記用具|ひっきようぐ}", aspectW: 297, aspectH: 210, defaultPenStyle: "pen", defaultColor: "ink" },
+    { id: "chalkboard", icon: "🏫", labelTpl: "{黒板|こくばん}", subTpl: "よこなが・チョークせんよう", aspectW: 16, aspectH: 9, chalkOnly: true, defaultPenStyle: "chalk", defaultColor: "white" },
+    { id: "paper", icon: "🖼️", labelTpl: "{画用紙|がようし}", subTpl: "よこ・おえかき", aspectW: 4, aspectH: 3, defaultPenStyle: "pen", defaultColor: "crimson" },
+    { id: "default", icon: "📝", labelTpl: "シンプル", subTpl: "よこ・しろいボード", aspectW: 4, aspectH: 3, defaultPenStyle: "pen", defaultColor: "ink" }
   ];
 
   // 白い手書きマス上で読みやすい基本7色＋七色の「虹色」パレット定義（1学年下ルール対応テンプレート）
@@ -551,7 +551,20 @@
       isLight: true
     }
   ]);
-  const VALID_PEN_COLOR_IDS = FREE_PEN_COLOR_OPTIONS.map((o) => o.id);
+  // 黒板専用チョークパレット（8色：パステル調で深緑の黒板に映える色）
+  const FREE_CHALK_COLOR_OPTIONS = [
+    { id: "white", labelTpl: "{白|しろ}", swatch: "#f4f6f4", isLight: true },
+    { id: "yellow", labelTpl: "{黄|き}いろ", swatch: "#fef08a", isLight: true },
+    { id: "pink", labelTpl: "ピンク", swatch: "#fda4af", isLight: true },
+    { id: "sky", labelTpl: "{水色|みずいろ}", swatch: "#7dd3fc", isLight: true },
+    { id: "mint", labelTpl: "{黄緑|きみどり}", swatch: "#86efac", isLight: true },
+    { id: "orange", labelTpl: "オレンジ", swatch: "#fdba74", isLight: true },
+    { id: "crimson", labelTpl: "{赤|あか}", swatch: "#fca5a5", isLight: true },
+    { id: "rainbow", labelTpl: "{虹色|にじいろ}", isRainbow: true, swatch: "conic-gradient(from 0deg, #ff3b6b, #ff7a1a, #f5b800, #22c55e, #0ea5e9, #6366f1, #a855f7, #ff3b6b)" }
+  ];
+  const VALID_PEN_COLOR_IDS = Array.from(new Set(
+    FREE_PEN_COLOR_OPTIONS.map((o) => o.id).concat(FREE_CHALK_COLOR_OPTIONS.map((o) => o.id))
+  ));
 
   function normalizePenEffect(id) {
     return VALID_PEN_EFFECT_IDS.includes(id) ? id : "none";
@@ -896,7 +909,9 @@
     tracingGridVisible: true, // 十字ガイド線表示
     tracingHintVisible: true, // 書き順番号＆次画ガイド表示
     tracingBgTheme: "default", // 自由練習の背景テーマ（6種）
-    tracingStampEnabled: false, // 落款ハンコ（自由練習）
+    tracingFreeStep: "picker", // 自由練習ステップ（"picker" | "canvas"）
+    tracingFreePenStyle: "pen", // 自由練習の筆タイプ（"pen" | "brush" | "chalk"）
+    tracingFreeColor: "ink", // 自由練習の色
     tracingFreeWidthScale: 1.0, // 自由練習の太さ倍率（0.7 / 1.0 / 1.45）
     activeSettingsTab: "font", // 設定モーダル選択中タブ（"font" | "pen" | "effect" | "sound" | "parent"）
     settingsSingleMode: false, // ホームの筆設定フッターからの個別飛び出し表示か
@@ -1063,6 +1078,7 @@
     PEN_COLOR_STORAGE_KEY,
     PEN_COLOR_OPTIONS,
     FREE_PEN_COLOR_OPTIONS,
+    FREE_CHALK_COLOR_OPTIONS,
     PEN_EFFECT_STORAGE_KEY,
     PEN_EFFECT_OPTIONS,
     TRACING_SCORES_STORAGE_KEY,

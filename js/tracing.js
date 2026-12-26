@@ -14,7 +14,8 @@
   let animStartMs = 0;
   let lastResultScore = null;
   let tracingChecked = false;
-  let freePrevColorBeforeChalk = "ink";
+  let freeResizeBound = false;
+  let freeResizeTimer = null;
   let currentZoomArtId = null;
   let tracingBound = false;
 
@@ -570,50 +571,58 @@
     animRafId = requestAnimationFrame(step);
   }
 
-  // ---------- 自由練習モード：背景テーマ描画＆作品保存 ----------
-  function drawBackgroundOnExportCanvas(ctx, size, themeId) {
+  // ---------- 自由練習モード：テーマメタ・比率計算・背景描画＆作品保存 ----------
+  function getThemeMeta(themeId) {
+    const list = KQ.TRACING_BG_THEMES || [];
+    return list.find((t) => t.id === themeId) || list[0] || {
+      id: "default", icon: "📝", labelTpl: "シンプル", subTpl: "", aspectW: 4, aspectH: 3, defaultPenStyle: "pen", defaultColor: "ink"
+    };
+  }
+
+  function isValidThemeId(id) {
+    return Boolean(id && (KQ.TRACING_BG_THEMES || []).some((t) => t.id === id));
+  }
+
+  function drawBackgroundOnExportCanvas(ctx, w, h, themeId) {
+    const padX = Math.max(12, Math.round(w * 0.04));
+    const padY = Math.max(12, Math.round(h * 0.04));
     if (themeId === "shodo") {
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(0, 0, size, size);
-      ctx.fillStyle = "#fbf7ec";
-      ctx.fillRect(18, 18, size - 36, size - 36);
-      // 文鎮バー
+      ctx.fillStyle = "#182232";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#faf5e6";
+      ctx.fillRect(padX, padY, w - padX * 2, h - padY * 2);
+      // 重厚な鉄製文鎮
       ctx.fillStyle = "#111827";
-      ctx.fillRect(size * 0.22, 24, size * 0.56, 10);
+      ctx.fillRect(w * 0.18, padY + 8, w * 0.64, Math.max(10, Math.round(h * 0.025)));
     } else if (themeId === "scroll") {
       ctx.fillStyle = "#8c6d3f";
-      ctx.fillRect(0, 0, size, size);
+      ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = "#c9a66b";
-      ctx.fillRect(0, 12, size, 16);
-      ctx.fillRect(0, size - 28, size, 16);
+      ctx.fillRect(0, 0, w, padY + 12);
+      ctx.fillRect(0, h - padY - 14, w, padY + 14);
       ctx.fillStyle = "#fdf8ea";
-      ctx.fillRect(26, 28, size - 52, size - 56);
+      ctx.fillRect(padX, padY + 12, w - padX * 2, h - padY * 2 - 26);
+      ctx.strokeStyle = "#d4af37";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(padX, padY + 12, w - padX * 2, h - padY * 2 - 26);
     } else if (themeId === "desk") {
-      ctx.fillStyle = "#b08968";
-      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = "#ad8050";
+      ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(22, 22, size - 44, size - 44);
-      ctx.strokeStyle = "rgba(37, 99, 235, 0.12)";
-      ctx.lineWidth = 1;
-      for (let y = 54; y < size - 28; y += 28) {
-        ctx.beginPath();
-        ctx.moveTo(32, y);
-        ctx.lineTo(size - 32, y);
-        ctx.stroke();
-      }
+      ctx.fillRect(padX, padY, w - padX * 2, h - padY * 2);
     } else if (themeId === "chalkboard") {
-      ctx.fillStyle = "#8b5a2b";
-      ctx.fillRect(0, 0, size, size);
-      ctx.fillStyle = "#1e4635";
-      ctx.fillRect(14, 14, size - 28, size - 28);
+      ctx.fillStyle = "#7c4d25";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#1b4332";
+      ctx.fillRect(padX, padY, w - padX * 2, h - padY * 2);
     } else if (themeId === "paper") {
-      ctx.fillStyle = "#f4f1ea";
-      ctx.fillRect(0, 0, size, size);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(10, 10, size - 20, size - 20);
+      ctx.fillStyle = "#f2e3c8";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#fffef9";
+      ctx.fillRect(padX, padY, w - padX * 2, h - padY * 2);
     } else {
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, size, size);
+      ctx.fillRect(0, 0, w, h);
     }
   }
 
@@ -621,30 +630,31 @@
     if (!tracingPad || !tracingPad.hasInk()) return { ok: false, reason: "empty" };
     const defaultTitle = KQ.formatForGrade(`さくひん ${tracingStore.gallery.length + 1}`);
     const title = String(customTitle || "").trim() || defaultTitle;
-    const themeId = KQ.state.tracingBgTheme || "default";
-    const stamp = Boolean(KQ.state.tracingStampEnabled);
+    const meta = getThemeMeta(KQ.state.tracingBgTheme);
+    const themeId = meta.id;
+    const aspect = (meta.aspectW || 4) / Math.max(1, meta.aspectH || 3);
+    const LONG_SIDE = 640;
+    const outW = aspect >= 1 ? LONG_SIDE : Math.max(240, Math.round(LONG_SIDE * aspect));
+    const outH = aspect >= 1 ? Math.max(240, Math.round(LONG_SIDE / aspect)) : LONG_SIDE;
 
     let dataUrl = "";
     try {
-      const SIZE = 360;
       const out = document.createElement("canvas");
       if (out && typeof out.getContext === "function") {
-        out.width = SIZE;
-        out.height = SIZE;
+        out.width = outW;
+        out.height = outH;
         const oCtx = out.getContext("2d");
-        drawBackgroundOnExportCanvas(oCtx, SIZE, themeId);
+        drawBackgroundOnExportCanvas(oCtx, outW, outH, themeId);
+        const padX = Math.max(12, Math.round(outW * 0.04));
+        const padY = Math.max(12, Math.round(outH * 0.04));
+        const drawX = padX;
+        const drawY = themeId === "scroll" ? padY + 12 : padY;
+        const drawW = themeId === "default" ? outW : outW - padX * 2;
+        const drawH = themeId === "scroll" ? outH - padY * 2 - 26 : (themeId === "default" ? outH : outH - padY * 2);
         if (typeof tracingPad.renderToContext === "function") {
-          tracingPad.renderToContext(oCtx, SIZE, SIZE);
-        }
-        if (stamp) {
           oCtx.save();
-          oCtx.fillStyle = "#dc2626";
-          oCtx.fillRect(SIZE - 54, SIZE - 54, 30, 30);
-          oCtx.fillStyle = "#ffffff";
-          oCtx.font = '800 18px "Yuji Syuku", "Klee One", serif';
-          oCtx.textAlign = "center";
-          oCtx.textBaseline = "middle";
-          oCtx.fillText("作", SIZE - 39, SIZE - 38);
+          if (typeof oCtx.translate === "function") oCtx.translate(themeId === "default" ? 0 : drawX, themeId === "default" ? 0 : drawY);
+          tracingPad.renderToContext(oCtx, drawW, drawH);
           oCtx.restore();
         }
         dataUrl = typeof out.toDataURL === "function" ? out.toDataURL("image/png") : "";
@@ -659,7 +669,6 @@
       id: `art_${nowMs}_${++tracingStore.seq}`,
       title,
       bgTheme: themeId,
-      stamp,
       dataUrl,
       createdAt: KQ.formatDateTime(new Date(nowMs)),
       createdAtMs: nowMs
@@ -670,7 +679,7 @@
     return { ok: true, item };
   }
 
-  // トグルスイッチの見た目・ARIA・ON/OFFラベルをまとめて同期する
+  // ---------- 画面UI同期＆パッド生成 ----------
   function syncToggleSwitch(btn, isOn) {
     if (!btn) return;
     const on = Boolean(isOn);
@@ -680,33 +689,190 @@
     if (lbl) lbl.textContent = on ? "ON" : "OFF";
   }
 
-  // ---------- 画面UI同期＆パッド生成 ----------
-  function syncTracingStageUI() {
-    const isFree = KQ.state.tracingSubMode === "free";
-    const ch = KQ.state.tracingChar || "";
-    const theme = isFree ? (KQ.state.tracingBgTheme || "default") : "default";
+  function renderFreeColorPalette() {
+    const row = KQ.el.freeColorRow;
+    if (!row) return;
+    const meta = getThemeMeta(KQ.state.tracingBgTheme);
+    const palette = meta.chalkOnly ? (KQ.FREE_CHALK_COLOR_OPTIONS || []) : (KQ.FREE_PEN_COLOR_OPTIONS || []);
+    const activeColor = KQ.state.tracingFreeColor;
+    row.innerHTML = palette.map((opt) => {
+      const sel = opt.id === activeColor;
+      const bgStyle = opt.isRainbow ? "" : `style="background:${KQ.escapeHtml(opt.swatch)};"`;
+      const cls = `free-color-dot${opt.isRainbow ? " is-rainbow" : ""}${sel ? " is-selected" : ""}`;
+      return `<button type="button" class="${cls}" data-free-color="${KQ.escapeHtml(opt.id)}" aria-label="${KQ.escapeHtml(KQ.formatForGrade(opt.labelTpl))}" aria-checked="${String(sel)}" ${bgStyle}></button>`;
+    }).join("");
+    if (typeof row.querySelectorAll === "function") {
+      row.querySelectorAll("[data-free-color]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          KQ.state.tracingFreeColor = btn.dataset.freeColor || (meta.chalkOnly ? "white" : "ink");
+          if (tracingPad && typeof tracingPad.setPenColor === "function") {
+            tracingPad.setPenColor(KQ.state.tracingFreeColor);
+          }
+          if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
+          syncFreeToolbarUI();
+        });
+      });
+    }
+  }
 
+  function setFreePenStyle(nextStyle) {
+    const meta = getThemeMeta(KQ.state.tracingBgTheme);
+    if (meta.chalkOnly) {
+      KQ.state.tracingFreePenStyle = "chalk";
+      if (tracingPad && typeof tracingPad.setPenStyle === "function") {
+        tracingPad.setPenStyle("chalk");
+      }
+      syncFreeToolbarUI();
+      return "chalk";
+    }
+    const normalized = nextStyle === "brush" ? "brush" : "pen";
+    KQ.state.tracingFreePenStyle = normalized;
+    if (tracingPad && typeof tracingPad.setPenStyle === "function") {
+      tracingPad.setPenStyle(normalized);
+    }
+    if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
+    syncFreeToolbarUI();
+    return normalized;
+  }
+
+  function syncFreeToolbarUI() {
+    const meta = getThemeMeta(KQ.state.tracingBgTheme);
+    const isChalk = Boolean(meta.chalkOnly);
+    if (isChalk) {
+      KQ.state.tracingFreePenStyle = "chalk";
+    } else if (KQ.state.tracingFreePenStyle === "chalk") {
+      KQ.state.tracingFreePenStyle = meta.defaultPenStyle || "pen";
+    }
+
+    if (KQ.el.freeSceneStage) KQ.el.freeSceneStage.dataset.bgTheme = meta.id;
+    if (KQ.el.freeSceneTitle) {
+      const ratioLabel = meta.id === "desk" ? "A4よこ" : `${meta.aspectW}:${meta.aspectH}`;
+      KQ.el.freeSceneTitle.textContent = `${meta.icon} ${KQ.formatForGrade(meta.labelTpl)}（${ratioLabel}）`;
+    }
+    if (KQ.el.freePenStyleGroup) KQ.el.freePenStyleGroup.classList.toggle("hidden", isChalk);
+    if (KQ.el.freeChalkLockBadge) KQ.el.freeChalkLockBadge.classList.toggle("hidden", !isChalk);
+
+    if (KQ.el.freePenStyleButtons) {
+      KQ.el.freePenStyleButtons.forEach((b) => {
+        const active = b.dataset.freePenStyle === KQ.state.tracingFreePenStyle;
+        b.classList.toggle("is-selected", active);
+        b.setAttribute("aria-checked", String(active));
+      });
+    }
+    if (KQ.el.freeWidthButtons) {
+      KQ.el.freeWidthButtons.forEach((b) => {
+        const active = Math.abs(Number(b.dataset.freeWidth) - KQ.state.tracingFreeWidthScale) < 0.05;
+        b.classList.toggle("is-selected", active);
+        b.setAttribute("aria-checked", String(active));
+      });
+    }
+    renderFreeColorPalette();
+    if (KQ.el.freeEffectSelect) {
+      KQ.el.freeEffectSelect.value = KQ.state.penEffect || "none";
+    }
+    const cnt = tracingPad ? tracingPad.getStrokeCount() : 0;
+    if (KQ.el.freeUndoBtn) KQ.el.freeUndoBtn.disabled = cnt === 0;
+    if (KQ.el.freeClearBtn) KQ.el.freeClearBtn.disabled = cnt === 0;
+    if (KQ.el.freeSaveArtBtn) KQ.el.freeSaveArtBtn.disabled = cnt === 0;
+  }
+
+  // ステージ空き領域からテーマ比率に厳密一致するキャンバスボード寸法を計算して適用
+  function fitFreeCanvasBoard() {
+    const board = KQ.el.freeCanvasBoard;
+    const stage = KQ.el.freeSceneStage;
+    if (!board || !stage) return;
+    const meta = getThemeMeta(KQ.state.tracingBgTheme);
+    const aspect = (meta.aspectW || 4) / Math.max(1, meta.aspectH || 3);
+    const rect = typeof stage.getBoundingClientRect === "function" ? stage.getBoundingClientRect() : null;
+    const rawW = (rect && rect.width) || (typeof window !== "undefined" ? window.innerWidth : 900) || 900;
+    const rawH = (rect && rect.height) || (typeof window !== "undefined" ? window.innerHeight - 140 : 600) || 600;
+
+    // テーマごとの周辺小物・額縁・トレー分の安全余白
+    let marginX = 48;
+    let marginY = 32;
+    if (rawW >= 820) {
+      if (meta.id === "shodo") { marginX = Math.min(320, rawW * 0.28); marginY = 36; }
+      else if (meta.id === "scroll") { marginX = 96; marginY = 122; }
+      else if (meta.id === "desk") { marginX = Math.min(300, rawW * 0.26); marginY = 48; }
+      else if (meta.id === "chalkboard") { marginX = 64; marginY = 92; }
+      else if (meta.id === "paper") { marginX = Math.min(280, rawW * 0.25); marginY = 44; }
+    } else if (rawW >= 520) {
+      if (meta.id === "scroll") { marginX = 72; marginY = 112; }
+      else if (meta.id === "chalkboard") { marginX = 44; marginY = 82; }
+      else { marginX = Math.min(180, rawW * 0.22); marginY = 40; }
+    } else {
+      marginX = meta.id === "scroll" ? 56 : 24;
+      marginY = meta.id === "scroll" ? 108 : (meta.id === "chalkboard" ? 76 : 28);
+    }
+
+    const availW = Math.max(160, rawW - marginX);
+    const availH = Math.max(160, rawH - marginY);
+    let targetW = availW;
+    let targetH = targetW / aspect;
+    if (targetH > availH) {
+      targetH = availH;
+      targetW = targetH * aspect;
+    }
+    board.style.width = `${Math.round(targetW)}px`;
+    board.style.height = `${Math.round(targetH)}px`;
+    if (tracingPad && typeof tracingPad.resize === "function") {
+      tracingPad.resize();
+    }
+  }
+
+  function handleFreeWindowResize() {
+    if (KQ.state.tracingSubMode !== "free" || KQ.state.tracingFreeStep !== "canvas") return;
+    if (freeResizeTimer) clearTimeout(freeResizeTimer);
+    freeResizeTimer = setTimeout(() => {
+      fitFreeCanvasBoard();
+    }, 60);
+  }
+
+  function bindFreeResizeListener() {
+    if (freeResizeBound || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    freeResizeBound = true;
+    window.addEventListener("resize", handleFreeWindowResize);
+  }
+
+  function unbindFreeResizeListener() {
+    if (!freeResizeBound || typeof window === "undefined" || typeof window.removeEventListener !== "function") return;
+    freeResizeBound = false;
+    if (freeResizeTimer) {
+      clearTimeout(freeResizeTimer);
+      freeResizeTimer = null;
+    }
+    window.removeEventListener("resize", handleFreeWindowResize);
+  }
+
+  function setTracingSubView(activeView) {
+    if (KQ.el.tracingPracticeView) KQ.el.tracingPracticeView.classList.toggle("hidden", activeView !== "practice");
+    if (KQ.el.freeBgPickerView) KQ.el.freeBgPickerView.classList.toggle("hidden", activeView !== "picker");
+    if (KQ.el.freeFullscreenView) KQ.el.freeFullscreenView.classList.toggle("hidden", activeView !== "fullscreen");
+    if (typeof document !== "undefined" && document.body && document.body.classList) {
+      document.body.classList.toggle("is-free-fullscreen", activeView === "fullscreen");
+    }
+  }
+
+  function syncTracingStageUI() {
+    if (KQ.state.tracingSubMode === "free") {
+      if (KQ.state.tracingFreeStep === "canvas") syncFreeToolbarUI();
+      return;
+    }
+    const ch = KQ.state.tracingChar || "";
     if (KQ.el.tracingStageFrame) {
-      KQ.el.tracingStageFrame.dataset.bgTheme = theme;
-      KQ.el.tracingStageFrame.classList.toggle("is-free-mode", isFree);
-      KQ.el.tracingStageFrame.classList.toggle("is-grid-hidden", isFree || !KQ.state.tracingGridVisible);
+      KQ.el.tracingStageFrame.dataset.bgTheme = "default";
+      KQ.el.tracingStageFrame.classList.remove("is-free-mode");
+      KQ.el.tracingStageFrame.classList.toggle("is-grid-hidden", !KQ.state.tracingGridVisible);
     }
     if (KQ.el.tracingModelChar) {
-      KQ.el.tracingModelChar.textContent = isFree ? "" : ch;
-      KQ.el.tracingModelChar.dataset.opacity = (!isFree && KQ.state.tracingModelVisible) ? "strong" : "none";
+      KQ.el.tracingModelChar.textContent = ch;
+      KQ.el.tracingModelChar.dataset.opacity = KQ.state.tracingModelVisible ? "strong" : "none";
     }
-    if (KQ.el.tracingStampSeal) {
-      KQ.el.tracingStampSeal.classList.toggle("hidden", !(isFree && KQ.state.tracingStampEnabled));
-    }
-    if (KQ.el.tracingPracticePanel) KQ.el.tracingPracticePanel.classList.toggle("hidden", isFree);
-    if (KQ.el.tracingFreePanel) KQ.el.tracingFreePanel.classList.toggle("hidden", !isFree);
     if (KQ.el.tracingModeTitle) {
-      KQ.el.tracingModeTitle.textContent = isFree
-        ? KQ.formatForGrade("🎨 じゆう{練習|れんしゅう}")
-        : KQ.formatForGrade("✨ なぞり{練習|れんしゅう}");
+      KQ.el.tracingModeTitle.textContent = KQ.formatForGrade("✨ なぞり{練習|れんしゅう}");
     }
 
-    if (!isFree && ch) {
+    if (ch) {
       const info = findKanjiInfoForChar(ch);
       const best = tracingStore.scores[ch] || 0;
       const order = getStrokeOrderForChar(ch);
@@ -735,54 +901,16 @@
       syncToggleSwitch(KQ.el.tracingGridToggle, KQ.state.tracingGridVisible);
     }
 
-    if (isFree) {
-      if (KQ.el.tracingBgButtons) {
-        KQ.el.tracingBgButtons.forEach((b) => {
-          const active = b.dataset.bgTheme === theme;
-          b.classList.toggle("is-selected", active);
-          b.setAttribute("aria-checked", String(active));
-        });
-      }
-      if (KQ.el.freePenStyleButtons) {
-        KQ.el.freePenStyleButtons.forEach((b) => {
-          const active = b.dataset.freePenStyle === KQ.state.penStyle;
-          b.classList.toggle("is-selected", active);
-          b.setAttribute("aria-checked", String(active));
-        });
-      }
-      if (KQ.el.freeWidthButtons) {
-        KQ.el.freeWidthButtons.forEach((b) => {
-          const active = Math.abs(Number(b.dataset.freeWidth) - KQ.state.tracingFreeWidthScale) < 0.05;
-          b.classList.toggle("is-selected", active);
-          b.setAttribute("aria-checked", String(active));
-        });
-      }
-      if (KQ.el.freeColorButtons) {
-        KQ.el.freeColorButtons.forEach((b) => {
-          const active = b.dataset.freeColor === KQ.state.penColor;
-          b.classList.toggle("is-selected", active);
-          b.setAttribute("aria-checked", String(active));
-        });
-      }
-      if (KQ.el.freeEffectSelect) {
-        KQ.el.freeEffectSelect.value = KQ.state.penEffect || "none";
-      }
-      syncToggleSwitch(KQ.el.tracingStampToggle, KQ.state.tracingStampEnabled);
-    }
-
     const cnt = tracingPad ? tracingPad.getStrokeCount() : 0;
-    const locked = !isFree && tracingChecked;
+    const locked = tracingChecked;
     if (KQ.el.tracingStrokeCountBadge) {
       KQ.el.tracingStrokeCountBadge.textContent = KQ.formatForGrade(`${cnt}{画|かく}`);
     }
     if (KQ.el.tracingUndoBtn) KQ.el.tracingUndoBtn.disabled = locked || cnt === 0;
     if (KQ.el.tracingClearBtn) KQ.el.tracingClearBtn.disabled = locked || cnt === 0;
-    if (KQ.el.tracingSaveArtBtn) KQ.el.tracingSaveArtBtn.disabled = cnt === 0;
     if (KQ.el.tracingCheckBtn) {
       KQ.el.tracingCheckBtn.disabled = locked;
-      KQ.el.tracingCheckBtn.textContent = locked
-        ? "✅ チェックずみ"
-        : "✨ できた！";
+      KQ.el.tracingCheckBtn.textContent = locked ? "✅ チェックずみ" : "✨ できた！";
     }
     if (KQ.el.tracingNextRandomBtn) {
       KQ.el.tracingNextRandomBtn.classList.toggle("primary-btn-sm", locked);
@@ -804,19 +932,20 @@
 
   function setupTracingPad() {
     destroyTracingPad();
-    const cv = KQ.el.tracingCanvas;
-    if (!cv || !KQ.HW || typeof KQ.HW.createPad !== "function") return;
     const isFree = KQ.state.tracingSubMode === "free";
+    const cv = isFree ? KQ.el.freeCanvas : KQ.el.tracingCanvas;
+    const fxCv = isFree ? KQ.el.freeFxCanvas : KQ.el.tracingFxCanvas;
+    if (!cv || !KQ.HW || typeof KQ.HW.createPad !== "function") return;
     tracingPad = KQ.HW.createPad(cv, {
-      fxCanvas: KQ.el.tracingFxCanvas || null,
-      penStyle: KQ.state.penStyle,
-      penColor: KQ.state.penColor,
+      fxCanvas: fxCv || null,
+      penStyle: isFree ? KQ.state.tracingFreePenStyle : KQ.state.penStyle,
+      penColor: isFree ? KQ.state.tracingFreeColor : KQ.state.penColor,
       penEffect: KQ.state.penEffect,
       strokeWidthScale: isFree ? KQ.state.tracingFreeWidthScale : 1.0,
       perStrokeStyle: isFree,
-      onStrokeStart() {
+      onStrokeStart(info) {
         stopStrokeOrderAnimation();
-        if (KQ.pencilSfx && typeof KQ.pencilSfx.start === "function") KQ.pencilSfx.start();
+        if (KQ.pencilSfx && typeof KQ.pencilSfx.start === "function") KQ.pencilSfx.start(info);
       },
       onStrokeMove(info) {
         if (KQ.pencilSfx && typeof KQ.pencilSfx.move === "function") KQ.pencilSfx.move(info);
@@ -825,22 +954,28 @@
         if (KQ.pencilSfx && typeof KQ.pencilSfx.stop === "function") KQ.pencilSfx.stop(info);
       },
       onChange(count) {
-        const locked = KQ.state.tracingSubMode !== "free" && tracingChecked;
+        if (isFree) {
+          if (KQ.el.freeUndoBtn) KQ.el.freeUndoBtn.disabled = count === 0;
+          if (KQ.el.freeClearBtn) KQ.el.freeClearBtn.disabled = count === 0;
+          if (KQ.el.freeSaveArtBtn) KQ.el.freeSaveArtBtn.disabled = count === 0;
+          return;
+        }
+        const locked = tracingChecked;
         if (KQ.el.tracingStrokeCountBadge) {
           KQ.el.tracingStrokeCountBadge.textContent = KQ.formatForGrade(`${count}{画|かく}`);
         }
         if (KQ.el.tracingUndoBtn) KQ.el.tracingUndoBtn.disabled = locked || count === 0;
         if (KQ.el.tracingClearBtn) KQ.el.tracingClearBtn.disabled = locked || count === 0;
-        if (KQ.el.tracingSaveArtBtn) KQ.el.tracingSaveArtBtn.disabled = count === 0;
         renderTracingGuideOverlay(count);
       }
     });
     if (typeof requestAnimationFrame === "function") {
       requestAnimationFrame(() => {
+        if (isFree) fitFreeCanvasBoard();
         if (tracingPad) tracingPad.resize();
-        renderTracingGuideOverlay(tracingPad ? tracingPad.getStrokeCount() : 0);
+        if (!isFree) renderTracingGuideOverlay(tracingPad ? tracingPad.getStrokeCount() : 0);
       });
-    } else {
+    } else if (!isFree) {
       renderTracingGuideOverlay(0);
     }
   }
@@ -915,16 +1050,57 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  function startTracingMode(subMode, specificChar, opts) {
+  function showFreeBgPicker(opts) {
+    KQ.state.tracingSubMode = "free";
+    KQ.state.tracingFreeStep = "picker";
+    KQ.state.tracingChar = "";
+    unbindFreeResizeListener();
+    destroyTracingPad();
+    if (document && document.body) document.body.dataset.learningMode = "tracing";
+    if (!(opts && opts.silent) && KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
+    if (typeof KQ.switchScreen === "function") KQ.switchScreen("tracing");
+    setTracingSubView("picker");
+  }
+
+  function openFreeCanvas(themeId, opts) {
+    const meta = getThemeMeta(themeId);
+    KQ.state.tracingSubMode = "free";
+    KQ.state.tracingBgTheme = meta.id;
+    KQ.state.tracingFreeStep = "canvas";
+    KQ.state.tracingChar = "";
+    // テーマに応じた初期筆タイプ＆色（黒板はチョーク専用に強制固定）
+    KQ.state.tracingFreePenStyle = meta.chalkOnly ? "chalk" : (meta.defaultPenStyle || "pen");
+    KQ.state.tracingFreeColor = meta.defaultColor || (meta.chalkOnly ? "white" : "ink");
+    KQ.state.tracingFreeWidthScale = 1.0;
+
+    if (document && document.body) document.body.dataset.learningMode = "tracing";
+    if (!(opts && opts.silent) && KQ.sfx && typeof KQ.sfx.start === "function") KQ.sfx.start();
+    if (typeof KQ.switchScreen === "function") KQ.switchScreen("tracing");
+    setTracingSubView("fullscreen");
+    syncFreeToolbarUI();
+    fitFreeCanvasBoard();
+    setupTracingPad();
+    bindFreeResizeListener();
+  }
+
+  function startTracingMode(subMode, specificCharOrTheme, opts) {
     const mode = ["pick", "random", "weak", "free"].includes(subMode) ? subMode : (KQ.state.tracingSubMode || "pick");
     KQ.state.tracingSubMode = mode;
-    if (mode === "pick" && !specificChar) {
+    if (mode === "free") {
+      if (isValidThemeId(specificCharOrTheme)) {
+        openFreeCanvas(specificCharOrTheme, opts);
+      } else {
+        showFreeBgPicker(opts);
+      }
+      return;
+    }
+    if (mode === "pick" && !specificCharOrTheme) {
       openTracingKanjiPicker();
       return;
     }
     if (mode === "weak") {
       const weak = getWeakKanjiListForActiveGrade();
-      if (weak.length === 0 && !specificChar) {
+      if (weak.length === 0 && !specificCharOrTheme) {
         updateTracingStartUI();
         if (KQ.el.tracingEmptyNotice) {
           KQ.el.tracingEmptyNotice.textContent = KQ.formatForGrade("いま「にがて」な{漢字|かんじ}はありません！ほかのモードをえらんでね。");
@@ -934,17 +1110,13 @@
         return;
       }
     }
-    if (mode === "free") {
-      KQ.state.tracingChar = "";
-    } else if (specificChar) {
-      KQ.state.tracingChar = specificChar;
-    } else {
-      KQ.state.tracingChar = pickRandomCharForTracing();
-    }
+    KQ.state.tracingChar = specificCharOrTheme || pickRandomCharForTracing();
 
+    unbindFreeResizeListener();
     if (document && document.body) document.body.dataset.learningMode = "tracing";
     if (!(opts && opts.silent) && KQ.sfx && typeof KQ.sfx.start === "function") KQ.sfx.start();
     if (typeof KQ.switchScreen === "function") KQ.switchScreen("tracing");
+    setTracingSubView("practice");
     clearTracingResultBox();
     setupTracingPad();
     syncTracingStageUI();
@@ -952,6 +1124,10 @@
   }
 
   function cleanupTracingScreen() {
+    unbindFreeResizeListener();
+    if (typeof document !== "undefined" && document.body && document.body.classList) {
+      document.body.classList.remove("is-free-fullscreen");
+    }
     destroyTracingPad();
   }
 
@@ -1173,37 +1349,49 @@
       });
     }
 
-    // 自由練習ツールバー
-    if (KQ.el.tracingBgButtons) {
-      KQ.el.tracingBgButtons.forEach((b) => {
-        b.addEventListener("click", () => {
-          const prev = KQ.state.tracingBgTheme;
-          const next = b.dataset.bgTheme || "default";
-          KQ.state.tracingBgTheme = next;
-          // 黒板に切り替えた時は自動で白チョーク色へ配慮
-          if (next === "chalkboard" && KQ.state.penColor !== "white") {
-            freePrevColorBeforeChalk = KQ.state.penColor;
-            KQ.setPenColor("white", { silent: true });
-          } else if (prev === "chalkboard" && next !== "chalkboard" && KQ.state.penColor === "white") {
-            KQ.setPenColor(freePrevColorBeforeChalk || "ink", { silent: true });
-          }
-          if (tracingPad && typeof tracingPad.setPenColor === "function") {
-            tracingPad.setPenColor(KQ.state.penColor);
-          }
-          if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
-          syncTracingStageUI();
+    // 自由練習 ステップ1（背景選択画面）
+    if (KQ.el.freeBgPickCards) {
+      KQ.el.freeBgPickCards.forEach((card) => {
+        card.addEventListener("click", () => {
+          openFreeCanvas(card.dataset.freePickBg || "default");
         });
+      });
+    }
+    if (KQ.el.freePickerGalleryBtn) {
+      KQ.el.freePickerGalleryBtn.addEventListener("click", openTracingGalleryModal);
+    }
+    if (KQ.el.freePickerHomeBtn) {
+      KQ.el.freePickerHomeBtn.addEventListener("click", () => {
+        if (KQ.sfx && typeof KQ.sfx.home === "function") KQ.sfx.home();
+        KQ.switchScreen("start");
+      });
+    }
+
+    // 自由練習 ステップ2（全画面リアルキャンバス）
+    if (KQ.el.freeBackPickerBtn) {
+      KQ.el.freeBackPickerBtn.addEventListener("click", () => showFreeBgPicker());
+    }
+    if (KQ.el.freeBackHomeBtn) {
+      KQ.el.freeBackHomeBtn.addEventListener("click", () => {
+        if (KQ.sfx && typeof KQ.sfx.home === "function") KQ.sfx.home();
+        KQ.switchScreen("start");
+      });
+    }
+    if (KQ.el.freeUndoBtn) {
+      KQ.el.freeUndoBtn.addEventListener("click", () => {
+        if (KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
+        if (tracingPad) tracingPad.undo();
+      });
+    }
+    if (KQ.el.freeClearBtn) {
+      KQ.el.freeClearBtn.addEventListener("click", () => {
+        if (KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
+        if (tracingPad) tracingPad.clear();
       });
     }
     if (KQ.el.freePenStyleButtons) {
       KQ.el.freePenStyleButtons.forEach((b) => {
-        b.addEventListener("click", () => {
-          KQ.setPenStyle(b.dataset.freePenStyle || "pen");
-          if (tracingPad && typeof tracingPad.setPenStyle === "function") {
-            tracingPad.setPenStyle(KQ.state.penStyle);
-          }
-          syncTracingStageUI();
-        });
+        b.addEventListener("click", () => setFreePenStyle(b.dataset.freePenStyle || "pen"));
       });
     }
     if (KQ.el.freeWidthButtons) {
@@ -1214,56 +1402,42 @@
             tracingPad.setWidthScale(KQ.state.tracingFreeWidthScale);
           }
           if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
-          syncTracingStageUI();
-        });
-      });
-    }
-    if (KQ.el.freeColorButtons) {
-      KQ.el.freeColorButtons.forEach((b) => {
-        b.addEventListener("click", () => {
-          KQ.setPenColor(b.dataset.freeColor || "ink");
-          if (tracingPad && typeof tracingPad.setPenColor === "function") {
-            tracingPad.setPenColor(KQ.state.penColor);
-          }
-          syncTracingStageUI();
+          syncFreeToolbarUI();
         });
       });
     }
     if (KQ.el.freeEffectSelect) {
       KQ.el.freeEffectSelect.addEventListener("change", () => {
-        KQ.setPenEffect(KQ.el.freeEffectSelect.value || "none");
+        if (typeof KQ.setPenEffect === "function") {
+          KQ.setPenEffect(KQ.el.freeEffectSelect.value || "none");
+        } else {
+          KQ.state.penEffect = KQ.el.freeEffectSelect.value || "none";
+        }
         if (tracingPad && typeof tracingPad.setPenEffect === "function") {
           tracingPad.setPenEffect(KQ.state.penEffect);
         }
       });
     }
-    if (KQ.el.tracingStampToggle) {
-      KQ.el.tracingStampToggle.addEventListener("click", () => {
-        KQ.state.tracingStampEnabled = !KQ.state.tracingStampEnabled;
-        if (KQ.sfx) (KQ.state.tracingStampEnabled ? KQ.sfx.modalOpen() : KQ.sfx.modalClose());
-        syncTracingStageUI();
-      });
-    }
-    if (KQ.el.tracingSaveArtBtn) {
-      KQ.el.tracingSaveArtBtn.addEventListener("click", () => {
+    if (KQ.el.freeSaveArtBtn) {
+      KQ.el.freeSaveArtBtn.addEventListener("click", () => {
         if (!tracingPad || !tracingPad.hasInk()) return;
         const entered = window.prompt("さくひんの なまえを いれてね：", `さくひん ${tracingStore.gallery.length + 1}`);
         if (entered === null) return;
         const res = saveFreeArtwork(entered);
         if (res.ok) {
           if (KQ.sfx && typeof KQ.sfx.correct === "function") KQ.sfx.correct(1);
-          if (KQ.el.tracingSaveMsg) {
-            KQ.el.tracingSaveMsg.textContent = `✅ 「${res.item.title}」を ほぞんしました！`;
-            KQ.el.tracingSaveMsg.classList.remove("hidden");
+          if (KQ.el.freeSaveMsg) {
+            KQ.el.freeSaveMsg.textContent = `✅ 「${res.item.title}」を ほぞんしました！`;
+            KQ.el.freeSaveMsg.classList.remove("hidden");
             setTimeout(() => {
-              if (KQ.el.tracingSaveMsg) KQ.el.tracingSaveMsg.classList.add("hidden");
+              if (KQ.el.freeSaveMsg) KQ.el.freeSaveMsg.classList.add("hidden");
             }, 3000);
           }
         }
       });
     }
-    if (KQ.el.tracingOpenGalleryBtn) {
-      KQ.el.tracingOpenGalleryBtn.addEventListener("click", openTracingGalleryModal);
+    if (KQ.el.freeOpenGalleryBtn) {
+      KQ.el.freeOpenGalleryBtn.addEventListener("click", openTracingGalleryModal);
     }
 
     // ピッカー＆ギャラリーモーダル
@@ -1336,6 +1510,9 @@
     saveFreeArtwork,
     deleteGalleryArtwork,
     startTracingMode,
+    showFreeBgPicker,
+    openFreeCanvas,
+    setFreePenStyle,
     checkCurrentTracing,
     cleanupTracingScreen,
     updateTracingStartUI,
