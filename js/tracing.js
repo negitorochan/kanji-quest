@@ -413,7 +413,7 @@
       const s = order[activeIdx];
       if (s && s.length >= 2) {
         ctx.save();
-        ctx.strokeStyle = "rgba(239, 68, 68, 0.52)";
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.34)";
         ctx.lineWidth = Math.max(4, size * 0.028);
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
@@ -425,11 +425,11 @@
         ctx.restore();
         const prev = s[s.length - 2];
         const last = s[s.length - 1];
-        drawArrowHead(ctx, prev[0] * scale, prev[1] * scale, last[0] * scale, last[1] * scale, Math.max(9, size * 0.045), "rgba(239, 68, 68, 0.78)");
+        drawArrowHead(ctx, prev[0] * scale, prev[1] * scale, last[0] * scale, last[1] * scale, Math.max(9, size * 0.045), "rgba(239, 68, 68, 0.52)");
       }
     }
 
-    // 番号バッジ（①②③…）：始点が重なる場合に小さい番号・現在書くべき画が手前に来るよう逆順描画し、activeIdx を最前面に描く
+    // 番号バッジ（①②③…）：書き終わった画は非表示にし、未完了の画を逆順描画して activeIdx を最前面に描く
     const baseR = Math.max(9, size * 0.036);
     const drawBadge = (i) => {
       const s = order[i];
@@ -437,10 +437,9 @@
       const sx = s[0][0] * scale;
       const sy = s[0][1] * scale;
       const isActive = i === activeIdx;
-      const isDone = i < activeIdx;
       const r = isActive ? baseR * 1.18 : baseR * 0.92;
       ctx.save();
-      ctx.fillStyle = isActive ? "#ef4444" : isDone ? "rgba(148, 163, 184, 0.78)" : "rgba(37, 99, 235, 0.85)";
+      ctx.fillStyle = isActive ? "rgba(248, 113, 113, 0.90)" : "rgba(37, 99, 235, 0.85)";
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -454,8 +453,7 @@
       ctx.fillText(String(i + 1), sx, sy + 0.5);
       ctx.restore();
     };
-    for (let i = order.length - 1; i >= 0; i--) {
-      if (i === activeIdx) continue;
+    for (let i = order.length - 1; i > activeIdx; i--) {
       drawBadge(i);
     }
     if (activeIdx < order.length) {
@@ -784,7 +782,11 @@
       KQ.el.tracingCheckBtn.disabled = locked;
       KQ.el.tracingCheckBtn.textContent = locked
         ? "✅ チェックずみ"
-        : KQ.formatForGrade("✨ できた！（いっちりつチェック）");
+        : "✨ できた！";
+    }
+    if (KQ.el.tracingNextRandomBtn) {
+      KQ.el.tracingNextRandomBtn.classList.toggle("primary-btn-sm", locked);
+      KQ.el.tracingNextRandomBtn.classList.toggle("ghost-btn-inline", !locked);
     }
     if (KQ.el.tracingRetrySameBtn) {
       KQ.el.tracingRetrySameBtn.classList.toggle("hidden", !locked);
