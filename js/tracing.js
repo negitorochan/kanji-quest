@@ -18,7 +18,8 @@
   let tracingModelTempHidden = false; // 「できた！」押下後にお手本を一時的にOFFにするフラグ
   let tracingHintBeforeModelOff = true; // 手動でお手本をOFFにする直前の書き順ヒント状態を記憶
   let freeDirty = false;
-  let pendingFreeConfirmAction = null; // "home" | "picker" | "clear" | null
+  let pendingFreeConfirmAction = null; // "home" | "picker" | "clear" | "resume" | null
+  let pendingResumeArtId = null;
   let freeResizeBound = false;
   let freeResizeTimer = null;
   let currentZoomArtId = null;
@@ -1151,26 +1152,36 @@
     if (!modal) return;
     pendingFreeConfirmAction = actionType;
     const isClear = actionType === "clear";
+    const isResume = actionType === "resume";
     if (KQ.el.freeConfirmTitle) {
       KQ.el.freeConfirmTitle.textContent = isClear
         ? KQ.formatForGrade("🗑️ {全部|ぜんぶ} けしますか？")
-        : KQ.formatForGrade("💾 ほぞんして もどりますか？");
+        : isResume
+          ? KQ.formatForGrade("💾 ほぞんして つづきを{書|か}きますか？")
+          : KQ.formatForGrade("💾 ほぞんして もどりますか？");
     }
     if (KQ.el.freeConfirmMsg) {
       KQ.el.freeConfirmMsg.textContent = isClear
         ? KQ.formatForGrade("いま かいている ものを {全部|ぜんぶ} けします。よろしいですか？")
-        : actionType === "picker"
-          ? KQ.formatForGrade("はいけいを かえると、いま かいている ものが きえてしまいます。ほぞんしてから もどりますか？")
-          : KQ.formatForGrade("ホームに もどると、いま かいている ものが きえてしまいます。ほぞんしてから もどりますか？");
+        : isResume
+          ? KQ.formatForGrade("べつの さくひんをひらくと、いま かいている ものが きえてしまいます。ほぞんしてから すすみますか？")
+          : actionType === "picker"
+            ? KQ.formatForGrade("はいけいを かえると、いま かいている ものが きえてしまいます。ほぞんしてから もどりますか？")
+            : KQ.formatForGrade("ホームに もどると、いま かいている ものが きえてしまいます。ほぞんしてから もどりますか？");
     }
     if (KQ.el.freeConfirmSaveBtn) {
       KQ.el.freeConfirmSaveBtn.classList.toggle("hidden", isClear);
+      KQ.el.freeConfirmSaveBtn.textContent = isResume
+        ? KQ.formatForGrade("💾 ほぞんして すすむ")
+        : KQ.formatForGrade("💾 ほぞんして もどる");
     }
     if (KQ.el.freeConfirmPrimaryBtn) {
       KQ.el.freeConfirmPrimaryBtn.classList.toggle("is-danger-outline", isClear);
       KQ.el.freeConfirmPrimaryBtn.textContent = isClear
         ? KQ.formatForGrade("🗑️ {全部|ぜんぶ}けす")
-        : KQ.formatForGrade("ほぞんしないで もどる");
+        : isResume
+          ? KQ.formatForGrade("ほぞんしないで すすむ")
+          : KQ.formatForGrade("ほぞんしないで もどる");
     }
     modal.classList.remove("hidden");
     if (KQ.sfx && typeof KQ.sfx.modalOpen === "function") KQ.sfx.modalOpen();
@@ -1178,6 +1189,7 @@
 
   function closeFreeConfirmModal(opts) {
     pendingFreeConfirmAction = null;
+    pendingResumeArtId = null;
     if (KQ.el.freeConfirmModal) KQ.el.freeConfirmModal.classList.add("hidden");
     if (!(opts && opts.silent) && KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
   }
@@ -1317,10 +1329,12 @@
 
   function executeFreeConfirmSaveAndLeave() {
     const target = pendingFreeConfirmAction;
-    if (target !== "home" && target !== "picker") return;
+    if (target !== "home" && target !== "picker" && target !== "resume") return;
+    const targetArtId = pendingResumeArtId;
     closeFreeConfirmModal({ silent: true });
     if (!tracingPad || !tracingPad.hasInk()) {
-      executeFreeNavigation(target);
+      if (target === "resume") resumeGalleryArtwork(targetArtId);
+      else executeFreeNavigation(target);
       return;
     }
     const initialName = currentFreeEditingArtTitle || `さくひん ${tracingStore.gallery.length + 1}`;
@@ -1334,7 +1348,8 @@
         if (res.ok) {
           freeDirty = false;
           if (KQ.sfx && typeof KQ.sfx.correct === "function") KQ.sfx.correct(1);
-          executeFreeNavigation(target);
+          if (target === "resume") resumeGalleryArtwork(targetArtId);
+          else executeFreeNavigation(target);
         }
       }
     });
@@ -1342,12 +1357,16 @@
 
   function executeFreeConfirmPrimary() {
     const act = pendingFreeConfirmAction;
+    const targetArtId = pendingResumeArtId;
     closeFreeConfirmModal({ silent: true });
     if (act === "clear") {
       if (KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
       if (tracingPad) tracingPad.clear();
       freeDirty = false;
       syncFreeToolbarUI();
+    } else if (act === "resume") {
+      freeDirty = false;
+      if (targetArtId) resumeGalleryArtwork(targetArtId);
     } else if (act === "home" || act === "picker") {
       freeDirty = false;
       executeFreeNavigation(act);
@@ -1782,6 +1801,26 @@
     ensureTracingStudySession();
   }
 
+  // 続きから書く前の未保存描画チェック（未保存あり時は確認モーダルを出して true を返す）
+  function requestResumeGalleryArtwork(artId) {
+    const art = tracingStore.gallery.find((x) => x.id === artId);
+    if (!art || !art.strokesData || !Array.isArray(art.strokesData.s)) return false;
+    const hasUnsaved = Boolean(
+      KQ.state.tracingSubMode === "free" &&
+      KQ.state.tracingFreeStep === "canvas" &&
+      tracingPad &&
+      tracingPad.hasInk() &&
+      freeDirty
+    );
+    if (hasUnsaved) {
+      pendingResumeArtId = artId;
+      openFreeConfirmModal("resume");
+      return true;
+    }
+    resumeGalleryArtwork(artId);
+    return false;
+  }
+
   // 保存済み作品をその背景とストロークのまま復元して続きから描く
   function resumeGalleryArtwork(artId) {
     const art = tracingStore.gallery.find((x) => x.id === artId);
@@ -1989,18 +2028,27 @@
     currentZoomArtId = art.id;
     if (KQ.el.tracingGalleryGridView) KQ.el.tracingGalleryGridView.classList.add("hidden");
     if (KQ.el.tracingGalleryZoomView) KQ.el.tracingGalleryZoomView.classList.remove("hidden");
+    if (KQ.el.tracingArtDeleteBtn) KQ.el.tracingArtDeleteBtn.classList.remove("hidden");
+    if (KQ.el.tracingArtBackBtn) KQ.el.tracingArtBackBtn.classList.remove("hidden");
     if (KQ.el.tracingArtZoomStage) KQ.el.tracingArtZoomStage.dataset.bgTheme = art.bgTheme || "default";
     if (KQ.el.tracingArtZoomImg) KQ.el.tracingArtZoomImg.src = art.dataUrl;
     if (KQ.el.tracingArtZoomTitle) KQ.el.tracingArtZoomTitle.textContent = art.title;
     if (KQ.el.tracingArtZoomDate) KQ.el.tracingArtZoomDate.textContent = art.createdAt || "";
     const hasStrokes = Boolean(art.strokesData && Array.isArray(art.strokesData.s));
-    if (KQ.el.tracingArtResumeBtn) KQ.el.tracingArtResumeBtn.disabled = !hasStrokes;
+    if (KQ.el.tracingArtResumeBtn) {
+      KQ.el.tracingArtResumeBtn.disabled = !hasStrokes;
+      if (typeof KQ.el.tracingArtResumeBtn.setAttribute === "function") {
+        KQ.el.tracingArtResumeBtn.setAttribute("aria-disabled", String(!hasStrokes));
+      }
+    }
     if (KQ.el.tracingArtResumeNote) KQ.el.tracingArtResumeNote.classList.toggle("hidden", hasStrokes);
     if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
   }
 
   function backToGalleryGrid() {
     currentZoomArtId = null;
+    if (KQ.el.tracingArtDeleteBtn) KQ.el.tracingArtDeleteBtn.classList.add("hidden");
+    if (KQ.el.tracingArtBackBtn) KQ.el.tracingArtBackBtn.classList.add("hidden");
     if (KQ.el.tracingGalleryZoomView) KQ.el.tracingGalleryZoomView.classList.add("hidden");
     if (KQ.el.tracingGalleryGridView) KQ.el.tracingGalleryGridView.classList.remove("hidden");
     renderGalleryGrid();
@@ -2015,6 +2063,8 @@
 
   function closeTracingGalleryModal(opts) {
     if (KQ.el.tracingGalleryModal) KQ.el.tracingGalleryModal.classList.add("hidden");
+    if (KQ.el.tracingArtDeleteBtn) KQ.el.tracingArtDeleteBtn.classList.add("hidden");
+    if (KQ.el.tracingArtBackBtn) KQ.el.tracingArtBackBtn.classList.add("hidden");
     currentZoomArtId = null;
     if (!(opts && opts.silent) && KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
   }
@@ -2292,7 +2342,7 @@
     if (KQ.el.tracingArtResumeBtn) {
       KQ.el.tracingArtResumeBtn.addEventListener("click", () => {
         if (!currentZoomArtId) return;
-        resumeGalleryArtwork(currentZoomArtId);
+        requestResumeGalleryArtwork(currentZoomArtId);
       });
     }
     if (KQ.el.tracingArtRenameBtn) {
@@ -2357,7 +2407,10 @@
     saveFreeArtwork,
     serializeFreeStrokes,
     deserializeFreeStrokes,
+    requestResumeGalleryArtwork,
     resumeGalleryArtwork,
+    openGalleryZoom,
+    backToGalleryGrid,
     deleteGalleryArtwork,
     startTracingMode,
     showFreeBgPicker,

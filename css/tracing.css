@@ -1318,7 +1318,33 @@ body.is-free-fullscreen {
   color: var(--ink-muted);
   text-align: center;
 }
+.tgal-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.tgal-head-actions .ghost-btn-inline {
+  padding: 6px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .tgal-zoom-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+.tgal-zoom-actions .primary-btn-sm:disabled,
+#tracing-art-resume-btn:disabled {
+  background: #cbd5e1;
+  border-color: #cbd5e1;
+  color: #64748b;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.9;
+  transform: none;
+  filter: none;
+}
 
 /* 自由練習：50音パネルで作品名を入力するモーダル */
 .modal-dialog.free-name-dialog {

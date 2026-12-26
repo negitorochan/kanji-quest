@@ -1974,7 +1974,11 @@
     <div class="modal-dialog">
       <div class="modal-head">
         <h2 id="tracing-gallery-title" class="modal-title">🖼️ さくひんギャラリー</h2>
-        <button id="tracing-gallery-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
+        <div class="tgal-head-actions">
+          <button id="tracing-art-delete-btn" class="ghost-btn-inline is-danger-outline hidden" type="button">🗑️ けす</button>
+          <button id="tracing-art-back-btn" class="ghost-btn-inline hidden" type="button">← いちらんへ</button>
+          <button id="tracing-gallery-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
+        </div>
       </div>
       <div class="modal-body">
         <div id="tracing-gallery-grid-view">
@@ -1991,8 +1995,6 @@
             <button id="tracing-art-resume-btn" class="primary-btn-sm" type="button" data-grade-tpl="🎨 つづきを {書|か}く">🎨 つづきを 書く</button>
             <button id="tracing-art-download-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📥 {画像|がぞう}をほぞん">📥 画像をほぞん</button>
             <button id="tracing-art-rename-btn" class="ghost-btn-inline" type="button">✏️ なまえをかえる</button>
-            <button id="tracing-art-delete-btn" class="ghost-btn-inline is-danger-outline" type="button">🗑️ けす</button>
-            <button id="tracing-art-back-btn" class="ghost-btn-inline" type="button">← いちらんへ</button>
           </div>
         </div>
       </div>
