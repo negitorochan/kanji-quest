@@ -15,6 +15,8 @@
   let lastResultScore = null;
   let tracingChecked = false;
   let tracingStrokeWarnArmed = false;
+  let tracingModelTempHidden = false; // 「できた！」押下後にお手本を一時的にOFFにするフラグ
+  let tracingHintBeforeModelOff = true; // 手動でお手本をOFFにする直前の書き順ヒント状態を記憶
   let freeDirty = false;
   let pendingFreeConfirmAction = null; // "home" | "picker" | "clear" | null
   let freeResizeBound = false;
@@ -388,6 +390,14 @@
     ctx.restore();
   }
 
+  function isEffectiveModelVisible() {
+    return Boolean(KQ.state.tracingModelVisible) && !tracingModelTempHidden;
+  }
+
+  function isEffectiveHintVisible() {
+    return isEffectiveModelVisible() && Boolean(KQ.state.tracingHintVisible);
+  }
+
   function renderTracingGuideOverlay(drawnCount) {
     const cv = KQ.el.tracingGuideCanvas;
     if (!cv || typeof cv.getContext !== "function") return;
@@ -399,7 +409,7 @@
     if (typeof ctx.setTransform === "function") ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
 
-    if (KQ.state.tracingSubMode === "free" || !KQ.state.tracingHintVisible) {
+    if (KQ.state.tracingSubMode === "free" || !isEffectiveHintVisible()) {
       ctx.restore();
       return;
     }
@@ -969,9 +979,11 @@
       KQ.el.tracingStageFrame.classList.remove("is-free-mode");
       KQ.el.tracingStageFrame.classList.toggle("is-grid-hidden", !KQ.state.tracingGridVisible);
     }
+    const modelOn = isEffectiveModelVisible();
+    const hintOn = isEffectiveHintVisible();
     if (KQ.el.tracingModelChar) {
       KQ.el.tracingModelChar.textContent = ch;
-      KQ.el.tracingModelChar.dataset.opacity = KQ.state.tracingModelVisible ? "strong" : "none";
+      KQ.el.tracingModelChar.dataset.opacity = modelOn ? "strong" : "none";
     }
     if (KQ.el.tracingModeTitle) {
       KQ.el.tracingModeTitle.textContent = KQ.formatForGrade("✨ なぞり{練習|れんしゅう}");
@@ -1001,8 +1013,9 @@
       if (KQ.el.tracingAnimBtn) {
         KQ.el.tracingAnimBtn.disabled = !order;
       }
-      syncToggleSwitch(KQ.el.tracingModelToggle, KQ.state.tracingModelVisible);
-      syncToggleSwitch(KQ.el.tracingHintToggle, KQ.state.tracingHintVisible);
+      syncToggleSwitch(KQ.el.tracingModelToggle, modelOn);
+      syncToggleSwitch(KQ.el.tracingHintToggle, hintOn);
+      if (KQ.el.tracingHintToggle) KQ.el.tracingHintToggle.disabled = !modelOn;
       syncToggleSwitch(KQ.el.tracingGridToggle, KQ.state.tracingGridVisible);
     }
 
@@ -1130,6 +1143,7 @@
   function clearTracingResultBox() {
     lastResultScore = null;
     tracingChecked = false;
+    tracingModelTempHidden = false;
     clearTracingStrokeWarn();
     if (KQ.el.tracingResultCard) KQ.el.tracingResultCard.classList.add("hidden");
     if (KQ.el.tracingRetrySameBtn) KQ.el.tracingRetrySameBtn.classList.add("hidden");
@@ -1185,9 +1199,11 @@
     clearTracingStrokeWarn();
     const res = evaluateTracingMatch(KQ.state.tracingChar, tracingPad.getStrokes(), tracingPad.getLogicalSize());
     tracingChecked = true;
+    tracingModelTempHidden = true; // 採点後は自分の字を見比べやすいようお手本を一時OFFにする
     if (typeof tracingPad.setDisabled === "function") tracingPad.setDisabled(true);
     renderTracingResult(res);
     syncTracingStageUI();
+    renderTracingGuideOverlay(drawn);
     if (res.score >= 75) {
       if (KQ.sfx && typeof KQ.sfx.correct === "function") KQ.sfx.correct(res.stars);
       if (typeof KQ.celebrateCorrect === "function") KQ.celebrateCorrect(res.rank === "S" ? 44 : 26);
@@ -1210,18 +1226,30 @@
     return checkCurrentTracing();
   }
 
+  const TRACING_CLEAR_SCORE = 75; // なぞり練習のクリア基準（75%以上＝A・Sランク）
+
+  function isTracingCharCleared(ch) {
+    return (tracingStore.scores[ch] || 0) >= TRACING_CLEAR_SCORE;
+  }
+
   function pickRandomCharForTracing() {
     const pack = KQ.getActiveGradePack();
     const list = pack.kanjiList;
     if (list.length === 0) return "";
+    let baseList = list;
     if (KQ.state.tracingSubMode === "weak") {
       const weak = getWeakKanjiListForActiveGrade();
-      if (weak.length > 0) {
-        const pool = weak.length > 1 ? weak.filter((c) => c !== KQ.state.tracingChar) : weak;
-        return pool[Math.floor(Math.random() * pool.length)];
-      }
+      if (weak.length > 0) baseList = weak;
     }
-    const pool = list.length > 1 ? list.filter((c) => c !== KQ.state.tracingChar) : list;
+    // 未クリア字（未挑戦または75%未満）を優先して選出
+    const uncleared = baseList.filter((c) => !isTracingCharCleared(c));
+    if (uncleared.length > 0) {
+      const others = uncleared.filter((c) => c !== KQ.state.tracingChar);
+      const pool = others.length > 0 ? others : uncleared;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    // 全字クリア済みの場合は現在の文字以外からランダム選出
+    const pool = baseList.length > 1 ? baseList.filter((c) => c !== KQ.state.tracingChar) : baseList;
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
@@ -1508,9 +1536,23 @@
     }
     if (KQ.el.tracingModelToggle) {
       KQ.el.tracingModelToggle.addEventListener("click", () => {
-        KQ.state.tracingModelVisible = !KQ.state.tracingModelVisible;
-        if (KQ.sfx) (KQ.state.tracingModelVisible ? KQ.sfx.modalOpen() : KQ.sfx.modalClose());
+        const wasOn = isEffectiveModelVisible();
+        if (wasOn) {
+          tracingHintBeforeModelOff = Boolean(KQ.state.tracingHintVisible);
+          KQ.state.tracingModelVisible = false;
+          KQ.state.tracingHintVisible = false;
+          tracingModelTempHidden = false;
+        } else if (tracingModelTempHidden) {
+          tracingModelTempHidden = false;
+          KQ.state.tracingModelVisible = true;
+        } else {
+          KQ.state.tracingModelVisible = true;
+          KQ.state.tracingHintVisible = tracingHintBeforeModelOff;
+        }
+        const nowOn = isEffectiveModelVisible();
+        if (KQ.sfx) (nowOn ? KQ.sfx.modalOpen() : KQ.sfx.modalClose());
         syncTracingStageUI();
+        renderTracingGuideOverlay(tracingPad ? tracingPad.getStrokeCount() : 0);
       });
     }
     if (KQ.el.tracingGridToggle) {
@@ -1522,6 +1564,7 @@
     }
     if (KQ.el.tracingHintToggle) {
       KQ.el.tracingHintToggle.addEventListener("click", () => {
+        if (!isEffectiveModelVisible()) return; // お手本OFF中は書き順ヒントを単独ONにできない
         KQ.state.tracingHintVisible = !KQ.state.tracingHintVisible;
         if (KQ.sfx) (KQ.state.tracingHintVisible ? KQ.sfx.modalOpen() : KQ.sfx.modalClose());
         syncTracingStageUI();
@@ -1713,6 +1756,10 @@
     requestFreeClear,
     checkCurrentTracing,
     handleTracingCheckAction,
+    isTracingCharCleared,
+    pickRandomCharForTracing,
+    isEffectiveModelVisible,
+    isEffectiveHintVisible,
     cleanupTracingScreen,
     updateTracingStartUI,
     openTracingKanjiPicker,

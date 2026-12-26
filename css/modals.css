@@ -2614,6 +2614,15 @@
   gap: 12px;
 }
 
+.changelog-credit {
+  flex-shrink: 0;
+  padding: 6px 20px;
+  font-size: 11px;
+  color: var(--ink-muted);
+  background: var(--bg-soft);
+  border-top: 1px dashed var(--border);
+}
+
 .changelog-foot {
   flex-shrink: 0;
   display: flex;
