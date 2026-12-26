@@ -179,6 +179,12 @@
     tracingArtZoomDate: document.getElementById("tracing-art-zoom-date"),
     tracingArtResumeBtn: document.getElementById("tracing-art-resume-btn"),
     tracingArtResumeNote: document.getElementById("tracing-art-resume-note"),
+    tracingArtFullscreenBtn: document.getElementById("tracing-art-fullscreen-btn"),
+    tracingArtFullscreenModal: document.getElementById("tracing-art-fullscreen-modal"),
+    tracingArtFsTitle: document.getElementById("tracing-art-fs-title"),
+    tracingArtFsStage: document.getElementById("tracing-art-fs-stage"),
+    tracingArtFsImg: document.getElementById("tracing-art-fs-img"),
+    tracingArtFsCloseBtn: document.getElementById("tracing-art-fs-close-btn"),
     tracingArtDownloadBtn: document.getElementById("tracing-art-download-btn"),
     tracingArtRenameBtn: document.getElementById("tracing-art-rename-btn"),
     tracingArtDeleteBtn: document.getElementById("tracing-art-delete-btn"),
@@ -1063,6 +1069,10 @@
     // キーボードショートカット（Escapeでモーダルやメニューを閉じる / Enter・Spaceで開始・回答を見る・かけた！・次へ進む）
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        if (KQ.el.tracingArtFullscreenModal && !KQ.el.tracingArtFullscreenModal.classList.contains("hidden")) {
+          KQ.closeGalleryFullscreen();
+          return;
+        }
         if (KQ.state.confirmEmptyReveal || KQ.state.confirmQuit) {
           KQ.clearAllConfirmBubbles();
           return;
@@ -1109,6 +1119,7 @@
         }
       }
       if (e.isComposing || e.repeat) return;
+      if (KQ.el.tracingArtFullscreenModal && !KQ.el.tracingArtFullscreenModal.classList.contains("hidden")) return;
       if (KQ.el.freeNameModal && !KQ.el.freeNameModal.classList.contains("hidden")) return;
       if (KQ.el.freeConfirmModal && !KQ.el.freeConfirmModal.classList.contains("hidden")) return;
       if (KQ.el.hwClearChoiceModal && !KQ.el.hwClearChoiceModal.classList.contains("hidden")) return;

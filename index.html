@@ -1993,7 +1993,8 @@
           <p id="tracing-art-resume-note" class="tgal-resume-note hidden" data-grade-tpl="※まえにほぞんした さくひんは つづきから{書|か}けません">※まえにほぞんした さくひんは つづきから書けません</p>
           <div class="tgal-zoom-actions">
             <button id="tracing-art-resume-btn" class="primary-btn-sm" type="button" data-grade-tpl="🎨 つづきを {書|か}く">🎨 つづきを 書く</button>
-            <button id="tracing-art-download-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📥 {画像|がぞう}をほぞん">📥 画像をほぞん</button>
+            <button id="tracing-art-fullscreen-btn" class="ghost-btn-inline" type="button" data-grade-tpl="🖥️ {全画面|ぜんがめん}でみる">🖥️ 全画面でみる</button>
+            <button id="tracing-art-download-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📥 ダウンロード">📥 ダウンロード</button>
             <button id="tracing-art-rename-btn" class="ghost-btn-inline" type="button">✏️ なまえをかえる</button>
           </div>
         </div>
@@ -2058,6 +2059,17 @@
           <button id="free-name-submit-btn" class="primary-btn-sm" type="button">✅ このなまえで けってい</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 自由練習：作品を全画面で鑑賞するオーバーレイ -->
+  <div id="tracing-art-fullscreen-modal" class="tgal-fs-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tracing-art-fs-title" data-bg-theme="default">
+    <div class="tgal-fs-head">
+      <strong id="tracing-art-fs-title" class="tgal-fs-title"></strong>
+      <button id="tracing-art-fs-close-btn" class="icon-btn tgal-fs-close-btn" type="button" aria-label="とじる">✕ とじる</button>
+    </div>
+    <div id="tracing-art-fs-stage" class="tgal-fs-stage">
+      <img id="tracing-art-fs-img" class="tgal-fs-img" src="" alt="保存作品（全画面）" />
     </div>
   </div>
 

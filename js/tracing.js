@@ -1900,6 +1900,7 @@
 
   function cleanupTracingScreen() {
     if (typeof KQ.stopStudySession === "function") KQ.stopStudySession();
+    closeGalleryFullscreen({ silent: true });
     closeFreeConfirmModal({ silent: true });
     closeFreeNameModal({ silent: true });
     unbindFreeResizeListener();
@@ -2061,7 +2062,31 @@
     if (KQ.sfx && typeof KQ.sfx.modalOpen === "function") KQ.sfx.modalOpen();
   }
 
+  function openGalleryFullscreen(artOrId) {
+    const modal = KQ.el.tracingArtFullscreenModal;
+    if (!modal) return false;
+    const art = typeof artOrId === "object" && artOrId
+      ? artOrId
+      : tracingStore.gallery.find((x) => x.id === (artOrId || currentZoomArtId));
+    if (!art || !art.dataUrl) return false;
+    modal.dataset.bgTheme = art.bgTheme || "default";
+    if (KQ.el.tracingArtFsTitle) KQ.el.tracingArtFsTitle.textContent = art.title || "";
+    if (KQ.el.tracingArtFsImg) KQ.el.tracingArtFsImg.src = art.dataUrl;
+    modal.classList.remove("hidden");
+    if (KQ.sfx && typeof KQ.sfx.modalOpen === "function") KQ.sfx.modalOpen();
+    return true;
+  }
+
+  function closeGalleryFullscreen(opts) {
+    const modal = KQ.el.tracingArtFullscreenModal;
+    if (!modal) return;
+    const wasOpen = !modal.classList.contains("hidden");
+    modal.classList.add("hidden");
+    if (wasOpen && !(opts && opts.silent) && KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
+  }
+
   function closeTracingGalleryModal(opts) {
+    closeGalleryFullscreen({ silent: true });
     if (KQ.el.tracingGalleryModal) KQ.el.tracingGalleryModal.classList.add("hidden");
     if (KQ.el.tracingArtDeleteBtn) KQ.el.tracingArtDeleteBtn.classList.add("hidden");
     if (KQ.el.tracingArtBackBtn) KQ.el.tracingArtBackBtn.classList.add("hidden");
@@ -2339,6 +2364,19 @@
       });
     }
     if (KQ.el.tracingArtBackBtn) KQ.el.tracingArtBackBtn.addEventListener("click", backToGalleryGrid);
+    if (KQ.el.tracingArtFullscreenBtn) {
+      KQ.el.tracingArtFullscreenBtn.addEventListener("click", () => openGalleryFullscreen());
+    }
+    if (KQ.el.tracingArtFsCloseBtn) {
+      KQ.el.tracingArtFsCloseBtn.addEventListener("click", () => closeGalleryFullscreen());
+    }
+    if (KQ.el.tracingArtFullscreenModal) {
+      KQ.el.tracingArtFullscreenModal.addEventListener("click", (e) => {
+        if (e.target === KQ.el.tracingArtFullscreenModal || e.target === KQ.el.tracingArtFsStage) {
+          closeGalleryFullscreen();
+        }
+      });
+    }
     if (KQ.el.tracingArtResumeBtn) {
       KQ.el.tracingArtResumeBtn.addEventListener("click", () => {
         if (!currentZoomArtId) return;
@@ -2411,6 +2449,8 @@
     resumeGalleryArtwork,
     openGalleryZoom,
     backToGalleryGrid,
+    openGalleryFullscreen,
+    closeGalleryFullscreen,
     deleteGalleryArtwork,
     startTracingMode,
     showFreeBgPicker,
