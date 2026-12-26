@@ -380,6 +380,22 @@
 
   const PEN_EFFECT_STORAGE_KEY = "kanji_quest_g4_pen_effect_v1";
 
+  const TRACING_SCORES_STORAGE_KEY = "kanji_quest_tracing_scores_v1";
+
+  const TRACING_GALLERY_STORAGE_KEY = "kanji_quest_tracing_gallery_v1";
+
+  const TRACING_GALLERY_MAX = 30;
+
+  // 自由練習モード用背景テーマ（6種）
+  const TRACING_BG_THEMES = [
+    { id: "default", icon: "📝", labelTpl: "デフォルト" },
+    { id: "shodo", icon: "🖌️", labelTpl: "しゅうじ（{半紙|はんし}）" },
+    { id: "scroll", icon: "🏮", labelTpl: "かけじく" },
+    { id: "desk", icon: "🪵", labelTpl: "デスクのうえ" },
+    { id: "chalkboard", icon: "🏫", labelTpl: "{黒板|こくばん}" },
+    { id: "paper", icon: "🖼️", labelTpl: "{画用紙|がようし}" }
+  ];
+
   // 白い手書きマス上で読みやすい基本7色＋七色の「虹色」パレット定義（1学年下ルール対応テンプレート）
   const PEN_COLOR_OPTIONS = [
     {
@@ -522,7 +538,20 @@
   ];
 
   const VALID_PEN_EFFECT_IDS = PEN_EFFECT_OPTIONS.map((o) => o.id);
-  const VALID_PEN_COLOR_IDS = PEN_COLOR_OPTIONS.map((o) => o.id);
+  const FREE_PEN_COLOR_OPTIONS = PEN_COLOR_OPTIONS.concat([
+    {
+      id: "white",
+      labelTpl: "{白|しろ}",
+      shortTpl: "{白|しろ}",
+      penColor: "#f8fafc",
+      brushColor: "#f1f5f9",
+      bleedColor: "rgba(248, 250, 252, 0.18)",
+      dryColor: "rgba(248, 250, 252, 0.45)",
+      swatch: "#f8fafc",
+      isLight: true
+    }
+  ]);
+  const VALID_PEN_COLOR_IDS = FREE_PEN_COLOR_OPTIONS.map((o) => o.id);
 
   function normalizePenEffect(id) {
     return VALID_PEN_EFFECT_IDS.includes(id) ? id : "none";
@@ -861,6 +890,14 @@
     penStyle: "pen", // 手書きのかきごこち（"pen" | "brush"）
     penColor: "ink", // 手書きの色（基本7色＋"rainbow"）
     penEffect: "none", // 手書き入力時エフェクト（8種）
+    tracingSubMode: "pick", // なぞり練習モード（"pick" | "random" | "weak" | "free"）
+    tracingChar: "", // なぞり練習で表示中の1文字
+    tracingModelOpacity: "strong", // お手本の濃さ（"strong" | "light" | "none"）
+    tracingGridVisible: true, // 十字ガイド線表示
+    tracingHintVisible: true, // 書き順番号＆次画ガイド表示
+    tracingBgTheme: "default", // 自由練習の背景テーマ（6種）
+    tracingStampEnabled: false, // 落款ハンコ（自由練習）
+    tracingFreeWidthScale: 1.0, // 自由練習の太さ倍率（0.7 / 1.0 / 1.45）
     activeSettingsTab: "font", // 設定モーダル選択中タブ（"font" | "pen" | "effect" | "sound" | "parent"）
     settingsSingleMode: false, // ホームの筆設定フッターからの個別飛び出し表示か
     kanjiFontId: "klee", // デフォルトは手書き教科書風（Klee One）
@@ -1025,8 +1062,13 @@
     PEN_STYLE_STORAGE_KEY,
     PEN_COLOR_STORAGE_KEY,
     PEN_COLOR_OPTIONS,
+    FREE_PEN_COLOR_OPTIONS,
     PEN_EFFECT_STORAGE_KEY,
     PEN_EFFECT_OPTIONS,
+    TRACING_SCORES_STORAGE_KEY,
+    TRACING_GALLERY_STORAGE_KEY,
+    TRACING_GALLERY_MAX,
+    TRACING_BG_THEMES,
     normalizePenEffect,
     normalizePenColor,
     VOLUME_LEVEL_MIN,

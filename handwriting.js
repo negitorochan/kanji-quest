@@ -32,11 +32,18 @@
   /**
    * 1画の点列から毛筆（筆）の太さプロファイル・折れ・止め/ハネ/払い・余韻先端を計算する純粋関数
    */
-  function computeBrushProfile(pts, logicalSize, isFinished, endDwellMs) {
+  function clampStrokeWidthScale(scale) {
+    const n = Number(scale);
+    if (!Number.isFinite(n) || n <= 0) return 1.0;
+    return Math.max(0.55, Math.min(1.8, n));
+  }
+
+  function computeBrushProfile(pts, logicalSize, isFinished, endDwellMs, widthScale) {
     const size = Math.max(120, Number(logicalSize) || 200);
+    const wScale = clampStrokeWidthScale(widthScale);
     const dwell = Math.max(0, Math.min(1800, Number(endDwellMs) || 0));
     const effDwell = Math.max(0, dwell - 140); // 140msまでは通常止めとし、急な墨だまり膨張を防ぐ
-    const baseWidth = Math.max(4.5, size * 0.042);
+    const baseWidth = Math.max(4.5, size * 0.042) * wScale;
     const baseR = baseWidth * 0.50;
 
     if (!pts || pts.length <= 1) {
@@ -265,6 +272,7 @@
     purple: { pen: "#7e22ce", brush: "#6b21a8", bleed: "rgba(107, 33, 168, 0.15)", dry: "rgba(107, 33, 168, 0.42)" },
     orange: { pen: "#ea580c", brush: "#c2410c", bleed: "rgba(194, 65, 12, 0.15)", dry: "rgba(194, 65, 12, 0.42)" },
     brown: { pen: "#7c2d12", brush: "#6c2710", bleed: "rgba(108, 39, 16, 0.15)", dry: "rgba(108, 39, 16, 0.42)" },
+    white: { pen: "#f8fafc", brush: "#f1f5f9", bleed: "rgba(248, 250, 252, 0.18)", dry: "rgba(248, 250, 252, 0.45)" },
     rainbow: { isRainbow: true }
   };
 
@@ -826,10 +834,12 @@
     let penColor = normalizePenColorId(opts.penColor || "ink");
     let penStyle = opts.penStyle === "brush" ? "brush" : "pen";
     let penEffect = normalizePenEffectId(opts.penEffect);
+    let widthScale = clampStrokeWidthScale(opts.strokeWidthScale !== undefined ? opts.strokeWidthScale : 1.0);
+    const perStrokeStyle = Boolean(opts.perStrokeStyle);
     const fxCanvas = opts.fxCanvas || null;
     const fxEngine = fxCanvas ? createEffectEngine(fxCanvas, { maxParticles: 160 }) : null;
 
-    const ctx = canvas.getContext("2d");
+    let ctx = canvas.getContext("2d");
     const strokes = []; // 各画: [{ x, y, t, p, hasPressure }, ...]（論理座標系 0..logicalSize、_dwellMs 保持）
     let currentStroke = null;
     let currentDwellMs = 0;
@@ -937,10 +947,12 @@
       return dx * dx + dy * dy;
     }
 
-    function drawSingleStroke(pts, strokeIndex) {
+    function drawSingleStroke(pts, strokeIndex, styleOverride) {
       if (!pts || pts.length === 0) return;
-      const baseWidth = Math.max(4.5, logicalSize * 0.042);
-      const colorSpec = PEN_COLOR_MAP[penColor] || PEN_COLOR_MAP.ink;
+      const usedColorId = styleOverride && styleOverride.penColor ? normalizePenColorId(styleOverride.penColor) : penColor;
+      const usedScale = styleOverride && styleOverride.widthScale !== undefined ? clampStrokeWidthScale(styleOverride.widthScale) : widthScale;
+      const baseWidth = Math.max(4.5, logicalSize * 0.042) * usedScale;
+      const colorSpec = PEN_COLOR_MAP[usedColorId] || PEN_COLOR_MAP.ink;
       const isRainbow = Boolean(colorSpec.isRainbow);
       ctx.lineWidth = baseWidth;
       ctx.lineCap = "round";
@@ -1033,10 +1045,12 @@
       ctx.fill();
     }
 
-    function drawBrushStroke(pts, isFinished, endDwellMs, strokeIndex) {
+    function drawBrushStroke(pts, isFinished, endDwellMs, strokeIndex, styleOverride) {
       if (!pts || pts.length === 0) return;
-      const prof = computeBrushProfile(pts, logicalSize, isFinished, endDwellMs);
-      const colorSpec = PEN_COLOR_MAP[penColor] || PEN_COLOR_MAP.ink;
+      const usedColorId = styleOverride && styleOverride.penColor ? normalizePenColorId(styleOverride.penColor) : penColor;
+      const usedScale = styleOverride && styleOverride.widthScale !== undefined ? clampStrokeWidthScale(styleOverride.widthScale) : widthScale;
+      const prof = computeBrushProfile(pts, logicalSize, isFinished, endDwellMs, usedScale);
+      const colorSpec = PEN_COLOR_MAP[usedColorId] || PEN_COLOR_MAP.ink;
       const isRainbow = Boolean(colorSpec.isRainbow);
       const getInkAt = (distPx) => (isRainbow ? sampleRainbowColor(distPx, strokeIndex, logicalSize) : colorSpec.brush);
       const getBleedAt = (distPx) => (isRainbow ? sampleRainbowColor(distPx, strokeIndex, logicalSize, 0.16) : colorSpec.bleed);
@@ -1241,24 +1255,43 @@
       }, 40);
     }
 
+    function renderAllStrokesTo(targetCtx) {
+      const prevCtx = ctx;
+      ctx = targetCtx;
+      try {
+        for (let i = 0; i < strokes.length; i++) {
+          const s = strokes[i];
+          const ov = perStrokeStyle
+            ? { penColor: s._penColor, widthScale: s._widthScale }
+            : null;
+          const usedStyle = perStrokeStyle && s._penStyle ? s._penStyle : penStyle;
+          if (usedStyle === "brush") {
+            drawBrushStroke(s, true, typeof s._dwellMs === "number" ? s._dwellMs : 0, i, ov);
+          } else {
+            drawSingleStroke(s, i, ov);
+          }
+        }
+        if (currentStroke) {
+          const ovCur = perStrokeStyle
+            ? { penColor: currentStroke._penColor, widthScale: currentStroke._widthScale }
+            : null;
+          const curStyle = perStrokeStyle && currentStroke._penStyle ? currentStroke._penStyle : penStyle;
+          if (curStyle === "brush") {
+            drawBrushStroke(currentStroke, false, currentDwellMs, strokes.length, ovCur);
+          } else {
+            drawSingleStroke(currentStroke, strokes.length, ovCur);
+          }
+        }
+      } finally {
+        ctx = prevCtx;
+      }
+    }
+
     function redraw() {
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, logicalSize, logicalSize);
-      for (let i = 0; i < strokes.length; i++) {
-        if (penStyle === "brush") {
-          drawBrushStroke(strokes[i], true, typeof strokes[i]._dwellMs === "number" ? strokes[i]._dwellMs : 0, i);
-        } else {
-          drawSingleStroke(strokes[i], i);
-        }
-      }
-      if (currentStroke) {
-        if (penStyle === "brush") {
-          drawBrushStroke(currentStroke, false, currentDwellMs, strokes.length);
-        } else {
-          drawSingleStroke(currentStroke, strokes.length);
-        }
-      }
+      renderAllStrokesTo(ctx);
       ctx.restore();
     }
 
@@ -1370,6 +1403,11 @@
 
       const pt = getPoint(e);
       currentStroke = [pt];
+      if (perStrokeStyle) {
+        currentStroke._penStyle = penStyle;
+        currentStroke._penColor = penColor;
+        currentStroke._widthScale = widthScale;
+      }
       currentDwellMs = 0;
       startDwellTimer();
       spawnEffectParticles(pt.x, pt.y, 0, 0, true);
@@ -1514,6 +1552,9 @@
             hasPressure: Boolean(p.hasPressure)
           }));
           if (typeof s._dwellMs === "number") copy._dwellMs = s._dwellMs;
+          if (s._penStyle) copy._penStyle = s._penStyle;
+          if (s._penColor) copy._penColor = s._penColor;
+          if (typeof s._widthScale === "number") copy._widthScale = s._widthScale;
           return copy;
         });
       },
@@ -1532,6 +1573,9 @@
               hasPressure: Boolean(p.hasPressure)
             }));
             if (typeof nextStrokes[i]._dwellMs === "number") copy._dwellMs = nextStrokes[i]._dwellMs;
+            if (nextStrokes[i]._penStyle) copy._penStyle = nextStrokes[i]._penStyle;
+            if (nextStrokes[i]._penColor) copy._penColor = nextStrokes[i]._penColor;
+            if (typeof nextStrokes[i]._widthScale === "number") copy._widthScale = nextStrokes[i]._widthScale;
             strokes.push(copy);
           }
         }
@@ -1548,17 +1592,33 @@
       setPenStyle(nextStyle) {
         penStyle = nextStyle === "brush" ? "brush" : "pen";
         if (penStyle !== "brush") stopDwellTimer();
-        redraw();
+        if (!perStrokeStyle) redraw();
       },
       getPenStyle() {
         return penStyle;
       },
       setPenColor(nextColor) {
         penColor = normalizePenColorId(nextColor);
-        redraw();
+        if (!perStrokeStyle) redraw();
       },
       getPenColor() {
         return penColor;
+      },
+      setWidthScale(nextScale) {
+        widthScale = clampStrokeWidthScale(nextScale);
+        if (!perStrokeStyle) redraw();
+      },
+      getWidthScale() {
+        return widthScale;
+      },
+      renderToContext(targetCtx, targetW, targetH) {
+        if (!targetCtx) return;
+        const sx = (Number(targetW) || logicalSize) / Math.max(1, logicalSize);
+        const sy = (Number(targetH) || logicalSize) / Math.max(1, logicalSize);
+        targetCtx.save();
+        if (typeof targetCtx.scale === "function") targetCtx.scale(sx, sy);
+        renderAllStrokesTo(targetCtx);
+        targetCtx.restore();
       },
       setPenEffect(nextEffect) {
         penEffect = normalizePenEffectId(nextEffect);

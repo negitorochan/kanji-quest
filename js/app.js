@@ -9,6 +9,7 @@
     screenPlay: document.getElementById("screen-play"),
     screenResult: document.getElementById("screen-result"),
     screenPrint: document.getElementById("screen-print"),
+    screenTracing: document.getElementById("screen-tracing"),
     brandHomeBtn: document.getElementById("brand-home-btn"),
     brandGradeTag: document.getElementById("brand-grade-tag"),
     brandSubText: document.getElementById("brand-sub-text"),
@@ -80,6 +81,71 @@
     homeModeTabs: document.querySelectorAll(".home-mode-tab"),
     homePanelWrite: document.getElementById("home-panel-write"),
     homePanelReading: document.getElementById("home-panel-reading"),
+    homePanelTracing: document.getElementById("home-panel-tracing"),
+    tracingModeCards: document.querySelectorAll(".tracing-mode-card"),
+    tracingMetaPick: document.getElementById("tracing-meta-pick"),
+    tracingMetaWeak: document.getElementById("tracing-meta-weak"),
+    tracingMetaGallery: document.getElementById("tracing-meta-gallery"),
+    tracingEmptyNotice: document.getElementById("tracing-empty-notice"),
+    tracingStartBtn: document.getElementById("tracing-start-btn"),
+    tracingStartBtnLabel: document.getElementById("tracing-start-btn-label"),
+    tracingHomeGalleryBtn: document.getElementById("tracing-home-gallery-btn"),
+    tracingModeTitle: document.getElementById("tracing-mode-title"),
+    tracingBackHomeBtn: document.getElementById("tracing-back-home-btn"),
+    tracingStageFrame: document.getElementById("tracing-stage-frame"),
+    tracingModelChar: document.getElementById("tracing-model-char"),
+    tracingGuideCanvas: document.getElementById("tracing-guide-canvas"),
+    tracingCanvas: document.getElementById("tracing-canvas"),
+    tracingFxCanvas: document.getElementById("tracing-fx-canvas"),
+    tracingStampSeal: document.getElementById("tracing-stamp-seal"),
+    tracingStrokeCountBadge: document.getElementById("tracing-stroke-count-badge"),
+    tracingUndoBtn: document.getElementById("tracing-undo-btn"),
+    tracingClearBtn: document.getElementById("tracing-clear-btn"),
+    tracingPracticePanel: document.getElementById("tracing-practice-panel"),
+    tracingFreePanel: document.getElementById("tracing-free-panel"),
+    tracingCharHeading: document.getElementById("tracing-char-heading"),
+    tracingStrokeMeta: document.getElementById("tracing-stroke-meta"),
+    tracingWordMeta: document.getElementById("tracing-word-meta"),
+    tracingBestMeta: document.getElementById("tracing-best-meta"),
+    tracingOpacityButtons: document.querySelectorAll("[data-tracing-opacity]"),
+    tracingHintToggle: document.getElementById("tracing-hint-toggle"),
+    tracingGridToggle: document.getElementById("tracing-grid-toggle"),
+    tracingAnimBtn: document.getElementById("tracing-anim-btn"),
+    tracingOrderSupportNote: document.getElementById("tracing-order-support-note"),
+    tracingCheckBtn: document.getElementById("tracing-check-btn"),
+    tracingResultCard: document.getElementById("tracing-result-card"),
+    tracingResultRank: document.getElementById("tracing-result-rank"),
+    tracingResultPct: document.getElementById("tracing-result-pct"),
+    tracingResultStars: document.getElementById("tracing-result-stars"),
+    tracingResultMsg: document.getElementById("tracing-result-msg"),
+    tracingResultDetail: document.getElementById("tracing-result-detail"),
+    tracingPickOtherBtn: document.getElementById("tracing-pick-other-btn"),
+    tracingNextRandomBtn: document.getElementById("tracing-next-random-btn"),
+    tracingBgButtons: document.querySelectorAll("[data-bg-theme]"),
+    freePenStyleButtons: document.querySelectorAll("[data-free-pen-style]"),
+    freeWidthButtons: document.querySelectorAll("[data-free-width]"),
+    freeColorButtons: document.querySelectorAll("[data-free-color]"),
+    freeEffectSelect: document.getElementById("free-effect-select"),
+    tracingStampToggle: document.getElementById("tracing-stamp-toggle"),
+    tracingSaveArtBtn: document.getElementById("tracing-save-art-btn"),
+    tracingSaveMsg: document.getElementById("tracing-save-msg"),
+    tracingOpenGalleryBtn: document.getElementById("tracing-open-gallery-btn"),
+    tracingPickerModal: document.getElementById("tracing-picker-modal"),
+    tracingPickerTitle: document.getElementById("tracing-picker-title"),
+    tracingPickerCloseBtn: document.getElementById("tracing-picker-close-btn"),
+    tracingPickerGrid: document.getElementById("tracing-picker-grid"),
+    tracingGalleryModal: document.getElementById("tracing-gallery-modal"),
+    tracingGalleryCloseBtn: document.getElementById("tracing-gallery-close-btn"),
+    tracingGalleryGridView: document.getElementById("tracing-gallery-grid-view"),
+    tracingGalleryGrid: document.getElementById("tracing-gallery-grid"),
+    tracingGalleryZoomView: document.getElementById("tracing-gallery-zoom-view"),
+    tracingArtZoomImg: document.getElementById("tracing-art-zoom-img"),
+    tracingArtZoomTitle: document.getElementById("tracing-art-zoom-title"),
+    tracingArtZoomDate: document.getElementById("tracing-art-zoom-date"),
+    tracingArtDownloadBtn: document.getElementById("tracing-art-download-btn"),
+    tracingArtRenameBtn: document.getElementById("tracing-art-rename-btn"),
+    tracingArtDeleteBtn: document.getElementById("tracing-art-delete-btn"),
+    tracingArtBackBtn: document.getElementById("tracing-art-back-btn"),
     readingModeButtons: document.querySelectorAll(".reading-mode-option"),
     readingCourseButtons: document.querySelectorAll(".reading-course-option"),
     readingCourseTitleGeneral: document.getElementById("reading-course-title-general"),
@@ -1556,6 +1622,7 @@
     KQ.syncParentAuthUI();
     KQ.initPwaSupport();
     bindEvents();
+    if (typeof KQ.initTracing === "function") KQ.initTracing();
     KQ.setHomeTab(KQ.state.homeTab || "write", { silent: true });
     KQ.updateStartDashboard();
     // オンライン共通5書体（Klee One / Yuji Syuku / Yomogi / Yusei Magic / BIZ UDPGothic）の読み込み＆自動中央揃えキャリブレーション
@@ -1841,6 +1908,17 @@
       KQ.state.questionCount = nextCount;
       KQ.updateStartDashboard();
     }
+  };
+
+  // なぞり練習＆自由練習公開API
+  window.KANJI_QUEST_TRACING_API = {
+    getStrokeOrder: KQ.getStrokeOrderForChar,
+    evaluateTracingMatch: KQ.evaluateTracingMatch,
+    startTracingMode: KQ.startTracingMode,
+    saveFreeArtwork: KQ.saveFreeArtwork,
+    deleteGalleryArtwork: KQ.deleteGalleryArtwork,
+    getGallery: () => (KQ.tracingStore ? KQ.tracingStore.gallery.slice() : []),
+    getScores: () => (KQ.tracingStore ? { ...KQ.tracingStore.scores } : {})
   };
 
   init();

@@ -38,7 +38,7 @@
     document.querySelectorAll("[data-grade-title-tpl]").forEach((node) => {
       node.setAttribute("title", KQ.formatForGrade(node.dataset.gradeTitleTpl));
     });
-    document.title = KQ.formatForGrade(`{漢字|かんじ}クエスト｜{小|しょう}${KQ.state.studyGrade}{漢字|かんじ} マスターの{道|みち}`);
+    document.title = "漢字クエスト";
     if (typeof KQ.syncSettingsModalTitle === "function") KQ.syncSettingsModalTitle();
     if (typeof KQ.syncHomePenDockUI === "function") KQ.syncHomePenDockUI();
   }
@@ -196,7 +196,9 @@
     KQ.el.screenStart.classList.toggle("hidden", target !== "start");
     KQ.el.screenPlay.classList.toggle("hidden", target !== "play");
     KQ.el.screenResult.classList.toggle("hidden", target !== "result");
-    KQ.el.screenPrint.classList.toggle("hidden", target !== "print");
+    if (KQ.el.screenPrint) KQ.el.screenPrint.classList.toggle("hidden", target !== "print");
+    if (KQ.el.screenTracing) KQ.el.screenTracing.classList.toggle("hidden", target !== "tracing");
+    if (target !== "tracing" && typeof KQ.cleanupTracingScreen === "function") KQ.cleanupTracingScreen();
     // プレイ画面表示中クラスを付与してiPad等でのノー・スクロール最適化＆スマホ追従を適用
     document.body.classList.toggle("is-play-screen", target === "play");
     // トップページでは図鑑の左に「印刷」、それ以外の画面では「ホーム」を表示
@@ -301,6 +303,8 @@
     }
     if (KQ.el.homePanelWrite) KQ.el.homePanelWrite.classList.toggle("hidden", targetTab !== "write");
     if (KQ.el.homePanelReading) KQ.el.homePanelReading.classList.toggle("hidden", targetTab !== "reading");
+    if (KQ.el.homePanelTracing) KQ.el.homePanelTracing.classList.toggle("hidden", targetTab !== "tracing");
+    if (targetTab === "tracing" && typeof KQ.updateTracingStartUI === "function") KQ.updateTracingStartUI();
     if (document && document.body) {
       document.body.dataset.learningMode = targetTab;
     }
@@ -414,6 +418,9 @@
 
     if (typeof KQ.updateReadingStartUI === "function") {
       KQ.updateReadingStartUI();
+    }
+    if (typeof KQ.updateTracingStartUI === "function") {
+      KQ.updateTracingStartUI();
     }
   }
 

@@ -1,0 +1,520 @@
+/* ==========================================================================
+   漢字クエスト なぞり練習モード＆自由練習（背景6種・一致率スコア・作品ギャラリー）
+   ========================================================================== */
+.tracing-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tracing-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--mode-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  flex-wrap: wrap;
+}
+
+.tracing-topbar-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--primary-dark);
+}
+
+.tracing-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 440px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.tracing-stage-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* キャンバスステージ（背景テーマ6種） */
+.tracing-stage-frame {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 1 / 1;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 3px solid var(--mode-border-strong);
+  background: #ffffff;
+  box-shadow: var(--shadow-md);
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* 十字ガイド線 */
+.tracing-stage-frame::before,
+.tracing-stage-frame::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.tracing-stage-frame::before {
+  left: 50%;
+  top: 6%;
+  bottom: 6%;
+  border-left: 2px dashed rgba(37, 99, 235, 0.25);
+}
+
+.tracing-stage-frame::after {
+  top: 50%;
+  left: 6%;
+  right: 6%;
+  border-top: 2px dashed rgba(37, 99, 235, 0.25);
+}
+
+.tracing-stage-frame.is-grid-hidden::before,
+.tracing-stage-frame.is-grid-hidden::after {
+  display: none;
+}
+
+/* テーマ：習字（半紙と紺毛氈＋文鎮） */
+.tracing-stage-frame[data-bg-theme="shodo"] {
+  background:
+    linear-gradient(180deg, #111827 0 12px, transparent 12px) center 22px / 54% 12px no-repeat,
+    linear-gradient(180deg, #fdf9ee 0%, #f7f0dd 100%);
+  border: 14px solid #1e293b;
+  border-radius: 14px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22), inset 0 0 18px rgba(146, 118, 70, 0.14);
+}
+
+/* テーマ：掛け軸 */
+.tracing-stage-frame[data-bg-theme="scroll"] {
+  background: #fdf8ea;
+  border-top: 20px solid #b59254;
+  border-bottom: 20px solid #b59254;
+  border-left: 24px solid #7f6234;
+  border-right: 24px solid #7f6234;
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(68, 48, 20, 0.25), inset 0 0 0 3px #e4cb96;
+}
+
+/* テーマ：木目デスクの上 */
+.tracing-stage-frame[data-bg-theme="desk"] {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 31px, rgba(37, 99, 235, 0.12) 31px 32px),
+    #ffffff;
+  border: 18px solid #b08968;
+  border-radius: 12px;
+  box-shadow: 0 10px 26px rgba(88, 56, 30, 0.24), inset 0 0 0 2px #e6ccb2;
+}
+
+/* テーマ：黒板（チョーク風） */
+.tracing-stage-frame[data-bg-theme="chalkboard"] {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.06), transparent 45%),
+    #1e4635;
+  border: 14px solid #8b5a2b;
+  border-bottom-width: 18px;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.24), inset 0 0 22px rgba(0, 0, 0, 0.22);
+}
+
+/* テーマ：画用紙 */
+.tracing-stage-frame[data-bg-theme="paper"] {
+  background: radial-gradient(circle at 50% 50%, #ffffff 60%, #f5f2ea 100%);
+  border: 10px solid #ede8dc;
+  border-radius: 12px;
+}
+
+/* 教科書体（Klee One）固定お手本文字 */
+.tracing-model-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.tracing-model-char {
+  display: block;
+  font-family: "Klee One", "UD Digi Kyokasho N", serif;
+  font-weight: 600;
+  font-size: clamp(180px, 46vw, 300px);
+  line-height: 1;
+  color: #1e293b;
+  opacity: 0.26;
+  transform: translateY(-0.04em);
+  transition: opacity 0.16s ease;
+}
+
+.tracing-model-char[data-opacity="light"] { opacity: 0.11; }
+.tracing-model-char[data-opacity="none"] { opacity: 0; }
+
+.tracing-guide-canvas,
+.tracing-canvas,
+.tracing-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.tracing-guide-canvas { pointer-events: none; z-index: 3; }
+.tracing-canvas { z-index: 4; touch-action: none; cursor: crosshair; }
+.tracing-fx-canvas { pointer-events: none; z-index: 5; }
+
+/* 落款（赤いハンコ） */
+.tracing-stamp-seal {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: #dc2626;
+  color: #ffffff;
+  font-family: "Yuji Syuku", "Klee One", serif;
+  font-size: 19px;
+  font-weight: 700;
+  z-index: 6;
+  pointer-events: none;
+  box-shadow: 0 2px 5px rgba(220, 38, 38, 0.35);
+}
+
+.tracing-canvas-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+  flex-wrap: wrap;
+}
+
+/* 右側コントロールパネル */
+.tracing-side-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--mode-border-strong);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tracing-char-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--border);
+  flex-wrap: wrap;
+}
+
+.tracing-char-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tracing-char-heading {
+  font-family: "Klee One", serif;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--primary-dark);
+}
+
+.tracing-char-meta-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.tracing-best-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.tracing-ctrl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tracing-ctrl-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.tracing-seg-group {
+  display: inline-flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.tracing-seg-btn {
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tracing-seg-btn.is-selected {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+/* 一致率％ゲーム結果カード */
+.tracing-result-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--primary);
+  background: var(--primary-soft);
+}
+
+.tracing-result-card[data-rank="S"] {
+  border-color: #eab308;
+  background: linear-gradient(135deg, #fefce8 0%, #fef08a 100%);
+}
+
+.tracing-result-card[data-rank="A"] {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.tracing-result-card[data-rank="B"] {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+
+.tracing-result-card[data-rank="C"] {
+  border-color: #f97316;
+  background: #fff7ed;
+}
+
+.tracing-result-rank {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #1e293b;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.tracing-result-card[data-rank="S"] .tracing-result-rank { background: #d97706; }
+.tracing-result-card[data-rank="A"] .tracing-result-rank { background: #2563eb; }
+.tracing-result-card[data-rank="B"] .tracing-result-rank { background: #16a34a; }
+.tracing-result-card[data-rank="C"] .tracing-result-rank { background: #ea580c; }
+
+.tracing-result-pct {
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.tracing-result-stars {
+  font-size: 16px;
+  color: #eab308;
+  letter-spacing: 0.08em;
+}
+
+.tracing-result-msg {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.tracing-result-detail {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.tracing-order-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+/* 自由練習ツールバー */
+.free-bg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.free-bg-btn {
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.free-bg-btn.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
+
+.free-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.free-color-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 0 1.5px rgba(15, 23, 42, 0.24);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.free-color-dot.is-selected {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 3px var(--primary);
+}
+
+.free-color-dot.is-rainbow {
+  background: conic-gradient(from 0deg, #ff3b6b, #ff7a1a, #f5b800, #22c55e, #0ea5e9, #6366f1, #a855f7, #ff3b6b);
+}
+
+.free-save-msg {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #ecfdf5;
+  border: 1px solid #86efac;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* 漢字ピッカーモーダル */
+.tpick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+}
+
+.tpick-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 68px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--bg-soft);
+  font-family: "Klee One", serif;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.tpick-cell:hover { border-color: var(--primary); background: var(--primary-soft); }
+.tpick-cell.is-s { border-color: #eab308; background: #fefce8; }
+.tpick-cell.is-a { border-color: #60a5fa; background: #eff6ff; }
+.tpick-char { font-size: 28px; font-weight: 600; line-height: 1.1; }
+.tpick-score { font-family: var(--font-ui); font-size: 10px; font-weight: 800; color: var(--primary-dark); }
+.tpick-weak { position: absolute; top: 3px; right: 4px; font-size: 11px; }
+
+/* 作品ギャラリーモーダル */
+.tgal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.tgal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: #ffffff;
+  font-family: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tgal-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+.tgal-thumb-wrap { display: block; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 8px; background: #f8fafc; }
+.tgal-thumb { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tgal-title { font-size: 12.5px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tgal-date { font-size: 10px; font-weight: 600; color: var(--ink-muted); }
+.tgal-empty { grid-column: 1 / -1; text-align: center; color: var(--ink-muted); font-size: 13px; font-weight: 700; padding: 28px 12px; }
+.tgal-zoom-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.tgal-zoom-img { width: 100%; max-width: 340px; border-radius: 12px; border: 2px solid var(--border); background: #fff; }
+.tgal-zoom-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+/* ホームのなぞりパネル下段 */
+.tracing-home-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tracing-home-gallery-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+@media (max-width: 820px) {
+  .tracing-layout { grid-template-columns: 1fr; }
+  .tracing-stage-frame { max-width: 340px; }
+  .free-bg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -738,6 +738,8 @@
       KQ.PEN_STYLE_STORAGE_KEY,
       KQ.PEN_COLOR_STORAGE_KEY,
       KQ.PEN_EFFECT_STORAGE_KEY,
+      KQ.TRACING_SCORES_STORAGE_KEY,
+      KQ.TRACING_GALLERY_STORAGE_KEY,
       KQ.STUDY_TIME_STORAGE_KEY,
       KQ.COMBO_STORAGE_KEY,
       KQ.SHEET_SYNC_STORAGE_KEY,
@@ -1113,6 +1115,7 @@
         solvedIds: Array.from(KQ.readingProgress.solvedIds),
         reviewIds: Array.from(KQ.readingProgress.reviewIds)
       },
+      tracingScores: KQ.tracingStore && KQ.tracingStore.scores ? { ...KQ.tracingStore.scores } : {},
       handwritingHistory: KQ.hwLog.history.slice(),
       handwritingPrefs: { ...KQ.hwLogPrefs },
       parentAuth: {
@@ -1187,6 +1190,11 @@
       KQ.readingProgress.reviewIds = new Set(validIds(data.readingProgress.reviewIds));
     }
     saveReadingProgress();
+
+    // なぞり練習ベストスコアを復元（旧バックアップ互換あり）
+    if (data.tracingScores && typeof data.tracingScores === "object" && typeof KQ.restoreTracingScores === "function") {
+      KQ.restoreTracingScores(data.tracingScores);
+    }
 
     // 手書き文字記録＆保存設定を復元（新形式・旧形式どちらにも対応）
     if (data.parentAuth && typeof data.parentAuth === "object") {
