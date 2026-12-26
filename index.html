@@ -233,11 +233,11 @@
           <div class="config-group">
             <h3 class="config-label" data-grade-tpl="1{回|かい}の{問題数|もんだいすう}">1回の問題数</h3>
             <div class="count-grid" role="radiogroup" aria-label="問題数">
-              <button type="button" class="count-option" data-count="5" aria-checked="false" role="radio">
+              <button type="button" class="count-option is-selected" data-count="5" aria-checked="true" role="radio">
                 <strong data-grade-tpl="5{問|もん}">5問</strong>
                 <span>さくっと</span>
               </button>
-              <button type="button" class="count-option is-selected" data-count="10" aria-checked="true" role="radio">
+              <button type="button" class="count-option" data-count="10" aria-checked="false" role="radio">
                 <strong data-grade-tpl="10{問|もん}">10問</strong>
                 <span>ちょうどいい</span>
               </button>
@@ -299,11 +299,11 @@
           <div class="config-group">
             <h3 class="config-label" data-grade-tpl="1{回|かい}の{問題数|もんだいすう}">1回の問題数</h3>
             <div class="count-grid" role="radiogroup" aria-label="読みクイズの問題数">
-              <button type="button" class="reading-count-option count-option" data-reading-count="5" aria-checked="false" role="radio">
+              <button type="button" class="reading-count-option count-option is-selected" data-reading-count="5" aria-checked="true" role="radio">
                 <strong data-grade-tpl="5{問|もん}">5問</strong>
                 <span>さくっと</span>
               </button>
-              <button type="button" class="reading-count-option count-option is-selected" data-reading-count="10" aria-checked="true" role="radio">
+              <button type="button" class="reading-count-option count-option" data-reading-count="10" aria-checked="false" role="radio">
                 <strong data-grade-tpl="10{問|もん}">10問</strong>
                 <span>ちょうどいい</span>
               </button>
@@ -1004,7 +1004,7 @@
           <!-- ロック中の保護者ゲート（4桁暗証番号テンキー＆初回設定＆再設定メール対応） -->
           <div id="parent-gate-box" class="parent-gate-box">
             <p id="parent-zone-desc" class="parent-zone-desc">
-              学習データの保存・引き継ぎ・リセット、手書きデータの保存設定、Googleスプレッドシート連携を管理する機能です。お子様の誤操作を防ぐため、暗証番号で保護されています。
+              学習データの保存・引き継ぎ・リセット、手書きデータの保存設定を管理する機能です。お子様の誤操作を防ぐため、暗証番号で保護されています。
             </p>
             <button id="parent-gate-open-btn" class="ghost-btn-inline parent-gate-open-btn" type="button">
               🔑 はじめての暗証番号を設定して開く
@@ -1060,7 +1060,6 @@
           <div id="parent-zone-content" class="parent-zone-content hidden">
             <div class="parent-unlock-bar">
               <span class="parent-unlock-note">保護者向け機能のロックを解除しています（設定を閉じると自動で再ロックされます）</span>
-              <button id="parent-gate-lock-btn" class="version-reload-btn" type="button">🔒 ロックする</button>
             </div>
 
             <!-- 0. 暗証番号・再設定用メールアドレスの管理 -->
@@ -1113,7 +1112,6 @@
                   <p class="parent-guide-title">📖 暗証番号を忘れた場合の再設定について</p>
                   <ol class="sheet-help-steps">
                     <li>再設定用メールアドレスを登録しておくと、ロック画面の「暗証番号を忘れた方はこちら」からメールアドレス照合で新しい暗証番号を再設定できます。</li>
-                    <li>下の「Googleスプレッドシート連携」を設定している場合は、登録メールアドレス宛に <strong>6桁の再設定コード</strong> が自動送信され、より安全に再設定できます。</li>
                   </ol>
                 </div>
                 <p id="parent-auth-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
@@ -1136,14 +1134,11 @@
                 <div class="parent-guide-box">
                   <p class="parent-guide-title">📖 データの保存・引き継ぎ方法</p>
                   <ol class="sheet-help-steps">
-                    <li><strong>ファイルに保存・復元</strong>：「ファイルに保存（書き出し）」で学習記録を JSON ファイルとして端末や iCloud Drive 等にバックアップできます。機種変更や別端末へ移す際は「ファイルから復元」で読み込んでください。</li>
                     <li><strong>引き継ぎコードで移行</strong>：「引き継ぎコードをコピー」で発行した文字列（<code>KQ1:...</code>）をメモや LINE 等に控え、別端末の「引き継ぎコードから復元」に貼り付けるだけで簡単に移行できます。</li>
                     <li><strong>復元の注意点</strong>：復元を実行すると、現在その端末に入っている学習記録は上書きされます。</li>
                   </ol>
                 </div>
                 <div class="settings-btn-grid">
-                  <button id="backup-export-btn" class="ghost-btn-inline" type="button">📤 ファイルに保存（書き出し）</button>
-                  <button id="backup-import-btn" class="ghost-btn-inline" type="button">📥 ファイルから復元</button>
                   <button id="backup-copy-code-btn" class="ghost-btn-inline" type="button">📋 引き継ぎコードをコピー</button>
                   <button id="backup-paste-code-btn" class="ghost-btn-inline" type="button">🔑 引き継ぎコードから復元</button>
                 </div>
@@ -1151,45 +1146,7 @@
               </div>
             </div>
 
-            <!-- 2. Googleスプレッドシート連携 -->
-            <div class="config-group settings-section-box parent-acc-item" data-parent-acc="sheet">
-              <button type="button" class="parent-acc-head" data-parent-acc-toggle="sheet" aria-expanded="false">
-                <span class="parent-acc-title">📊 Googleスプレッドシート連携</span>
-                <span class="parent-acc-right">
-                  <span id="sheet-sync-status-pill" class="settings-status-pill">未設定</span>
-                  <span class="parent-acc-caret" aria-hidden="true">▾</span>
-                </span>
-              </button>
-              <div class="parent-acc-body hidden">
-                <p class="settings-sound-desc">
-                  学習が終わったときに、学習時間・解いた問題数・正解数などを Googleスプレッドシートへ自動で記録できます。
-                </p>
-                <div class="settings-sound-row settings-sync-toggle-row">
-                  <span class="settings-sync-label">学習終了時に自動で送信する</span>
-                  <button id="sheet-auto-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true">
-                    <span class="toggle-switch-label" id="sheet-auto-label">ON</span>
-                    <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
-                  </button>
-                </div>
-                <div class="settings-btn-grid">
-                  <button id="sheet-set-url-btn" class="ghost-btn-inline" type="button">🔗 連携URLを設定</button>
-                  <button id="sheet-send-now-btn" class="ghost-btn-inline" type="button">📤 今すぐ記録を送信（テスト）</button>
-                  <button id="sheet-copy-gas-btn" class="ghost-btn-inline" type="button">📋 スプレッドシート用コードをコピー</button>
-                </div>
-                <div id="sheet-help-box" class="sheet-help-box">
-                  <p class="parent-guide-title">📖 スプレッドシートのつなぎ方</p>
-                  <ol class="sheet-help-steps">
-                    <li>Googleスプレッドシートを新規作成し、メニューの「拡張機能」→「Apps Script」を開きます。</li>
-                    <li>上の「スプレッドシート用コードをコピー」を押し、エディタに貼り付けて保存します。</li>
-                    <li>右上の「デプロイ」→「新しいデプロイ」→「ウェブアプリ」を選択し、アクセスできるユーザーを「全員」にしてデプロイします。</li>
-                    <li>発行された URL（<code>https://script.google.com/.../exec</code>）を「連携URLを設定」に貼り付けて完了です。</li>
-                  </ol>
-                </div>
-                <p id="sheet-sync-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
-              </div>
-            </div>
-
-            <!-- 3. 手書き文字データの保存設定（保存しない・200件デフォルト・自動削除期間・ストレージ容量目安） -->
+            <!-- 2. 手書き文字データの保存設定 -->
             <div class="config-group settings-section-box parent-acc-item" data-parent-acc="hwlog">
               <button type="button" class="parent-acc-head" data-parent-acc-toggle="hwlog" aria-expanded="false">
                 <span class="parent-acc-title">✍️ 手書き文字データの保存設定</span>
@@ -1203,7 +1160,7 @@
                   正解・間違いを問わず、すべての手書き解答を軽量な SVG 形式で自動記録します。保存上限件数・保存しない設定・自動削除期間を設定できます。
                 </p>
 
-                <!-- 現在のストレージ使用状況＆予想容量 -->
+                <!-- 現在のストレージ使用状況 -->
                 <div class="hw-storage-box">
                   <div class="hw-storage-head">
                     <span id="hw-storage-detail" class="hw-storage-detail">手書き記録：約 0 KB（0件）／ アプリ全体：約 0 KB</span>
@@ -1212,9 +1169,6 @@
                   <div class="hw-storage-track" aria-hidden="true">
                     <div id="hw-storage-bar" class="hw-storage-fill" style="width: 0%;"></div>
                   </div>
-                  <p id="hw-storage-estimate" class="hw-storage-estimate">
-                    上限 200件 の場合の目安容量：約 300 KB（1件あたり約 1.5 KB・5 MB 上限の約 6%）
-                  </p>
                 </div>
 
                 <!-- 保存件数上限＆自動削除期間セレクト -->
@@ -1223,11 +1177,11 @@
                     <label class="hw-log-field-label" for="hw-max-items-select">最大保存件数（古い順に自動削除）</label>
                     <select id="hw-max-items-select" class="select-field hw-log-select">
                       <option value="0">保存しない（手書き記録を残さない）</option>
-                      <option value="50">50件（目安：約 75 KB）</option>
-                      <option value="100">100件（目安：約 150 KB）</option>
-                      <option value="200" selected>200件（目安：約 300 KB・おすすめ）</option>
-                      <option value="500">500件（目安：約 750 KB）</option>
-                      <option value="1000">1,000件（目安：約 1.5 MB）</option>
+                      <option value="50">50件</option>
+                      <option value="100">100件</option>
+                      <option value="200" selected>200件（おすすめ）</option>
+                      <option value="500">500件</option>
+                      <option value="1000">1,000件</option>
                     </select>
                   </div>
                   <div class="hw-log-select-group">
@@ -1241,22 +1195,6 @@
                       <option value="365">365日間（1年）</option>
                     </select>
                   </div>
-                </div>
-
-                <!-- 件数ごとのストレージ使用容量の目安一覧 -->
-                <div class="parent-guide-box">
-                  <p class="parent-guide-title">📏 件数ごとのストレージ使用容量の目安（1問あたり約 1.5 KB）</p>
-                  <div class="hw-capacity-table">
-                    <span>保存しない：0 KB</span>
-                    <span>50件：約 75 KB</span>
-                    <span>100件：約 150 KB</span>
-                    <span>200件：約 300 KB</span>
-                    <span>500件：約 750 KB</span>
-                    <span>1,000件：約 1.5 MB</span>
-                  </div>
-                  <p class="hw-capacity-note">
-                    ※手書きデータはすべてお使いの端末（ブラウザ内）だけに保存され、サーバー容量は使用しません。ブラウザの保存容量上限はこのサイト専用で約 5 MB です。画像ではなく軽量な筆跡座標データ（SVG）で保存するため、数百件保存しても軽快に動作します。
-                  </p>
                 </div>
 
                 <div class="settings-btn-grid">

@@ -242,7 +242,6 @@
     parentZoneContent: document.getElementById("parent-zone-content"),
     parentAccItems: document.querySelectorAll(".parent-acc-item"),
     parentAccToggles: document.querySelectorAll("[data-parent-acc-toggle]"),
-    parentGateLockBtn: document.getElementById("parent-gate-lock-btn"),
     parentAuthPill: document.getElementById("parent-auth-pill"),
     parentRecoveryEmailStatus: document.getElementById("parent-recovery-email-status"),
     parentPinChangeBtn: document.getElementById("parent-pin-change-btn"),
@@ -256,24 +255,13 @@
     parentResetMsg: document.getElementById("parent-reset-msg"),
     pwaStatusPill: document.getElementById("pwa-status-pill"),
     pwaGuideText: document.getElementById("pwa-guide-text"),
-    backupExportBtn: document.getElementById("backup-export-btn"),
-    backupImportBtn: document.getElementById("backup-import-btn"),
     backupCopyCodeBtn: document.getElementById("backup-copy-code-btn"),
     backupPasteCodeBtn: document.getElementById("backup-paste-code-btn"),
     backupStatusMsg: document.getElementById("backup-status-msg"),
-    sheetSyncStatusPill: document.getElementById("sheet-sync-status-pill"),
-    sheetAutoToggle: document.getElementById("sheet-auto-toggle"),
-    sheetAutoLabel: document.getElementById("sheet-auto-label"),
-    sheetSetUrlBtn: document.getElementById("sheet-set-url-btn"),
-    sheetSendNowBtn: document.getElementById("sheet-send-now-btn"),
-    sheetCopyGasBtn: document.getElementById("sheet-copy-gas-btn"),
-    sheetHelpBox: document.getElementById("sheet-help-box"),
-    sheetSyncMsg: document.getElementById("sheet-sync-msg"),
     hwLogStatusPill: document.getElementById("hw-log-status-pill"),
     hwStorageDetail: document.getElementById("hw-storage-detail"),
     hwStoragePct: document.getElementById("hw-storage-pct"),
     hwStorageBar: document.getElementById("hw-storage-bar"),
-    hwStorageEstimate: document.getElementById("hw-storage-estimate"),
     hwMaxItemsSelect: document.getElementById("hw-max-items-select"),
     hwRetentionDaysSelect: document.getElementById("hw-retention-days-select"),
     hwLogPruneBtn: document.getElementById("hw-log-prune-btn"),
@@ -1250,12 +1238,6 @@
         }
       });
     }
-    if (KQ.el.parentGateLockBtn) {
-      KQ.el.parentGateLockBtn.addEventListener("click", () => {
-        KQ.sfx.modalClose();
-        KQ.setParentUnlocked(false);
-      });
-    }
     (KQ.el.parentAccToggles || []).forEach((btn) => {
       btn.addEventListener("click", () => {
         const opened = KQ.toggleParentAccordion(btn.dataset.parentAccToggle);
@@ -1263,61 +1245,8 @@
         else KQ.sfx.modalClose();
       });
     });
-    if (KQ.el.backupExportBtn) KQ.el.backupExportBtn.addEventListener("click", () => { KQ.sfx.click(); KQ.exportBackupFile(); });
-    if (KQ.el.backupImportBtn) KQ.el.backupImportBtn.addEventListener("click", () => { KQ.sfx.click(); KQ.importBackupFile(); });
     if (KQ.el.backupCopyCodeBtn) KQ.el.backupCopyCodeBtn.addEventListener("click", () => { KQ.sfx.click(); KQ.copyBackupCode(); });
     if (KQ.el.backupPasteCodeBtn) KQ.el.backupPasteCodeBtn.addEventListener("click", () => { KQ.sfx.click(); KQ.pasteBackupCode(); });
-    if (KQ.el.sheetAutoToggle) {
-      KQ.el.sheetAutoToggle.addEventListener("click", () => {
-        const nextAuto = !KQ.sheetSync.autoSend;
-        if (nextAuto) KQ.sfx.modalOpen();
-        else KQ.sfx.modalClose();
-        KQ.setSheetAutoSend(nextAuto);
-      });
-    }
-    if (KQ.el.sheetSetUrlBtn) {
-      KQ.el.sheetSetUrlBtn.addEventListener("click", () => {
-        KQ.sfx.click();
-        const entered = window.prompt(
-          "Google Apps Script で公開したウェブアプリURL（https://script.google.com/.../exec）を入力してください。\n※空にしてOKを押すと連携を解除します。",
-          KQ.sheetSync.url || ""
-        );
-        if (entered === null) return;
-        try {
-          KQ.setSheetSyncUrl(entered);
-          KQ.showSettingsFeedback(
-            KQ.el.sheetSyncMsg,
-            KQ.sheetSync.url
-              ? "✅ 連携URLを保存しました！「今すぐ記録を送信（テスト）」で動作確認できます。"
-              : "スプレッドシート連携を解除しました。",
-            false
-          );
-        } catch (err) {
-          KQ.showSettingsFeedback(KQ.el.sheetSyncMsg, err.message || "URLの形式が正しくありません。", true);
-        }
-      });
-    }
-    if (KQ.el.sheetSendNowBtn) {
-      KQ.el.sheetSendNowBtn.addEventListener("click", () => {
-        KQ.sfx.click();
-        KQ.sendStudyLogToSheet("test", { courseKey: KQ.state.course, sessionSolved: 0, sessionCorrect: 0, sessionSec: 0 }, true);
-      });
-    }
-    if (KQ.el.sheetCopyGasBtn) {
-      KQ.el.sheetCopyGasBtn.addEventListener("click", async () => {
-        KQ.sfx.click();
-        try {
-          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-            await navigator.clipboard.writeText(KQ.GAS_TEMPLATE_CODE);
-            KQ.showSettingsFeedback(KQ.el.sheetSyncMsg, "📋 スプレッドシート用コードをコピーしました！Apps Script にそのまま貼り付けてください。", false);
-          } else {
-            window.prompt("下のコードをコピーして Apps Script に貼り付けてください：", KQ.GAS_TEMPLATE_CODE);
-          }
-        } catch (_) {
-          window.prompt("下のコードをコピーして Apps Script に貼り付けてください：", KQ.GAS_TEMPLATE_CODE);
-        }
-      });
-    }
     // 保護者向け：手書き文字データの最大保存件数＆自動削除期間の設定（既存データが削除される変更は事前警告・保護データは自動削除対象外）
     if (KQ.el.hwMaxItemsSelect) {
       KQ.el.hwMaxItemsSelect.addEventListener("change", () => {
@@ -1356,7 +1285,7 @@
         const extra = res.totalRemoved > 0 ? `（上限を超えた古い通常記録 ${res.totalRemoved}件を整理しました${protKeepTxt}）` : "";
         KQ.showSettingsFeedback(
           KQ.el.hwLogSettingsMsg,
-          `✅ 最大保存件数を ${stats.maxItems.toLocaleString()}件（目安：${KQ.formatByteSize(stats.estimatedMaxBytes)}）に変更しました${extra}`,
+          `✅ 最大保存件数を ${stats.maxItems.toLocaleString()}件 に変更しました${extra}`,
           false
         );
       });

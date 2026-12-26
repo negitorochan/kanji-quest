@@ -853,7 +853,7 @@
     quizMode: "write", // プレイ中のモード（"write" | "reading"）
     readingInputMode: "choice", // 読みクイズのチャレンジ方法（"choice" | "kana"）
     readingCourse: "general", // 読みクイズの出題コース（"general" | "review" | "prefecture" | "all"）
-    readingCount: 10, // 読みクイズの1回問題数
+    readingCount: 5, // 読みクイズの1回問題数
     readingChoices: [], // 現在の読みクイズ4択配列
     readingSelectedIndex: -1, // 選択した選択肢インデックス（0〜3）
     readingKanaInput: "", // 50音パネル入力中のひらがな文字列
@@ -866,12 +866,12 @@
     kanjiFontId: "klee", // デフォルトは手書き教科書風（Klee One）
     course: "general", // "general" | "review" | "prefecture" | "all"
     includeSolved: false, // 一度解いた問題も出題するスイッチ（デフォルトOFF）
-    questionCount: 10,
+    questionCount: 5,
     soundEnabled: true,
     sfxVolumeLevel: VOLUME_LEVEL_DEFAULT,
     pencilSoundEnabled: true,
     pencilVolumeLevel: VOLUME_LEVEL_DEFAULT,
-    targetCount: 10,
+    targetCount: 5,
     completedCount: 0, // 実際に挑戦した問題数（「まだ習っていないかも」は増えない）
     currentQuestion: null,
     reserveQueue: [], // 補充用の出題キュー

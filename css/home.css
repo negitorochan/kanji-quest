@@ -964,6 +964,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  overflow: hidden;
   padding: 10px 14px;
   border-radius: var(--radius-md);
   border: 1.5px solid var(--mode-border-strong);
@@ -997,14 +999,19 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  flex: 1;
   min-width: 0;
 }
 
 .pen-dock-label {
+  display: block;
+  max-width: 100%;
   font-size: 13px;
   font-weight: 800;
   color: var(--ink);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pen-dock-meta {
@@ -1259,6 +1266,30 @@
 
   .home-tab-panel {
     padding: 20px 24px 22px;
+  }
+}
+
+/* 中間幅（641px〜959px）は2列に折り返して筆設定ボタンの文字はみ出しを防止 */
+@media (max-width: 959px) {
+  .pen-dock-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+/* 4列表示の下限付近（960px〜1120px）は余白と文字サイズを引き締めて収める */
+@media (min-width: 960px) and (max-width: 1120px) {
+  .pen-dock-btn {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+
+  .pen-dock-icon {
+    font-size: 20px;
+  }
+
+  .pen-dock-label {
+    font-size: 12px;
   }
 }
 

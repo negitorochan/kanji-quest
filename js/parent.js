@@ -112,9 +112,8 @@
       KQ.el.parentAuthPill.textContent = hasPin ? "✅ 暗証番号 設定済み" : "未設定";
     }
     if (KQ.el.parentRecoveryEmailStatus) {
-      const gasTxt = /^https:\/\//i.test(KQ.sheetSync.url) ? " ／ メール自動送信連携中" : "";
       KQ.el.parentRecoveryEmailStatus.textContent = hasMail
-        ? `再設定用メールアドレス：${KQ.parentAuth.recoveryEmailMask}（登録済み${gasTxt}）`
+        ? `再設定用メールアドレス：${KQ.parentAuth.recoveryEmailMask}（登録済み）`
         : "再設定用メールアドレス：未登録（暗証番号を忘れた時のため登録をおすすめします）";
     }
     if (KQ.el.parentPinForgotBtn) {
@@ -333,10 +332,9 @@
     if (KQ.el.parentRecoveryMsg) KQ.el.parentRecoveryMsg.classList.add("hidden");
     if (KQ.el.parentRecoveryVerifyCodeBtn) KQ.el.parentRecoveryVerifyCodeBtn.classList.add("hidden");
     const hasMail = Boolean(KQ.parentAuth.recoveryEmailHash);
-    const hasGas = /^https:\/\//i.test(KQ.sheetSync.url);
     if (KQ.el.parentRecoveryHint) {
       KQ.el.parentRecoveryHint.textContent = hasMail
-        ? `登録中のメールアドレス：${KQ.parentAuth.recoveryEmailMask}（${hasGas ? "確認後、6桁の再設定コードをメール送信します" : "登録メールアドレスを入力して本人確認を行います"}）`
+        ? `登録中のメールアドレス：${KQ.parentAuth.recoveryEmailMask}（登録メールアドレスを入力して本人確認を行います）`
         : "再設定用メールアドレスが登録されていないため、メールからの再設定は利用できません。";
     }
     if (KQ.el.parentRecoveryStartBtn) KQ.el.parentRecoveryStartBtn.disabled = !hasMail;
@@ -374,25 +372,7 @@
       return;
     }
 
-    // Google Apps Script連携が設定済みの場合は6桁コードをメール自動送信して2段階確認
-    if (/^https:\/\//i.test(KQ.sheetSync.url)) {
-      const code = String(Math.floor(100000 + Math.random() * 900000));
-      KQ.pinFlow.pendingCode = code;
-      KQ.pinFlow.pendingCodeExpireMs = Date.now() + 10 * 60 * 1000;
-      const sent = await sendPinResetCodeViaGas(normalizeEmail(entered), code);
-      if (sent) {
-        KQ.sfx.click();
-        if (KQ.el.parentRecoveryVerifyCodeBtn) KQ.el.parentRecoveryVerifyCodeBtn.classList.remove("hidden");
-        KQ.showSettingsFeedback(
-          KQ.el.parentRecoveryMsg,
-          `📧 ${KQ.parentAuth.recoveryEmailMask} へ6桁の再設定コードを送信しました。「届いた6桁コードを入力」から入力してください。`,
-          false
-        );
-        return;
-      }
-    }
-
-    // GAS未設定（またはオフライン）時はメールアドレス完全一致確認のみで再設定ステップへ
+    // メールアドレス完全一致確認で再設定ステップへ
     KQ.sfx.click();
     startPinFlow("reset1", "✅ メールアドレスを確認しました。新しい4桁の暗証番号を入力してください。");
   }
