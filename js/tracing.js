@@ -1084,7 +1084,9 @@
       syncFreeToolbarUI();
       return "chalk";
     }
-    const normalized = nextStyle === "brush" ? "brush" : "pen";
+    let normalized = "pen";
+    if (nextStyle === "brush") normalized = "brush";
+    else if (nextStyle === "crayon" && meta.allowCrayon) normalized = "crayon";
     KQ.state.tracingFreePenStyle = normalized;
     if (tracingPad && typeof tracingPad.setPenStyle === "function") {
       tracingPad.setPenStyle(normalized);
@@ -1101,6 +1103,8 @@
       KQ.state.tracingFreePenStyle = "chalk";
     } else if (KQ.state.tracingFreePenStyle === "chalk") {
       KQ.state.tracingFreePenStyle = meta.defaultPenStyle || "pen";
+    } else if (KQ.state.tracingFreePenStyle === "crayon" && !meta.allowCrayon) {
+      KQ.state.tracingFreePenStyle = meta.defaultPenStyle || "pen";
     }
 
     if (KQ.el.freeSceneStage) KQ.el.freeSceneStage.dataset.bgTheme = meta.id;
@@ -1113,6 +1117,9 @@
 
     if (KQ.el.freePenStyleButtons) {
       KQ.el.freePenStyleButtons.forEach((b) => {
+        if (b.dataset.freePenStyle === "crayon") {
+          b.classList.toggle("hidden", !meta.allowCrayon);
+        }
         const active = b.dataset.freePenStyle === KQ.state.tracingFreePenStyle;
         b.classList.toggle("is-selected", active);
         b.setAttribute("aria-checked", String(active));
@@ -1127,7 +1134,7 @@
     }
     renderFreeColorPalette();
     if (KQ.el.freeEffectSelect) {
-      KQ.el.freeEffectSelect.value = KQ.state.penEffect || "none";
+      KQ.el.freeEffectSelect.value = KQ.state.tracingFreeEffect || "none";
     }
     const cnt = tracingPad ? tracingPad.getStrokeCount() : 0;
     const canUndo = tracingPad && typeof tracingPad.canUndo === "function" ? tracingPad.canUndo() : cnt > 0;
@@ -1497,17 +1504,15 @@
     }
   }
 
-  // 設定画面やホーム筆設定バーから変更された筆設定（エフェクト／筆タイプ／色）をなぞり・自由練習パッドへ即時反映
+  // 設定画面やホーム筆設定バーから変更された筆設定（エフェクト／筆タイプ／色）をなぞり練習パッドへ即時反映
   function syncTracingPadBrushSettings() {
     if (!tracingPad) return;
+    // 自由練習モードは背景ごとの独立設定を保持するため、本編の設定変更で上書きしない
+    if (KQ.state.tracingSubMode === "free") {
+      return;
+    }
     if (typeof tracingPad.setPenEffect === "function") {
       tracingPad.setPenEffect(KQ.state.penEffect || "none");
-    }
-    if (KQ.state.tracingSubMode === "free") {
-      if (KQ.el.freeEffectSelect) {
-        KQ.el.freeEffectSelect.value = KQ.state.penEffect || "none";
-      }
-      return;
     }
     if (typeof tracingPad.setPenStyle === "function") {
       tracingPad.setPenStyle(KQ.state.penStyle || "pen");
@@ -1536,15 +1541,19 @@
       fxCanvas: fxCv || null,
       penStyle: isFree ? KQ.state.tracingFreePenStyle : KQ.state.penStyle,
       penColor: isFree ? KQ.state.tracingFreeColor : KQ.state.penColor,
-      penEffect: KQ.state.penEffect,
+      penEffect: isFree ? KQ.state.tracingFreeEffect : KQ.state.penEffect,
       strokeWidthScale: isFree ? KQ.state.tracingFreeWidthScale : 1.0,
       perStrokeStyle: isFree,
       onStrokeStart(info) {
         stopStrokeOrderAnimation();
-        if (KQ.pencilSfx && typeof KQ.pencilSfx.start === "function") KQ.pencilSfx.start(info);
+        if (KQ.pencilSfx && typeof KQ.pencilSfx.start === "function") {
+          KQ.pencilSfx.start(isFree ? { ...info, effectOverride: KQ.state.tracingFreeEffect, penStyle: KQ.state.tracingFreePenStyle } : info);
+        }
       },
       onStrokeMove(info) {
-        if (KQ.pencilSfx && typeof KQ.pencilSfx.move === "function") KQ.pencilSfx.move(info);
+        if (KQ.pencilSfx && typeof KQ.pencilSfx.move === "function") {
+          KQ.pencilSfx.move(isFree ? { ...info, effectOverride: KQ.state.tracingFreeEffect, penStyle: KQ.state.tracingFreePenStyle } : info);
+        }
       },
       onStrokeEnd(info) {
         if (KQ.pencilSfx && typeof KQ.pencilSfx.stop === "function") KQ.pencilSfx.stop(info);
@@ -1756,10 +1765,11 @@
     freeDirty = false;
     closeFreeConfirmModal({ silent: true });
     closeFreeNameModal({ silent: true });
-    // テーマに応じた初期筆タイプ＆色（黒板はチョーク専用に強制固定）
+    // テーマに応じた初期筆タイプ・太さ・色・エフェクト（黒板はチョーク専用に強制固定）
     KQ.state.tracingFreePenStyle = meta.chalkOnly ? "chalk" : (meta.defaultPenStyle || "pen");
     KQ.state.tracingFreeColor = meta.defaultColor || (meta.chalkOnly ? "white" : "ink");
-    KQ.state.tracingFreeWidthScale = 1.0;
+    KQ.state.tracingFreeWidthScale = typeof meta.defaultWidthScale === "number" ? meta.defaultWidthScale : 0.42;
+    KQ.state.tracingFreeEffect = meta.defaultEffect || "none";
 
     if (document && document.body) document.body.dataset.learningMode = "tracing";
     if (!(opts && opts.silent) && KQ.sfx && typeof KQ.sfx.start === "function") KQ.sfx.start();
@@ -2232,14 +2242,14 @@
     }
     if (KQ.el.freeEffectSelect) {
       KQ.el.freeEffectSelect.addEventListener("change", () => {
-        if (typeof KQ.setPenEffect === "function") {
-          KQ.setPenEffect(KQ.el.freeEffectSelect.value || "none");
-        } else {
-          KQ.state.penEffect = KQ.el.freeEffectSelect.value || "none";
-        }
+        const nextEff = typeof KQ.normalizeFreePenEffect === "function"
+          ? KQ.normalizeFreePenEffect(KQ.el.freeEffectSelect.value)
+          : (KQ.el.freeEffectSelect.value || "none");
+        KQ.state.tracingFreeEffect = nextEff;
         if (tracingPad && typeof tracingPad.setPenEffect === "function") {
-          tracingPad.setPenEffect(KQ.state.penEffect);
+          tracingPad.setPenEffect(nextEff);
         }
+        if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
       });
     }
     if (KQ.el.freeSaveArtBtn) {

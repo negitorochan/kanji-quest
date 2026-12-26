@@ -375,12 +375,13 @@
         eff === "ice" ||
         eff === "butterfly" ||
         eff === "gun" ||
-        eff === "smoke"
+        eff === "smoke" ||
+        eff === "chalk"
       ) {
         return eff;
       }
       const st = overrideStyle !== undefined ? overrideStyle : KQ.state.penStyle;
-      if (st === "chalk") return "chalk";
+      if (st === "chalk" || st === "crayon") return "chalk";
       return st === "brush" ? "brush" : "pen";
     }
 

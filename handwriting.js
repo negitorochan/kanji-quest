@@ -35,7 +35,7 @@
   function clampStrokeWidthScale(scale) {
     const n = Number(scale);
     if (!Number.isFinite(n) || n <= 0) return 1.0;
-    return Math.max(0.55, Math.min(1.8, n));
+    return Math.max(0.30, Math.min(1.8, n));
   }
 
   function computeBrushProfile(pts, logicalSize, isFinished, endDwellMs, widthScale) {
@@ -283,6 +283,7 @@
   function normalizePadPenStyle(s) {
     if (s === "brush") return "brush";
     if (s === "chalk") return "chalk";
+    if (s === "crayon") return "crayon";
     return "pen";
   }
 
@@ -302,7 +303,7 @@
     [168, 85, 247]   // 明るいパープル
   ];
 
-  const VALID_PEN_EFFECTS = ["none", "spark", "sparkle", "fire", "ice", "butterfly", "gun", "smoke"];
+  const VALID_PEN_EFFECTS = ["none", "spark", "sparkle", "fire", "ice", "butterfly", "gun", "smoke", "chalk"];
 
   function normalizePenColorId(id) {
     return Object.prototype.hasOwnProperty.call(PEN_COLOR_MAP, id) ? id : "ink";
@@ -611,6 +612,18 @@
           fxCtx.arc(p.x, p.y, rad, 0, Math.PI * 2);
           fxCtx.fill();
           fxCtx.restore();
+        } else if (p.kind === "chalk") {
+          // チョークの粉が重力で下方向へパラパラ落ちる
+          p.vx = p.vx * 0.96 + Math.sin(p.age * 7 + p.phase) * 10 * dt;
+          p.vy += (p.sub === "dust" ? 65 : 165) * dt;
+          const alpha = Math.pow(1 - t, p.sub === "dust" ? 1.2 : 1.15) * (p.sub === "dust" ? 0.28 : 0.85);
+          fxCtx.save();
+          fxCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          fxCtx.fillStyle = p.color;
+          fxCtx.beginPath();
+          fxCtx.arc(p.x, p.y, Math.max(0.7, p.size), 0, Math.PI * 2);
+          fxCtx.fill();
+          fxCtx.restore();
         }
       }
 
@@ -630,7 +643,7 @@
       rafId = requestAnimationFrame(renderFrame);
     }
 
-    function spawn(effectKind, x, y, dx, dy, isDown) {
+    function spawn(effectKind, x, y, dx, dy, isDown, extra) {
       const kind = normalizePenEffectId(effectKind);
       if (kind === "none") return;
       const moveLen = Math.hypot(dx || 0, dy || 0);
@@ -817,6 +830,40 @@
             life: 0.65 + Math.random() * 0.40
           });
         }
+      } else if (kind === "chalk") {
+        const rainbowChalk = ["#f4f6f4", "#fef08a", "#fda4af", "#7dd3fc", "#86efac", "#fdba74"];
+        const baseColor = extra && extra.color ? extra.color : "#f4f6f4";
+        const pickColor = () => (baseColor === "rainbow" ? rainbowChalk[Math.floor(Math.random() * rainbowChalk.length)] : baseColor);
+        const grainCount = isDown ? 6 : 3;
+        for (let i = 0; i < grainCount; i++) {
+          particles.push({
+            kind: "chalk",
+            sub: "grain",
+            x: x + (Math.random() - 0.5) * 10,
+            y: y + (Math.random() - 0.5) * 4,
+            vx: (Math.random() - 0.5) * 34,
+            vy: 14 + Math.random() * 28,
+            size: 1.0 + Math.random() * 1.5,
+            phase: Math.random() * Math.PI * 2,
+            color: pickColor(),
+            age: 0,
+            life: 0.55 + Math.random() * 0.50
+          });
+        }
+        // ごく薄い粉塵
+        particles.push({
+          kind: "chalk",
+          sub: "dust",
+          x: x + (Math.random() - 0.5) * 8,
+          y: y + (Math.random() - 0.5) * 4,
+          vx: (Math.random() - 0.5) * 20,
+          vy: 10 + Math.random() * 18,
+          size: 2.8 + Math.random() * 1.8,
+          phase: Math.random() * Math.PI * 2,
+          color: pickColor(),
+          age: 0,
+          life: 0.55 + Math.random() * 0.40
+        });
       }
 
       if (particles.length > maxParticles) {
@@ -918,7 +965,9 @@
 
     function spawnEffectParticles(x, y, dx, dy, isDown) {
       if (penEffect === "none" || !fxEngine) return;
-      fxEngine.spawn(penEffect, x, y, dx, dy, isDown);
+      const spec = PEN_COLOR_MAP[penColor] || PEN_COLOR_MAP.ink;
+      const color = spec.isRainbow ? "rainbow" : (penStyle === "chalk" ? (spec.chalk || spec.pen || "#f4f6f4") : (spec.pen || "#f4f6f4"));
+      fxEngine.spawn(penEffect, x, y, dx, dy, isDown, { color });
     }
 
     function getPoint(e) {
@@ -1291,15 +1340,20 @@
       }, 40);
     }
 
-    // チョーク描画：決定論的粉粒スタンプで黒板にチョークが擦れるかすれ質感を再現
-    function drawChalkStroke(pts, strokeIndex, styleOverride) {
+    // チョーク／クレヨン描画：決定論的粉粒スタンプでかすれ質感を再現
+    function drawChalkStroke(pts, strokeIndex, styleOverride, modeKind) {
       if (!pts || pts.length === 0) return;
+      const isCrayon = modeKind === "crayon";
       const usedColorId = styleOverride && styleOverride.penColor ? normalizePenColorId(styleOverride.penColor) : penColor;
       const usedScale = styleOverride && styleOverride.widthScale !== undefined ? clampStrokeWidthScale(styleOverride.widthScale) : widthScale;
-      const baseWidth = Math.max(6.2, logicalSize * 0.024) * usedScale;
-      const colorSpec = PEN_COLOR_MAP[usedColorId] || PEN_COLOR_MAP.white;
+      const baseWidth = Math.max(2.6, logicalSize * 0.024 * usedScale);
+      const colorSpec = PEN_COLOR_MAP[usedColorId] || (isCrayon ? PEN_COLOR_MAP.crimson : PEN_COLOR_MAP.white);
       const isRainbow = Boolean(colorSpec.isRainbow);
-      const getColor = (distPx) => (isRainbow ? sampleRainbowColor(distPx, strokeIndex, logicalSize) : (colorSpec.chalk || colorSpec.pen || "#f4f6f4"));
+      const getColor = (distPx) => {
+        if (isRainbow) return sampleRainbowColor(distPx, strokeIndex, logicalSize);
+        if (isCrayon) return colorSpec.pen || colorSpec.chalk || "#dc2626";
+        return colorSpec.chalk || colorSpec.pen || "#f4f6f4";
+      };
 
       const stampAt = (x, y, nx, ny, distPx, speedRatio, seedBase) => {
         const col = getColor(distPx);
@@ -1315,19 +1369,21 @@
           const along = (r2 - 0.5) * baseWidth * 0.38;
           const px = x + nx * across + (-ny) * along;
           const py = y + ny * across + nx * along;
-          const grainR = Math.max(0.85, baseWidth * (0.14 + r3 * 0.24));
-          ctx.globalAlpha = 0.26 + (1 - Math.abs(r1 - 0.5) * 1.8) * 0.42;
+          const grainR = Math.max(0.55, baseWidth * (0.13 + r3 * 0.22));
+          ctx.globalAlpha = isCrayon
+            ? (0.34 + (1 - Math.abs(r1 - 0.5) * 1.8) * 0.46)
+            : (0.26 + (1 - Math.abs(r1 - 0.5) * 1.8) * 0.42);
           ctx.beginPath();
           ctx.arc(px, py, grainR, 0, Math.PI * 2);
           ctx.fill();
         }
-        // 外側にわずかに飛ぶチョークの粉塵
+        // 外側にわずかに飛ぶ粉塵
         if (chalkHash(seedBase + 91.7) < 0.55) {
           const side = chalkHash(seedBase + 42.3) < 0.5 ? -1 : 1;
           const dustOff = baseWidth * (0.55 + chalkHash(seedBase + 53.9) * 0.45) * side;
           ctx.globalAlpha = 0.16 + chalkHash(seedBase + 61.1) * 0.18;
           ctx.beginPath();
-          ctx.arc(x + nx * dustOff, y + ny * dustOff, 0.7 + chalkHash(seedBase + 71.3) * 0.7, 0, Math.PI * 2);
+          ctx.arc(x + nx * dustOff, y + ny * dustOff, 0.6 + chalkHash(seedBase + 71.3) * 0.65, 0, Math.PI * 2);
           ctx.fill();
         }
       };
@@ -1387,12 +1443,12 @@
         pushPt(last.x, last.y, 0.8);
       }
 
-      // 芯になる柔らかいチョークラインを下地に薄く引いて連続感を出す
+      // 芯になる柔らかいラインを下地に薄く引いて連続感を出す
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.lineWidth = Math.max(2.6, baseWidth * 0.72);
+      ctx.lineWidth = Math.max(1.4, baseWidth * 0.68);
       if (!isRainbow) {
-        ctx.globalAlpha = 0.24;
+        ctx.globalAlpha = isCrayon ? 0.34 : 0.24;
         ctx.strokeStyle = getColor(0);
         ctx.beginPath();
         ctx.moveTo(dense[0].x, dense[0].y);
@@ -1432,8 +1488,8 @@
           const usedStyle = perStrokeStyle && s._penStyle ? s._penStyle : penStyle;
           if (usedStyle === "brush") {
             drawBrushStroke(s, true, typeof s._dwellMs === "number" ? s._dwellMs : 0, i, ov);
-          } else if (usedStyle === "chalk") {
-            drawChalkStroke(s, i, ov);
+          } else if (usedStyle === "chalk" || usedStyle === "crayon") {
+            drawChalkStroke(s, i, ov, usedStyle);
           } else {
             drawSingleStroke(s, i, ov);
           }
@@ -1445,8 +1501,8 @@
           const curStyle = perStrokeStyle && currentStroke._penStyle ? currentStroke._penStyle : penStyle;
           if (curStyle === "brush") {
             drawBrushStroke(currentStroke, false, currentDwellMs, strokes.length, ovCur);
-          } else if (curStyle === "chalk") {
-            drawChalkStroke(currentStroke, strokes.length, ovCur);
+          } else if (curStyle === "chalk" || curStyle === "crayon") {
+            drawChalkStroke(currentStroke, strokes.length, ovCur, curStyle);
           } else {
             drawSingleStroke(currentStroke, strokes.length, ovCur);
           }

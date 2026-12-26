@@ -1256,11 +1256,12 @@
           <div id="free-pen-style-group" class="tracing-seg-group" role="radiogroup" aria-label="筆タイプ">
             <button type="button" class="tracing-seg-btn is-selected" data-free-pen-style="pen" aria-checked="true">✏️ ペン</button>
             <button type="button" class="tracing-seg-btn" data-free-pen-style="brush" aria-checked="false">🖌️ ふで</button>
+            <button type="button" class="tracing-seg-btn hidden" data-free-pen-style="crayon" aria-checked="false">🖍️ クレヨン</button>
           </div>
           <span id="free-chalk-lock-badge" class="free-chalk-lock-badge hidden">🖍️ チョーク（こくばんせんよう）</span>
 
           <div class="tracing-seg-group" role="radiogroup" aria-label="線の太さ">
-            <button type="button" class="tracing-seg-btn" data-free-width="0.7" aria-checked="false">ほそい</button>
+            <button type="button" class="tracing-seg-btn" data-free-width="0.42" aria-checked="false">ほそい</button>
             <button type="button" class="tracing-seg-btn is-selected" data-free-width="1" aria-checked="true">ふつう</button>
             <button type="button" class="tracing-seg-btn" data-free-width="1.45" aria-checked="false">ふとい</button>
           </div>
@@ -1269,6 +1270,7 @@
 
           <select id="free-effect-select" class="select-field hw-log-select free-fs-effect-select" aria-label="エフェクト">
             <option value="none">✨ エフェクトなし</option>
+            <option value="chalk">🖍️ チョーク</option>
             <option value="spark">⚡ ひばな</option>
             <option value="sparkle">✨ キラキラ</option>
             <option value="fire">🔥 もえる</option>
