@@ -149,6 +149,7 @@
         if (p && typeof p.setPenStyle === "function") p.setPenStyle(normalized);
       });
     }
+    if (typeof KQ.syncTracingPadBrushSettings === "function") KQ.syncTracingPadBrushSettings();
     syncPenStyleUI();
     if (!(opts && opts.silent)) {
       if (KQ.state.pencilSoundEnabled && KQ.state.penEffect === "none") pencilSfx.preview();
@@ -192,6 +193,7 @@
         if (p && typeof p.setPenColor === "function") p.setPenColor(normalized);
       });
     }
+    if (typeof KQ.syncTracingPadBrushSettings === "function") KQ.syncTracingPadBrushSettings();
     syncPenColorUI();
     if (!(opts && opts.silent) && KQ.state.soundEnabled) {
       sfx.click();
@@ -223,6 +225,7 @@
         if (p && typeof p.setPenEffect === "function") p.setPenEffect(normalized);
       });
     }
+    if (typeof KQ.syncTracingPadBrushSettings === "function") KQ.syncTracingPadBrushSettings();
     syncPenEffectUI();
     if (!(opts && opts.silent)) {
       if (KQ.state.pencilSoundEnabled) pencilSfx.preview();

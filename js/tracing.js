@@ -14,6 +14,7 @@
   let animStartMs = 0;
   let lastResultScore = null;
   let tracingChecked = false;
+  let tracingStrokeWarnArmed = false;
   let freeDirty = false;
   let pendingFreeConfirmAction = null; // "home" | "picker" | "clear" | null
   let freeResizeBound = false;
@@ -1013,15 +1014,37 @@
     if (KQ.el.tracingUndoBtn) KQ.el.tracingUndoBtn.disabled = locked || cnt === 0;
     if (KQ.el.tracingClearBtn) KQ.el.tracingClearBtn.disabled = locked || cnt === 0;
     if (KQ.el.tracingCheckBtn) {
-      KQ.el.tracingCheckBtn.disabled = locked;
-      KQ.el.tracingCheckBtn.textContent = locked ? "✅ チェックずみ" : "✨ できた！";
+      KQ.el.tracingCheckBtn.disabled = false;
+      KQ.el.tracingCheckBtn.textContent = locked
+        ? KQ.formatForGrade("➡️ {次|つぎ}の{漢字|かんじ}に{進|すす}む")
+        : "✨ できた！";
     }
     if (KQ.el.tracingNextRandomBtn) {
-      KQ.el.tracingNextRandomBtn.classList.toggle("primary-btn-sm", locked);
-      KQ.el.tracingNextRandomBtn.classList.toggle("ghost-btn-inline", !locked);
+      KQ.el.tracingNextRandomBtn.classList.remove("primary-btn-sm");
+      KQ.el.tracingNextRandomBtn.classList.add("ghost-btn-inline");
     }
     if (KQ.el.tracingRetrySameBtn) {
       KQ.el.tracingRetrySameBtn.classList.toggle("hidden", !locked);
+    }
+  }
+
+  // 設定画面やホーム筆設定バーから変更された筆設定（エフェクト／筆タイプ／色）をなぞり・自由練習パッドへ即時反映
+  function syncTracingPadBrushSettings() {
+    if (!tracingPad) return;
+    if (typeof tracingPad.setPenEffect === "function") {
+      tracingPad.setPenEffect(KQ.state.penEffect || "none");
+    }
+    if (KQ.state.tracingSubMode === "free") {
+      if (KQ.el.freeEffectSelect) {
+        KQ.el.freeEffectSelect.value = KQ.state.penEffect || "none";
+      }
+      return;
+    }
+    if (typeof tracingPad.setPenStyle === "function") {
+      tracingPad.setPenStyle(KQ.state.penStyle || "pen");
+    }
+    if (typeof tracingPad.setPenColor === "function") {
+      tracingPad.setPenColor(KQ.state.penColor || "ink");
     }
   }
 
@@ -1068,6 +1091,7 @@
           if (KQ.el.freeSaveArtBtn) KQ.el.freeSaveArtBtn.disabled = count === 0;
           return;
         }
+        clearTracingStrokeWarn();
         const locked = tracingChecked;
         if (KQ.el.tracingStrokeCountBadge) {
           KQ.el.tracingStrokeCountBadge.textContent = KQ.formatForGrade(`${count}{画|かく}`);
@@ -1088,9 +1112,25 @@
     }
   }
 
+  function clearTracingStrokeWarn() {
+    tracingStrokeWarnArmed = false;
+    if (KQ.el.tracingStrokeWarn) {
+      KQ.el.tracingStrokeWarn.textContent = "";
+      KQ.el.tracingStrokeWarn.classList.add("hidden");
+    }
+  }
+
+  function showTracingStrokeWarn(msg) {
+    if (KQ.el.tracingStrokeWarn) {
+      KQ.el.tracingStrokeWarn.textContent = msg;
+      KQ.el.tracingStrokeWarn.classList.remove("hidden");
+    }
+  }
+
   function clearTracingResultBox() {
     lastResultScore = null;
     tracingChecked = false;
+    clearTracingStrokeWarn();
     if (KQ.el.tracingResultCard) KQ.el.tracingResultCard.classList.add("hidden");
     if (KQ.el.tracingRetrySameBtn) KQ.el.tracingRetrySameBtn.classList.add("hidden");
   }
@@ -1121,12 +1161,28 @@
   function checkCurrentTracing() {
     if (KQ.state.tracingSubMode === "free" || !KQ.state.tracingChar || !tracingPad) return null;
     if (tracingChecked) return lastResultScore;
-    if (typeof tracingPad.hasInk === "function" && !tracingPad.hasInk()) {
-      const emptyRes = evaluateTracingMatch(KQ.state.tracingChar, [], tracingPad.getLogicalSize(), { dryRun: true });
-      renderTracingResult(emptyRes);
+    const drawn = typeof tracingPad.getStrokeCount === "function" ? tracingPad.getStrokeCount() : 0;
+    const expected = KQ.HW && typeof KQ.HW.getStandardStrokeCount === "function"
+      ? KQ.HW.getStandardStrokeCount(KQ.state.tracingChar)
+      : null;
+
+    if (drawn === 0 || (typeof tracingPad.hasInk === "function" && !tracingPad.hasInk())) {
+      tracingStrokeWarnArmed = false;
+      showTracingStrokeWarn(KQ.formatForGrade("⚠️ まだ {書|か}いていないよ！ お{手本|てほん}を なぞってから おしてね"));
       if (KQ.sfx && typeof KQ.sfx.retry === "function") KQ.sfx.retry();
-      return emptyRes;
+      return { warned: true, reason: "empty", drawnStrokes: 0, expectedStrokes: expected };
     }
+    if (expected !== null && drawn < expected && !tracingStrokeWarnArmed) {
+      tracingStrokeWarnArmed = true;
+      const diff = expected - drawn;
+      showTracingStrokeWarn(
+        KQ.formatForGrade(`⚠️ あと ${diff}{画|かく} たりないよ！（いま ${drawn}{画|かく}／お{手本|てほん} ${expected}{画|かく}）\nこのままチェックするなら もういちど おしてね`)
+      );
+      if (KQ.sfx && typeof KQ.sfx.retry === "function") KQ.sfx.retry();
+      return { warned: true, reason: "short", drawnStrokes: drawn, expectedStrokes: expected };
+    }
+
+    clearTracingStrokeWarn();
     const res = evaluateTracingMatch(KQ.state.tracingChar, tracingPad.getStrokes(), tracingPad.getLogicalSize());
     tracingChecked = true;
     if (typeof tracingPad.setDisabled === "function") tracingPad.setDisabled(true);
@@ -1141,6 +1197,17 @@
       if (KQ.sfx && typeof KQ.sfx.retry === "function") KQ.sfx.retry();
     }
     return res;
+  }
+
+  // 「できた！」ボタン押下時の動作（未チェック時は採点/警告、チェック後は次の漢字へ進む）
+  function handleTracingCheckAction() {
+    if (KQ.state.tracingSubMode === "free") return null;
+    if (tracingChecked) {
+      const nextMode = KQ.state.tracingSubMode === "weak" ? "weak" : "random";
+      startTracingMode(nextMode);
+      return { advanced: true, char: KQ.state.tracingChar };
+    }
+    return checkCurrentTracing();
   }
 
   function pickRandomCharForTracing() {
@@ -1412,7 +1479,7 @@
       });
     }
     if (KQ.el.tracingCheckBtn) {
-      KQ.el.tracingCheckBtn.addEventListener("click", checkCurrentTracing);
+      KQ.el.tracingCheckBtn.addEventListener("click", handleTracingCheckAction);
     }
     if (KQ.el.tracingRetrySameBtn) {
       KQ.el.tracingRetrySameBtn.addEventListener("click", () => {
@@ -1645,12 +1712,14 @@
     requestFreeLeave,
     requestFreeClear,
     checkCurrentTracing,
+    handleTracingCheckAction,
     cleanupTracingScreen,
     updateTracingStartUI,
     openTracingKanjiPicker,
     closeTracingKanjiPicker,
     openTracingGalleryModal,
     closeTracingGalleryModal,
+    syncTracingPadBrushSettings,
     initTracing
   });
 })(window.KQ);

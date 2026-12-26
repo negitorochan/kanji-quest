@@ -111,6 +111,7 @@
     tracingGridToggle: document.getElementById("tracing-grid-toggle"),
     tracingAnimBtn: document.getElementById("tracing-anim-btn"),
     tracingOrderSupportNote: document.getElementById("tracing-order-support-note"),
+    tracingStrokeWarn: document.getElementById("tracing-stroke-warn"),
     tracingCheckBtn: document.getElementById("tracing-check-btn"),
     tracingRetrySameBtn: document.getElementById("tracing-retry-same-btn"),
     tracingResultCard: document.getElementById("tracing-result-card"),

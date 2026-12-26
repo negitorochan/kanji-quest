@@ -22,3 +22,6 @@
 ## デプロイ構成（Cloudflare Workers Static Assets + GitHub）
 - GitHub への Push 時に Cloudflare Workers Builds が `npm run deploy`（`npm run build && npx cf deploy dist`）を実行します。
 - 家族限定フェーズでは `robots.txt` と `_headers`（`X-Robots-Tag: noindex, nofollow`）で検索エンジン非掲載としています。
+
+## クレジット
+- 書き順データ（小1全80字）：[KanjiVG](https://kanjivg.tagaini.net/)（Copyright (C) 2009-2013 Ulrich Apel / CC BY-SA 3.0）
