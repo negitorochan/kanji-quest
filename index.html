@@ -780,12 +780,11 @@
             </div>
 
             <div class="tracing-ctrl-row">
-              <span class="tracing-ctrl-label" data-grade-tpl="お{手本|てほん}の こさ">お手本の こさ</span>
-              <div class="tracing-seg-group" role="radiogroup" aria-label="お手本の濃さ">
-                <button type="button" class="tracing-seg-btn is-selected" data-tracing-opacity="strong" aria-checked="true">こい</button>
-                <button type="button" class="tracing-seg-btn" data-tracing-opacity="light" aria-checked="false">うすい</button>
-                <button type="button" class="tracing-seg-btn" data-tracing-opacity="none" aria-checked="false">なし</button>
-              </div>
+              <span class="tracing-ctrl-label" data-grade-tpl="お{手本|てほん}">お手本</span>
+              <button id="tracing-model-toggle" class="toggle-switch is-on" type="button" role="switch" aria-checked="true">
+                <span class="toggle-switch-label">ON</span>
+                <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+              </button>
             </div>
 
             <div class="tracing-ctrl-row">
@@ -807,7 +806,7 @@
             <button id="tracing-anim-btn" class="ghost-btn-inline" type="button" style="width:100%;">▶️ かきじゅんを見る</button>
             <p id="tracing-order-support-note" class="tracing-order-note hidden" data-grade-tpl="※かきじゅんヒントは {小|しょう}1かんじ たいおう中（なぞり・{一致率|いっちりつ}チェックはつかえるよ）">※かきじゅんヒントは 小1かんじ たいおう中（なぞり・いっちりつチェックはつかえるよ）</p>
 
-            <button id="tracing-check-btn" class="primary-btn" type="button" style="width:100%;margin-top:4px;">✨ できた！（いっちりつチェック）</button>
+            <button id="tracing-check-btn" class="primary-btn" type="button" style="width:100%;">✨ できた！（いっちりつチェック）</button>
 
             <div id="tracing-result-card" class="tracing-result-card hidden" data-rank="S">
               <span id="tracing-result-rank" class="tracing-result-rank">S</span>
@@ -821,11 +820,11 @@
               </div>
             </div>
 
-            <button id="tracing-retry-same-btn" class="primary-btn-sm hidden" type="button" style="width:100%;">🔄 もういちど 書く</button>
+            <button id="tracing-retry-same-btn" class="primary-btn-sm hidden" type="button" style="width:100%;" data-grade-tpl="🔄 もういちど {書|か}く">🔄 もういちど 書く</button>
 
-            <div class="settings-btn-grid" style="margin-top:4px;">
-              <button id="tracing-pick-other-btn" class="ghost-btn-inline" type="button">🔤 べつの漢字</button>
-              <button id="tracing-next-random-btn" class="ghost-btn-inline" type="button">🎲 つぎの1字</button>
+            <div class="settings-btn-grid">
+              <button id="tracing-pick-other-btn" class="ghost-btn-inline" type="button" data-grade-tpl="🔤 べつの{漢字|かんじ}">🔤 べつの漢字</button>
+              <button id="tracing-next-random-btn" class="ghost-btn-inline" type="button" data-grade-tpl="🎲 つぎの1{字|じ}">🎲 つぎの1字</button>
             </div>
           </div>
 

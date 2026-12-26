@@ -892,7 +892,7 @@
     penEffect: "none", // 手書き入力時エフェクト（8種）
     tracingSubMode: "pick", // なぞり練習モード（"pick" | "random" | "weak" | "free"）
     tracingChar: "", // なぞり練習で表示中の1文字
-    tracingModelOpacity: "strong", // お手本の濃さ（"strong" | "light" | "none"）
+    tracingModelVisible: true, // お手本表示（ON時は既存の「こい」と同じ濃さ）
     tracingGridVisible: true, // 十字ガイド線表示
     tracingHintVisible: true, // 書き順番号＆次画ガイド表示
     tracingBgTheme: "default", // 自由練習の背景テーマ（6種）

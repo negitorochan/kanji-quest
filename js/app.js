@@ -107,7 +107,7 @@
     tracingStrokeMeta: document.getElementById("tracing-stroke-meta"),
     tracingWordMeta: document.getElementById("tracing-word-meta"),
     tracingBestMeta: document.getElementById("tracing-best-meta"),
-    tracingOpacityButtons: document.querySelectorAll("[data-tracing-opacity]"),
+    tracingModelToggle: document.getElementById("tracing-model-toggle"),
     tracingHintToggle: document.getElementById("tracing-hint-toggle"),
     tracingGridToggle: document.getElementById("tracing-grid-toggle"),
     tracingAnimBtn: document.getElementById("tracing-anim-btn"),

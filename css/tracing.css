@@ -132,14 +132,14 @@
   border-radius: 12px;
 }
 
-/* 教科書体（Klee One）固定お手本文字 */
+/* 教科書体（Klee One）固定お手本文字（手書き文字の下に隠れないよう上位レイヤーへ配置） */
 .tracing-model-layer {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   pointer-events: none;
-  z-index: 2;
+  z-index: 5;
 }
 
 .tracing-model-char {
@@ -154,7 +154,6 @@
   transition: opacity 0.16s ease;
 }
 
-.tracing-model-char[data-opacity="light"] { opacity: 0.11; }
 .tracing-model-char[data-opacity="none"] { opacity: 0; }
 
 .tracing-guide-canvas,
@@ -167,9 +166,10 @@
   display: block;
 }
 
-.tracing-guide-canvas { pointer-events: none; z-index: 3; }
-.tracing-canvas { z-index: 4; touch-action: none; cursor: crosshair; }
-.tracing-fx-canvas { pointer-events: none; z-index: 5; }
+/* レイヤー順：手書き(2) < お手本(5) < エフェクト(6) < 書き順ガイド・数字(7) < 落款(8) */
+.tracing-canvas { z-index: 2; touch-action: none; cursor: crosshair; }
+.tracing-fx-canvas { pointer-events: none; z-index: 6; }
+.tracing-guide-canvas { pointer-events: none; z-index: 7; }
 
 /* 落款（赤いハンコ） */
 .tracing-stamp-seal {
@@ -186,7 +186,7 @@
   font-family: "Yuji Syuku", "Klee One", serif;
   font-size: 19px;
   font-weight: 700;
-  z-index: 6;
+  z-index: 8;
   pointer-events: none;
   box-shadow: 0 2px 5px rgba(220, 38, 38, 0.35);
 }
@@ -206,11 +206,23 @@
   background: var(--bg-card);
   border: 1.5px solid var(--mode-border-strong);
   border-radius: var(--radius-lg);
-  padding: 16px 18px;
+  padding: 20px;
   box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+}
+
+/* 内部パネル内のボタン・設定行が詰まらないよう縦間隔を確保 */
+#tracing-practice-panel:not(.hidden),
+#tracing-free-panel:not(.hidden) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+#tracing-practice-panel .settings-btn-grid {
+  gap: 10px;
 }
 
 .tracing-char-header {
@@ -218,7 +230,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-bottom: 10px;
+  padding-bottom: 12px;
   border-bottom: 1px dashed var(--border);
   flex-wrap: wrap;
 }
@@ -260,7 +272,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  padding: 2px 0;
+  min-height: 36px;
   flex-wrap: wrap;
 }
 

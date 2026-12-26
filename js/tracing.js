@@ -672,6 +672,16 @@
     return { ok: true, item };
   }
 
+  // トグルスイッチの見た目・ARIA・ON/OFFラベルをまとめて同期する
+  function syncToggleSwitch(btn, isOn) {
+    if (!btn) return;
+    const on = Boolean(isOn);
+    btn.classList.toggle("is-on", on);
+    btn.setAttribute("aria-checked", String(on));
+    const lbl = typeof btn.querySelector === "function" ? btn.querySelector(".toggle-switch-label") : null;
+    if (lbl) lbl.textContent = on ? "ON" : "OFF";
+  }
+
   // ---------- 画面UI同期＆パッド生成 ----------
   function syncTracingStageUI() {
     const isFree = KQ.state.tracingSubMode === "free";
@@ -685,7 +695,7 @@
     }
     if (KQ.el.tracingModelChar) {
       KQ.el.tracingModelChar.textContent = isFree ? "" : ch;
-      KQ.el.tracingModelChar.dataset.opacity = isFree ? "none" : (KQ.state.tracingModelOpacity || "strong");
+      KQ.el.tracingModelChar.dataset.opacity = (!isFree && KQ.state.tracingModelVisible) ? "strong" : "none";
     }
     if (KQ.el.tracingStampSeal) {
       KQ.el.tracingStampSeal.classList.toggle("hidden", !(isFree && KQ.state.tracingStampEnabled));
@@ -722,21 +732,9 @@
       if (KQ.el.tracingAnimBtn) {
         KQ.el.tracingAnimBtn.disabled = !order;
       }
-      if (KQ.el.tracingHintToggle) {
-        KQ.el.tracingHintToggle.classList.toggle("is-on", Boolean(KQ.state.tracingHintVisible));
-        KQ.el.tracingHintToggle.setAttribute("aria-checked", String(Boolean(KQ.state.tracingHintVisible)));
-      }
-      if (KQ.el.tracingGridToggle) {
-        KQ.el.tracingGridToggle.classList.toggle("is-on", Boolean(KQ.state.tracingGridVisible));
-        KQ.el.tracingGridToggle.setAttribute("aria-checked", String(Boolean(KQ.state.tracingGridVisible)));
-      }
-      if (KQ.el.tracingOpacityButtons) {
-        KQ.el.tracingOpacityButtons.forEach((b) => {
-          const active = b.dataset.tracingOpacity === KQ.state.tracingModelOpacity;
-          b.classList.toggle("is-selected", active);
-          b.setAttribute("aria-checked", String(active));
-        });
-      }
+      syncToggleSwitch(KQ.el.tracingModelToggle, KQ.state.tracingModelVisible);
+      syncToggleSwitch(KQ.el.tracingHintToggle, KQ.state.tracingHintVisible);
+      syncToggleSwitch(KQ.el.tracingGridToggle, KQ.state.tracingGridVisible);
     }
 
     if (isFree) {
@@ -771,10 +769,7 @@
       if (KQ.el.freeEffectSelect) {
         KQ.el.freeEffectSelect.value = KQ.state.penEffect || "none";
       }
-      if (KQ.el.tracingStampToggle) {
-        KQ.el.tracingStampToggle.classList.toggle("is-on", Boolean(KQ.state.tracingStampEnabled));
-        KQ.el.tracingStampToggle.setAttribute("aria-checked", String(Boolean(KQ.state.tracingStampEnabled)));
-      }
+      syncToggleSwitch(KQ.el.tracingStampToggle, KQ.state.tracingStampEnabled);
     }
 
     const cnt = tracingPad ? tracingPad.getStrokeCount() : 0;
@@ -1153,13 +1148,11 @@
         clearTracingResultBox();
       });
     }
-    if (KQ.el.tracingOpacityButtons) {
-      KQ.el.tracingOpacityButtons.forEach((b) => {
-        b.addEventListener("click", () => {
-          KQ.state.tracingModelOpacity = b.dataset.tracingOpacity || "strong";
-          if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
-          syncTracingStageUI();
-        });
+    if (KQ.el.tracingModelToggle) {
+      KQ.el.tracingModelToggle.addEventListener("click", () => {
+        KQ.state.tracingModelVisible = !KQ.state.tracingModelVisible;
+        if (KQ.sfx) (KQ.state.tracingModelVisible ? KQ.sfx.modalOpen() : KQ.sfx.modalClose());
+        syncTracingStageUI();
       });
     }
     if (KQ.el.tracingGridToggle) {
