@@ -225,6 +225,12 @@
   gap: 10px;
 }
 
+#tracing-practice-panel .settings-btn-grid .primary-btn-sm {
+  width: 100%;
+  font-size: 12px;
+  padding: 8px 10px;
+}
+
 .tracing-char-header {
   display: flex;
   align-items: center;
