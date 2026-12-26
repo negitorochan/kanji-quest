@@ -208,7 +208,7 @@
       pushPlayHistoryGuard(false);
       requestAnimationFrame(syncMobileStickyOffsets);
     } else {
-      KQ.stopStudySession();
+      if (target !== "tracing") KQ.stopStudySession();
       clearHintNudge();
       destroyHandwritingPads();
       if (KQ.el.stageCard) KQ.el.stageCard.classList.remove("is-reading-mode");

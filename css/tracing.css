@@ -1177,16 +1177,21 @@ body.is-free-fullscreen {
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
 }
 
-/* 自由練習：保存確認／全部けす確認モーダル */
-.free-confirm-dialog {
-  max-width: 380px;
+/* 自由練習：保存確認／全部けす確認モーダル（.modal-dialog の固定高さを上書きして内容に合わせた高さにする） */
+.modal-dialog.free-confirm-dialog {
   width: min(92vw, 380px);
+  max-width: min(92vw, 380px);
+  height: auto;
+  max-height: min(88vh, 460px);
 }
 
 .free-confirm-body {
+  flex: 0 0 auto;
+  padding: 18px 20px 22px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  overflow-y: auto;
 }
 
 .free-confirm-msg {

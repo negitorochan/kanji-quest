@@ -1517,9 +1517,14 @@
       KQ.el.hwZoomPracticeBtn.addEventListener("click", () => {
         const entry = KQ.state.zoomHwEntrySnapshot;
         if (!entry) return;
-        const qId = entry.questionId;
         const fromManage = KQ.el.manageModal && !KQ.el.manageModal.classList.contains("hidden");
         KQ.closeHwZoomModal({ silent: true });
+        if (entry.source === "tracing") {
+          if (fromManage) KQ.closeManageModal({ silent: true });
+          if (typeof KQ.startTracingMode === "function") KQ.startTracingMode("pick", entry.kanji);
+          return;
+        }
+        const qId = entry.questionId;
         if (fromManage) {
           KQ.practiceSingleQuestion(qId);
         } else {

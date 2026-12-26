@@ -1197,10 +1197,19 @@
     }
 
     clearTracingStrokeWarn();
-    const res = evaluateTracingMatch(KQ.state.tracingChar, tracingPad.getStrokes(), tracingPad.getLogicalSize());
+    const strokesSnap = tracingPad.getStrokes();
+    const logicalSz = tracingPad.getLogicalSize();
+    const res = evaluateTracingMatch(KQ.state.tracingChar, strokesSnap, logicalSz);
     tracingChecked = true;
     tracingModelTempHidden = true; // 採点後は自分の字を見比べやすいようお手本を一時OFFにする
     if (typeof tracingPad.setDisabled === "function") tracingPad.setDisabled(true);
+    // 手書き記録と学習問題数を保存（なぞり練習）
+    if (typeof KQ.recordTracingHandwritingEntry === "function") {
+      KQ.recordTracingHandwritingEntry(KQ.state.tracingChar, strokesSnap, logicalSz, res, KQ.state.penStyle, KQ.state.penColor);
+    }
+    if (typeof KQ.recordStudySolved === "function") {
+      KQ.recordStudySolved(1, "tracing", new Date(), true);
+    }
     renderTracingResult(res);
     syncTracingStageUI();
     renderTracingGuideOverlay(drawn);
@@ -1253,6 +1262,13 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  function ensureTracingStudySession() {
+    if (typeof KQ.startStudySession !== "function") return;
+    if (!KQ.studyTracker || !KQ.studyTracker.timerId || KQ.studyTracker.courseKey !== "tracing") {
+      KQ.startStudySession("tracing");
+    }
+  }
+
   function showFreeBgPicker(opts) {
     KQ.state.tracingSubMode = "free";
     KQ.state.tracingFreeStep = "picker";
@@ -1288,6 +1304,7 @@
     fitFreeCanvasBoard();
     setupTracingPad();
     bindFreeResizeListener();
+    ensureTracingStudySession();
   }
 
   function startTracingMode(subMode, specificCharOrTheme, opts) {
@@ -1328,9 +1345,11 @@
     setupTracingPad();
     syncTracingStageUI();
     renderTracingGuideOverlay(0);
+    ensureTracingStudySession();
   }
 
   function cleanupTracingScreen() {
+    if (typeof KQ.stopStudySession === "function") KQ.stopStudySession();
     closeFreeConfirmModal({ silent: true });
     unbindFreeResizeListener();
     if (typeof document !== "undefined" && document.body && document.body.classList) {

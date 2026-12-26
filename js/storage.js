@@ -336,7 +336,52 @@
   }
 
   function sanitizeHandwritingEntry(raw, fallbackOutcome) {
-    if (!raw || typeof raw !== "object" || !KQ.QUESTION_MAP.has(raw.questionId)) return null;
+    if (!raw || typeof raw !== "object") return null;
+    // なぞり練習の1文字手書き記録（QUESTION_MAP に属さない独立エントリ）
+    if (raw.source === "tracing") {
+      const ch = String(raw.kanji || "");
+      if (!ch) return null;
+      const chars = Array.isArray(raw.chars)
+        ? raw.chars.slice(0, 1).map((c) => {
+            const expected = String(c.expected || ch);
+            const fallbackSt = KQ.HW && KQ.HW.getStandardStrokeCount ? KQ.HW.getStandardStrokeCount(expected) : null;
+            const penColor = typeof c.penColor === "string" && c.penColor ? KQ.normalizePenColor(c.penColor) : undefined;
+            const item = {
+              expected,
+              recognized: String(c.recognized || ""),
+              status: String(c.status || "exact"),
+              drawnStrokes: Math.max(0, Math.floor(Number(c.drawnStrokes) || 0)),
+              expectedStrokes: typeof c.expectedStrokes === "number" ? c.expectedStrokes : fallbackSt,
+              ink: Array.isArray(c.ink) ? c.ink.slice(0, 40) : []
+            };
+            if (penColor && penColor !== "ink") item.penColor = penColor;
+            return item;
+          })
+        : [];
+      const tracingScore = Math.max(0, Math.min(100, Math.round(Number(raw.tracingScore) || 0)));
+      const tracingRank = ["S", "A", "B", "C"].includes(raw.tracingRank) ? raw.tracingRank : "C";
+      const outcome = raw.outcome === "correct" ? "correct" : raw.outcome === "retry" ? "retry" : (tracingScore >= 75 ? "correct" : "retry");
+      const grade = Math.max(1, Math.min(6, Math.floor(Number(raw.grade) || KQ.state.studyGrade || 1)));
+      const createdAt = typeof raw.createdAt === "string" ? raw.createdAt : "";
+      return {
+        id: typeof raw.id === "string" && raw.id ? raw.id : `hw_tr_${Date.now()}_${++KQ.hwLog.seq}`,
+        questionId: typeof raw.questionId === "string" && raw.questionId ? raw.questionId : `tracing_g${grade}_${ch}`,
+        source: "tracing",
+        grade,
+        tracingScore,
+        tracingRank,
+        kanji: ch,
+        reading: typeof raw.reading === "string" ? raw.reading : "",
+        createdAt,
+        createdAtMs: parseTimestampMs(raw.createdAtMs, createdAt),
+        outcome,
+        strokeWarn: Boolean(raw.strokeWarn),
+        protected: Boolean(raw.protected),
+        mode: "handwriting",
+        chars
+      };
+    }
+    if (!KQ.QUESTION_MAP.has(raw.questionId)) return null;
     const q = KQ.QUESTION_MAP.get(raw.questionId);
     const chars = Array.isArray(raw.chars)
       ? raw.chars.slice(0, 6).map((c) => {
@@ -542,6 +587,54 @@
     return entry;
   }
 
+  // なぞり練習で書いた1文字を手書き記録へ軽量SVG圧縮して保存
+  function recordTracingHandwritingEntry(ch, strokes, logicalSize, res, penStyle, penColor, customNowMs) {
+    if (!ch || !res) return null;
+    if (normalizeHwMaxItems(KQ.hwLogPrefs.maxItems) === 0) return null;
+    const nowMs = typeof customNowMs === "number" ? customNowMs : Date.now();
+    const pack = KQ.getActiveGradePack();
+    const grade = pack ? pack.grade : (KQ.state.studyGrade || 1);
+    const sampleQ = pack && Array.isArray(pack.questions)
+      ? pack.questions.find((q) => q.kanji && q.kanji.includes(ch))
+      : null;
+    const score = Math.max(0, Math.min(100, Math.round(Number(res.score) || 0)));
+    const rank = ["S", "A", "B", "C"].includes(res.rank) ? res.rank : "C";
+    const outcome = score >= 75 ? "correct" : "retry";
+    const strokeWarn = Boolean(res.expectedStrokes !== null && res.expectedStrokes !== undefined && !res.strokeMatch);
+    const status = score >= 75 ? (strokeWarn ? "stroke_mismatch" : "exact") : "close";
+    const usedColor = KQ.normalizePenColor(penColor || KQ.state.penColor);
+    const charObj = {
+      expected: ch,
+      recognized: `${score}% (${rank})`,
+      status,
+      drawnStrokes: Math.max(0, Math.floor(Number(res.drawnStrokes) || 0)),
+      expectedStrokes: typeof res.expectedStrokes === "number" ? res.expectedStrokes : null,
+      ink: compressStrokesForLog(strokes || [], logicalSize || 240, { penStyle: penStyle || KQ.state.penStyle })
+    };
+    if (usedColor && usedColor !== "ink") charObj.penColor = usedColor;
+    const entry = {
+      id: `hw_tr_${nowMs}_${++KQ.hwLog.seq}`,
+      questionId: `tracing_g${grade}_${ch}`,
+      source: "tracing",
+      grade,
+      tracingScore: score,
+      tracingRank: rank,
+      kanji: ch,
+      reading: sampleQ ? `${sampleQ.kanji}（${sampleQ.reading}）` : "",
+      createdAt: KQ.formatDateTime(new Date(nowMs)),
+      createdAtMs: nowMs,
+      outcome,
+      strokeWarn,
+      protected: false,
+      mode: "handwriting",
+      chars: [charObj]
+    };
+    KQ.hwLog.history.unshift(entry);
+    pruneHandwritingHistory(nowMs, false);
+    saveHandwritingHistory();
+    return entry;
+  }
+
   function updateHandwritingEntryOutcome(entryId, nextOutcome, nextStrokeWarn) {
     if (!entryId) return null;
     const target = KQ.hwLog.history.find((m) => m.id === entryId);
@@ -681,6 +774,15 @@
   }
 
   function getOutcomeBadgeMeta(entry) {
+    if (entry && entry.source === "tracing") {
+      const score = Math.max(0, Math.min(100, Math.round(Number(entry.tracingScore) || 0)));
+      const rank = entry.tracingRank || "C";
+      const isOk = score >= 75;
+      return {
+        cls: isOk ? (entry.strokeWarn ? "is-warn" : "is-ok") : "is-miss",
+        label: `✨ ${score}% (${rank})`
+      };
+    }
     const isOk = entry && entry.outcome === "correct";
     const isWarn = Boolean(isOk && entry.strokeWarn);
     return {
@@ -1627,7 +1729,7 @@
         }
       }
 
-      KQ.studyLog.byCourse = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 };
+      KQ.studyLog.byCourse = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0, tracing: 0 };
       if (parsed.byCourse && typeof parsed.byCourse === "object") {
         Object.keys(KQ.studyLog.byCourse).forEach((key) => {
           const val = parsed.byCourse[key];
@@ -1659,7 +1761,7 @@
         }
       }
 
-      KQ.studyLog.byCourseSolved = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 };
+      KQ.studyLog.byCourseSolved = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0, tracing: 0 };
       if (parsed.byCourseSolved && typeof parsed.byCourseSolved === "object") {
         Object.keys(KQ.studyLog.byCourseSolved).forEach((key) => {
           const val = parsed.byCourseSolved[key];
@@ -1695,11 +1797,11 @@
     KQ.studyLog.totalSec = 0;
     KQ.studyLog.daily = {};
     KQ.studyLog.byHour = Array(24).fill(0);
-    KQ.studyLog.byCourse = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 };
+    KQ.studyLog.byCourse = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0, tracing: 0 };
     KQ.studyLog.totalSolved = 0;
     KQ.studyLog.dailySolved = {};
     KQ.studyLog.byHourSolved = Array(24).fill(0);
-    KQ.studyLog.byCourseSolved = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 };
+    KQ.studyLog.byCourseSolved = { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0, tracing: 0 };
     KQ.studyLog.sessions = [];
     KQ.studyTracker.activeSession = null;
     KQ.studyTracker.sessionElapsedSec = 0;
@@ -1915,7 +2017,10 @@
       (KQ.el.gradeModal && !KQ.el.gradeModal.classList.contains("hidden")) ||
       (KQ.el.zoomModal && !KQ.el.zoomModal.classList.contains("hidden")) ||
       (KQ.el.hwZoomModal && !KQ.el.hwZoomModal.classList.contains("hidden")) ||
-      (KQ.el.changelogModal && !KQ.el.changelogModal.classList.contains("hidden"))
+      (KQ.el.changelogModal && !KQ.el.changelogModal.classList.contains("hidden")) ||
+      (KQ.el.tracingPickerModal && !KQ.el.tracingPickerModal.classList.contains("hidden")) ||
+      (KQ.el.tracingGalleryModal && !KQ.el.tracingGalleryModal.classList.contains("hidden")) ||
+      (KQ.el.freeConfirmModal && !KQ.el.freeConfirmModal.classList.contains("hidden"))
     );
   }
 
@@ -1928,7 +2033,9 @@
   }
 
   function shouldCountStudyTime() {
-    if (!KQ.el.screenPlay || KQ.el.screenPlay.classList.contains("hidden")) return false;
+    const playVisible = Boolean(KQ.el.screenPlay && !KQ.el.screenPlay.classList.contains("hidden"));
+    const tracingVisible = Boolean(KQ.el.screenTracing && !KQ.el.screenTracing.classList.contains("hidden"));
+    if (!playVisible && !tracingVisible) return false;
     if (!isTabActive()) return false;
     if (isAnyModalOpen()) return false;
     return true;
@@ -2151,6 +2258,32 @@
     return set;
   }
 
+  // よみクイズでクリアした漢字集合を返す
+  function getReadingMasteredKanjiSet(targetPack) {
+    const pack = targetPack || KQ.getActiveGradePack();
+    const set = new Set();
+    KQ.readingProgress.solvedIds.forEach((id) => {
+      if (!pack.questionIdSet.has(id)) return;
+      const q = KQ.QUESTION_MAP.get(id);
+      if (!q) return;
+      for (const ch of q.kanji) {
+        if (pack.kanjiSet.has(ch)) set.add(ch);
+      }
+    });
+    return set;
+  }
+
+  // なぞり練習でクリア（ベスト75%以上）した漢字集合を返す
+  function getTracingMasteredKanjiSet(targetPack) {
+    const pack = targetPack || KQ.getActiveGradePack();
+    const set = new Set();
+    const scores = (KQ.tracingStore && KQ.tracingStore.scores) || {};
+    pack.kanjiList.forEach((ch) => {
+      if ((Number(scores[ch]) || 0) >= 75) set.add(ch);
+    });
+    return set;
+  }
+
   // 純粋に未出題（一度も解いていない）の問題を取得（現在選択中の学年スコープ）
   function getUnseenQuestions(course) {
     const pack = KQ.getActiveGradePack();
@@ -2282,6 +2415,7 @@
     loadHandwritingHistory,
     saveHandwritingHistory,
     recordHandwritingEntry,
+    recordTracingHandwritingEntry,
     updateHandwritingEntryOutcome,
     getProtectedHandwritingCount,
     setHandwritingEntryProtected,
@@ -2359,6 +2493,8 @@
     getQuestionWeaknessScore,
     toggleWeakMarkForQuestion,
     getMasteredKanjiSet,
+    getReadingMasteredKanjiSet,
+    getTracingMasteredKanjiSet,
     getUnseenQuestions,
     getPastSolvedReviewQuestions,
     getAvailableQuestions,

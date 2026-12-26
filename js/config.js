@@ -686,7 +686,8 @@
     { key: "review", labelTpl: "🔥 にがて{復習|ふくしゅう}", color: "#df5744" },
     { key: "all", labelTpl: "📘 {全|ぜん}{問題|もんだい}ミックス", color: "#f59e0b" },
     { key: "practice", labelTpl: "✍️ {漢字|かんじ}を{練習|れんしゅう}", color: "#8b5cf6" },
-    { key: "reading", labelTpl: "📖 {読|よ}みクイズ", color: "#0ea5e9" }
+    { key: "reading", labelTpl: "📖 {読|よ}みクイズ", color: "#0ea5e9" },
+    { key: "tracing", labelTpl: "✨ なぞり{練習|れんしゅう}", color: "#2563eb" }
   ];
 
   // 文部科学省 学習指導要領（平成29年告示・2020年度全面実施）学年別漢字配当表 全1,026字
@@ -839,8 +840,15 @@
   }
 
   function getActiveHandwritingHistory() {
-    const activeIds = getActiveGradePack().questionIdSet;
-    return KQ.hwLog.history.filter((e) => e && activeIds.has(e.questionId));
+    const pack = getActiveGradePack();
+    const activeIds = pack.questionIdSet;
+    return KQ.hwLog.history.filter((e) => {
+      if (!e) return false;
+      if (e.source === "tracing") {
+        return e.grade === pack.grade || pack.kanjiSet.has(e.kanji);
+      }
+      return activeIds.has(e.questionId);
+    });
   }
 
   // 永続化する学習記録（一度解いた問題・にがて・過去のにがて履歴・まだ習っていない・漢字ごとのにがて度）
@@ -876,11 +884,11 @@
     totalSec: 0,
     daily: {}, // { "YYYY-MM-DD": seconds }
     byHour: Array(24).fill(0), // 0時〜23時ごとの累計秒数
-    byCourse: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 },
+    byCourse: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0, tracing: 0 },
     totalSolved: 0,
     dailySolved: {}, // { "YYYY-MM-DD": solvedQuestions }
     byHourSolved: Array(24).fill(0), // 0時〜23時ごとの解いた問題数
-    byCourseSolved: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0 },
+    byCourseSolved: { general: 0, prefecture: 0, special: 0, review: 0, all: 0, practice: 0, reading: 0, tracing: 0 },
     sessions: [] // 最新順 [{ date, month, startAt, hour, course, sec, solved }]
   };
 
