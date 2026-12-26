@@ -716,7 +716,13 @@
   function updateReadingStartUI() {
     const pack = KQ.getActiveGradePack();
     const qUnit = KQ.formatForGrade("{問|もん}");
-    const subPrefix = KQ.formatForGrade("{全|ぜん}");
+    const includeSolved = Boolean(KQ.state.readingIncludeSolved);
+    const subPrefix = includeSolved ? KQ.formatForGrade("{全|ぜん}") : "のこり";
+
+    if (KQ.el.readingIncludeSolvedSwitch) {
+      KQ.el.readingIncludeSolvedSwitch.classList.toggle("is-on", includeSolved);
+      KQ.el.readingIncludeSolvedSwitch.setAttribute("aria-checked", String(includeSolved));
+    }
 
     const availAll = KQ.getAvailableReadingQuestions("all").length;
     const availGeneral = KQ.getAvailableReadingQuestions("general").length;
@@ -760,7 +766,9 @@
         KQ.el.readingEmptyNotice.classList.remove("hidden");
         KQ.el.readingEmptyNotice.textContent = KQ.state.readingCourse === "review"
           ? KQ.formatForGrade("いま「読みクイズ」のにがて{問題|もんだい}はありません！ほかのコースをえらんでね。")
-          : KQ.formatForGrade("このコースでだせる{問題|もんだい}がありません。");
+          : !includeSolved
+            ? KQ.formatForGrade("すべてクリアずみだよ！「クリア{済|ず}みの{問題|もんだい}もだす」をONにすると、もういちどちょうせんできるよ！")
+            : KQ.formatForGrade("このコースでだせる{問題|もんだい}がありません。");
       } else {
         KQ.el.readingStartBtn.disabled = false;
         KQ.el.readingEmptyNotice.classList.add("hidden");

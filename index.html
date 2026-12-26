@@ -275,6 +275,10 @@
           <div class="config-group">
             <div class="config-label-row">
               <h3 class="config-label" data-grade-tpl="{出題|しゅつだい}コースを えらぶ">出題コースを えらぶ</h3>
+              <button id="reading-include-solved-switch" class="toggle-switch" type="button" role="switch" aria-checked="false">
+                <span class="toggle-switch-label" data-grade-tpl="クリア{済|ず}みの{問題|もんだい}もだす">クリアずみの問題もだす</span>
+                <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+              </button>
             </div>
             <div class="course-grid" role="radiogroup" aria-label="読みクイズの出題コース">
               <button type="button" class="reading-course-option course-option is-selected" data-reading-course="general" aria-checked="true" role="radio">
@@ -325,7 +329,13 @@
 
         <div id="home-panel-tracing" class="home-tab-panel hidden" role="tabpanel" aria-labelledby="home-tab-tracing">
           <div class="config-group">
-            <h3 class="config-label" data-grade-tpl="なぞり{練習|れんしゅう}の モードを えらぶ">なぞりれんしゅうの モードを えらぶ</h3>
+            <div class="config-label-row">
+              <h3 class="config-label" data-grade-tpl="なぞり{練習|れんしゅう}の モードを えらぶ">なぞりれんしゅうの モードを えらぶ</h3>
+              <button id="tracing-include-solved-switch" class="toggle-switch" type="button" role="switch" aria-checked="false">
+                <span class="toggle-switch-label" data-grade-tpl="クリア{済|ず}みの{問題|もんだい}もだす">クリアずみの問題もだす</span>
+                <span class="toggle-switch-track" aria-hidden="true"><span class="toggle-switch-thumb"></span></span>
+              </button>
+            </div>
             <div class="course-grid" role="radiogroup" aria-label="なぞり練習モード">
               <button type="button" class="tracing-mode-card course-option is-selected" data-tracing-submode="pick" aria-checked="true" role="radio">
                 <span class="course-title" data-grade-tpl="🔤 じぶんで{選|えら}ぶ">🔤 じぶんでえらぶ</span>
@@ -333,7 +343,7 @@
               </button>
               <button type="button" class="tracing-mode-card course-option" data-tracing-submode="random" aria-checked="false" role="radio">
                 <span class="course-title" data-grade-tpl="🎲 ランダムに{出題|しゅつだい}">🎲 ランダムに出題</span>
-                <span class="course-meta" data-grade-tpl="1{文字|もじ}ずつ チャレンジ">1文字ずつ チャレンジ</span>
+                <span class="course-meta" id="tracing-meta-random" data-grade-tpl="1{文字|もじ}ずつ チャレンジ">1文字ずつ チャレンジ</span>
               </button>
               <button type="button" class="tracing-mode-card course-option" data-tracing-submode="weak" aria-checked="false" role="radio">
                 <span class="course-title" data-grade-tpl="🔥 にがて{漢字|かんじ}をなぞる">🔥 にがて漢字をなぞる</span>
@@ -1969,11 +1979,15 @@
           <div id="tracing-gallery-grid" class="tgal-grid"></div>
         </div>
         <div id="tracing-gallery-zoom-view" class="tgal-zoom-wrap hidden">
-          <img id="tracing-art-zoom-img" class="tgal-zoom-img" src="" alt="保存作品" />
+          <div id="tracing-art-zoom-stage" class="tgal-zoom-stage" data-bg-theme="default">
+            <img id="tracing-art-zoom-img" class="tgal-zoom-img" src="" alt="保存作品" />
+          </div>
           <strong id="tracing-art-zoom-title"></strong>
           <span id="tracing-art-zoom-date" class="tgal-date"></span>
+          <p id="tracing-art-resume-note" class="tgal-resume-note hidden" data-grade-tpl="※まえにほぞんした さくひんは つづきから{書|か}けません">※まえにほぞんした さくひんは つづきから書けません</p>
           <div class="tgal-zoom-actions">
-            <button id="tracing-art-download-btn" class="primary-btn-sm" type="button">📥 PNGでほぞん</button>
+            <button id="tracing-art-resume-btn" class="primary-btn-sm" type="button" data-grade-tpl="🎨 つづきを {書|か}く">🎨 つづきを 書く</button>
+            <button id="tracing-art-download-btn" class="ghost-btn-inline" type="button" data-grade-tpl="📥 {画像|がぞう}をほぞん">📥 画像をほぞん</button>
             <button id="tracing-art-rename-btn" class="ghost-btn-inline" type="button">✏️ なまえをかえる</button>
             <button id="tracing-art-delete-btn" class="ghost-btn-inline is-danger-outline" type="button">🗑️ けす</button>
             <button id="tracing-art-back-btn" class="ghost-btn-inline" type="button">← いちらんへ</button>
@@ -1988,13 +2002,56 @@
     <div class="modal-dialog free-confirm-dialog">
       <div class="modal-head">
         <h2 id="free-confirm-title" class="modal-title">💾 ほぞんして もどりますか？</h2>
+        <button id="free-confirm-close-btn" class="icon-btn" type="button" aria-label="とじる">✕</button>
       </div>
       <div class="modal-body free-confirm-body">
         <p id="free-confirm-msg" class="free-confirm-msg"></p>
         <div class="free-confirm-actions">
           <button id="free-confirm-save-btn" class="primary-btn-sm" type="button">💾 ほぞんして もどる</button>
-          <button id="free-confirm-primary-btn" class="ghost-btn-inline" type="button">そのまま もどる</button>
+          <button id="free-confirm-primary-btn" class="ghost-btn-inline" type="button">ほぞんしないで もどる</button>
           <button id="free-confirm-cancel-btn" class="ghost-btn-inline" type="button">キャンセル</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自由練習：50音パネルで作品名を入力・変更するモーダル -->
+  <div id="free-name-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="free-name-modal-title">
+    <div class="modal-dialog free-name-dialog">
+      <div class="modal-head">
+        <h2 id="free-name-modal-title" class="modal-title">💾 さくひんの なまえを つけよう</h2>
+        <button id="free-name-close-btn" class="icon-btn" type="button" aria-label="とじる">✕</button>
+      </div>
+      <div class="modal-body free-name-body">
+        <div class="free-name-input-row">
+          <div id="free-name-input" class="free-name-input" role="textbox" aria-readonly="true" aria-label="さくひんのなまえ"></div>
+          <span id="free-name-len" class="free-name-len">0/20</span>
+        </div>
+        <div id="free-name-kana-panel" class="free-name-kana-grid" aria-label="50音パネル"></div>
+        <div class="free-name-num-row" aria-label="すうじパネル">
+          <button type="button" class="fname-key-btn is-num" data-fname-char="1">1</button>
+          <button type="button" class="fname-key-btn is-num" data-fname-char="2">2</button>
+          <button type="button" class="fname-key-btn is-num" data-fname-char="3">3</button>
+          <button type="button" class="fname-key-btn is-num" data-fname-char="4">4</button>
+          <button type="button" class="fname-key-btn is-num" data-fname-char="5">5</button>
+          <button type="button" class="fname-key-btn is-num" data-fname-char="6">6</button>
+          <button type="button" class="fname-key-btn is-num" data-fname-char="7">7</button>
+          <button type="button" class="fname-key-btn is-num" data-fname-char="8">8</button>
+          <button type="button" class="fname-key-btn is-num" data-fname-char="9">9</button>
+          <button type="button" class="fname-key-btn is-num" data-fname-char="0">0</button>
+        </div>
+        <div class="free-name-ops-row">
+          <button type="button" class="fname-mod-btn" data-fname-mod="dakuten">゛ だくてん</button>
+          <button type="button" class="fname-mod-btn" data-fname-mod="handakuten">゜ はんだくてん</button>
+          <button type="button" class="fname-mod-btn" data-fname-mod="small">小 こもじ</button>
+          <button type="button" class="fname-mod-btn" data-fname-char="ー">ー</button>
+          <button type="button" class="fname-mod-btn" data-fname-char=" ">␣ くうはく</button>
+          <button type="button" class="fname-mod-btn is-warn" data-fname-mod="backspace">⌫ 1もじけす</button>
+          <button type="button" class="fname-mod-btn is-danger" data-fname-mod="clear">🗑️ ぜんぶけす</button>
+        </div>
+        <div class="free-name-actions">
+          <button id="free-name-cancel-btn" class="ghost-btn-inline" type="button">キャンセル</button>
+          <button id="free-name-submit-btn" class="primary-btn-sm" type="button">✅ このなまえで けってい</button>
         </div>
       </div>
     </div>

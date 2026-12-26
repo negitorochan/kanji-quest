@@ -65,7 +65,8 @@
 
     const wasOpen = !KQ.el.hwZoomModal.classList.contains("hidden");
     const isTracing = entry.source === "tracing";
-    const q = isTracing ? null : KQ.QUESTION_MAP.get(entry.questionId);
+    const isLegacy = entry.source === "legacy";
+    const q = (isTracing || isLegacy) ? null : KQ.QUESTION_MAP.get(entry.questionId);
     const meta = KQ.getOutcomeBadgeMeta(entry);
     KQ.state.zoomHwEntryId = entry.id || null;
     KQ.state.zoomHwEntrySnapshot = entry;
@@ -80,14 +81,18 @@
     if (KQ.el.hwZoomReading) {
       KQ.el.hwZoomReading.textContent = isTracing
         ? `「${entry.kanji}」${entry.reading ? `（${entry.reading}）` : ""}`
-        : (q ? q.reading : (entry.reading || ""));
+        : isLegacy
+          ? `${entry.kanji}${entry.reading ? `（${entry.reading}）` : ""}`
+          : (q ? q.reading : (entry.reading || ""));
     }
     if (KQ.el.hwZoomSentence) {
       KQ.el.hwZoomSentence.innerHTML = isTracing
         ? KQ.escapeHtml(KQ.formatForGrade(`✨ 「${entry.kanji}」の なぞり{練習|れんしゅう}（{一致率|いっちりつ} ${entry.tracingScore}%・${entry.tracingRank}ランク）`))
-        : (q
-            ? `${KQ.escapeHtml(q.before)}<span class="answer-highlight">${KQ.escapeHtml(q.kanji)}</span>${KQ.escapeHtml(q.after)}`
-            : "");
+        : isLegacy
+          ? KQ.escapeHtml(KQ.formatForGrade(`「${entry.kanji}」の きろく（まえの{問題|もんだい}）`))
+          : (q
+              ? `${KQ.escapeHtml(q.before)}<span class="answer-highlight">${KQ.escapeHtml(q.kanji)}</span>${KQ.escapeHtml(q.after)}`
+              : "");
     }
     if (KQ.el.hwZoomCompare) {
       KQ.el.hwZoomCompare.innerHTML = KQ.buildMistakeCompareHtml(entry, true, { zoomable: false });
@@ -621,8 +626,9 @@
       ul.className = "mistake-list";
       filtered.forEach((entry) => {
         const isTracing = entry.source === "tracing";
-        const q = isTracing ? null : KQ.QUESTION_MAP.get(entry.questionId);
-        if (!isTracing && !q) return;
+        const isLegacy = entry.source === "legacy";
+        const q = (isTracing || isLegacy) ? null : KQ.QUESTION_MAP.get(entry.questionId);
+        if (!isTracing && !isLegacy && !q) return;
         const li = document.createElement("li");
         const isProt = Boolean(entry.protected);
         li.className = `mistake-card ${isProt ? "is-protected" : ""}${isTracing ? " is-tracing" : ""}`;
@@ -634,19 +640,28 @@
         const protBtnLabel = isProt ? KQ.formatForGrade("🔒 {保護中|ほごちゅう}") : KQ.formatForGrade("📌 {保護|ほご}する");
         const sentenceHtml = isTracing
           ? KQ.escapeHtml(KQ.formatForGrade(`「${entry.kanji}」の なぞり{練習|れんしゅう}（{一致率|いっちりつ} ${entry.tracingScore}%・${entry.tracingRank}ランク）`))
-          : `${KQ.escapeHtml(q.before)}<span class="masked-target-inline">${KQ.escapeHtml(q.target)}</span>${KQ.escapeHtml(q.after)}`;
-        const headReading = isTracing ? (entry.reading || entry.kanji) : q.reading;
+          : isLegacy
+            ? KQ.escapeHtml(KQ.formatForGrade(`「${entry.kanji}」の きろく（まえの{問題|もんだい}）`))
+            : `${KQ.escapeHtml(q.before)}<span class="masked-target-inline">${KQ.escapeHtml(q.target)}</span>${KQ.escapeHtml(q.after)}`;
+        const headReading = isTracing
+          ? (entry.reading || entry.kanji)
+          : isLegacy
+            ? (entry.reading ? `${entry.kanji}（${entry.reading}）` : entry.kanji)
+            : q.reading;
         const actionBtnHtml = isTracing
           ? `<button type="button" class="practice-btn" data-trace-char="${KQ.escapeHtml(entry.kanji)}">${KQ.escapeHtml(KQ.formatForGrade("✨ もういちど なぞる"))}</button>`
-          : `<button type="button" class="practice-btn" data-practice-id="${q.id}">${KQ.escapeHtml(KQ.formatForGrade("✍️ {漢字|かんじ}を{練習|れんしゅう}する"))}</button>`;
+          : isLegacy
+            ? ""
+            : `<button type="button" class="practice-btn" data-practice-id="${q.id}">${KQ.escapeHtml(KQ.formatForGrade("✍️ {漢字|かんじ}を{練習|れんしゅう}する"))}</button>`;
+        const fallbackKanji = q ? q.kanji : (entry.kanji || "");
         const compareHtml = entry.mode === "handwriting" && entry.chars.length > 0
           ? KQ.buildMistakeCompareHtml(entry, true, { zoomable: true })
           : `
-            <div class="mistake-compare-grid is-single-pane ${Array.from(q.kanji).length >= 3 ? "is-long" : ""}">
+            <div class="mistake-compare-grid is-single-pane ${Array.from(fallbackKanji).length >= 3 ? "is-long" : ""}">
               <div class="mistake-pane is-ref">
                 <span class="mistake-pane-title">${KQ.escapeHtml(KQ.formatForGrade("お{手本|てほん}（{正解|せいかい}）"))}</span>
                 <div class="mistake-pane-cells">
-                  ${Array.from(q.kanji).map((ch) => {
+                  ${Array.from(fallbackKanji).map((ch) => {
                     const stNum = KQ.HW && KQ.HW.getStandardStrokeCount ? KQ.HW.getStandardStrokeCount(ch) : null;
                     return `
                       <div class="mistake-char-col">
@@ -711,137 +726,389 @@
     }
 
     if (KQ.state.activeModalTab === "pokedex") {
+      const pMode = ["all", "write", "reading", "tracing"].includes(KQ.state.pokedexMode) ? KQ.state.pokedexMode : "all";
+      KQ.state.pokedexMode = pMode;
       const mastered = KQ.getMasteredKanjiSet(pack);
       const readingMastered = typeof KQ.getReadingMasteredKanjiSet === "function" ? KQ.getReadingMasteredKanjiSet(pack) : new Set();
       const tracingMastered = typeof KQ.getTracingMasteredKanjiSet === "function" ? KQ.getTracingMasteredKanjiSet(pack) : new Set();
       const tracingScores = (KQ.tracingStore && KQ.tracingStore.scores) || {};
+
+      // よみクイズのにがて漢字件数を算出
+      const readingWeakCountByChar = {};
+      if (KQ.readingProgress && KQ.readingProgress.reviewIds) {
+        KQ.readingProgress.reviewIds.forEach((id) => {
+          if (!pack.questionIdSet.has(id)) return;
+          const rq = KQ.QUESTION_MAP.get(id);
+          if (!rq) return;
+          const seen = new Set();
+          for (const c of rq.kanji) {
+            if (pack.kanjiSet.has(c) && !seen.has(c)) {
+              seen.add(c);
+              readingWeakCountByChar[c] = (readingWeakCountByChar[c] || 0) + 1;
+            }
+          }
+        });
+      }
+
       const list = pack.kanjiList.map((ch, idx) => ({
         ch,
         idx,
         mastered: mastered.has(ch),
         readMastered: readingMastered.has(ch),
+        readWeak: readingWeakCountByChar[ch] || 0,
         traceMastered: tracingMastered.has(ch),
+        traceBest: Math.max(0, Math.round(Number(tracingScores[ch]) || 0)),
         weakness: KQ.getKanjiWeaknessScore(ch)
       }));
 
-      if (KQ.state.pokedexSort === "weak") {
-        list.sort((a, b) => b.weakness - a.weakness || a.idx - b.idx);
+      // モード別ソート
+      if (pMode === "tracing" && KQ.state.pokedexSort === "score") {
+        list.sort((a, b) => b.traceBest - a.traceBest || a.idx - b.idx);
+      } else if (KQ.state.pokedexSort === "weak") {
+        if (pMode === "reading") {
+          list.sort((a, b) => b.readWeak - a.readWeak || a.idx - b.idx);
+        } else {
+          list.sort((a, b) => b.weakness - a.weakness || a.idx - b.idx);
+        }
       }
 
       const cells = list
-        .map(({ ch, mastered: isM, readMastered: isR, traceMastered: isT, weakness: w }) => {
+        .map(({ ch, mastered: isM, readMastered: isR, readWeak: rw, traceMastered: isT, traceBest: tb, weakness: w }) => {
           let cls = "";
-          if (w >= 3) cls = "is-weak-3";
-          else if (w === 2) cls = "is-weak-2";
-          else if (w === 1) cls = "is-weak-1";
-          else if (isM) cls = "is-mastered";
-          else if (isR || isT) cls = "is-partial-clear";
+          let innerExtra = "";
+          let title = ch;
+          if (pMode === "all") {
+            if (w >= 3) cls = "is-weak-3";
+            else if (w === 2) cls = "is-weak-2";
+            else if (w === 1) cls = "is-weak-1";
+            else if (isM && isR && isT) cls = "is-mastered";
+            else if (isM || isR || isT) cls = "is-partial-clear";
+            const badge = w > 0 ? `<span class="weak-badge">🔥${w}</span>` : "";
+            const modeDots = `<span class="pokedex-mode-dots" aria-hidden="true">`
+              + `<span class="pm-dot is-write${isM ? " is-done" : ""}"></span>`
+              + `<span class="pm-dot is-read${isR ? " is-done" : ""}"></span>`
+              + `<span class="pm-dot is-trace${isT ? " is-done" : ""}"></span>`
+              + `</span>`;
+            innerExtra = `${modeDots}${badge}`;
+            const statusParts = [
+              `書く:${isM ? "クリア" : "未"}`,
+              `よみ:${isR ? "クリア" : "未"}`,
+              `なぞり:${isT ? "クリア" : "未"}`
+            ].join(" / ");
+            title = w > 0 ? `${ch}（にがて度 ${w}・${statusParts}）` : `${ch}（${statusParts}）`;
+          } else if (pMode === "write") {
+            cls = "is-single-mode";
+            if (w >= 3) cls += " is-weak-3";
+            else if (w === 2) cls += " is-weak-2";
+            else if (w === 1) cls += " is-weak-1";
+            else if (isM) cls += " is-mastered";
+            if (w > 0) innerExtra = `<span class="weak-badge">🔥${w}</span>`;
+            title = w > 0 ? `${ch}（書くにがて度 ${w}）` : `${ch}（書く：${isM ? "クリア" : "未クリア"}）`;
+          } else if (pMode === "reading") {
+            cls = "is-single-mode";
+            if (rw > 0) {
+              cls += " is-read-weak";
+              innerExtra = `<span class="weak-badge">🔥${rw}</span>`;
+              title = `${ch}（よみにがて ${rw}問）`;
+            } else if (isR) {
+              cls += " is-read-mastered";
+              title = `${ch}（よみ：クリア）`;
+            } else {
+              title = `${ch}（よみ：未クリア）`;
+            }
+          } else {
+            // tracing
+            cls = tb > 0 ? "is-trace-cell" : "is-single-mode";
+            if (tb >= 90) cls += " is-trace-s";
+            else if (tb >= 75) cls += " is-trace-a";
+            else if (tb > 0) cls += " is-trace-try";
+            if (tb > 0) innerExtra = `<span class="pokedex-trace-pct">${tb}%</span>`;
+            title = tb > 0 ? `${ch}（なぞりベスト ${tb}%）` : `${ch}（なぞり：未挑戦）`;
+          }
           if (KQ.state.selectedPokedexChar === ch) cls += " is-selected";
-          const badge = w > 0 ? `<span class="weak-badge">🔥${w}</span>` : "";
-          const modeDots = `<span class="pokedex-mode-dots" aria-hidden="true">`
-            + `<span class="pm-dot is-write${isM ? " is-done" : ""}"></span>`
-            + `<span class="pm-dot is-read${isR ? " is-done" : ""}"></span>`
-            + `<span class="pm-dot is-trace${isT ? " is-done" : ""}"></span>`
-            + `</span>`;
-          const statusParts = [
-            `書く:${isM ? "クリア" : "未"}`,
-            `よみ:${isR ? "クリア" : "未"}`,
-            `なぞり:${isT ? "クリア" : "未"}`
-          ].join(" / ");
-          const title = w > 0 ? `${ch}（にがて度 ${w}・${statusParts}）` : `${ch}（${statusParts}）`;
-          return `<button type="button" class="pokedex-cell ${cls}" data-pokedex-char="${KQ.escapeHtml(ch)}" title="${KQ.escapeHtml(title)}"><span class="pokedex-cell-char">${KQ.escapeHtml(ch)}</span>${modeDots}${badge}</button>`;
+          return `<button type="button" class="pokedex-cell ${cls}" data-pokedex-char="${KQ.escapeHtml(ch)}" title="${KQ.escapeHtml(title)}"><span class="pokedex-cell-char">${KQ.escapeHtml(ch)}</span>${innerExtra}</button>`;
         })
         .join("");
 
-      // 漢字クリック時に表示する「3モードのクリア状況＆単語の例」パネル
+      // モード別詳細パネル
       let detailHtml = "";
       if (KQ.state.selectedPokedexChar) {
         const ch = KQ.state.selectedPokedexChar;
         const related = pack.questions.filter((q) => q.kanji.includes(ch));
         const w = KQ.getKanjiWeaknessScore(ch);
+        const rw = readingWeakCountByChar[ch] || 0;
         const isM = mastered.has(ch);
         const isR = readingMastered.has(ch);
         const isT = tracingMastered.has(ch);
         const readSolvedCnt = related.filter((q) => KQ.readingProgress && KQ.readingProgress.solvedIds.has(q.id)).length;
         const traceBest = Math.max(0, Math.round(Number(tracingScores[ch]) || 0));
-        const statusDesc = w > 0 ? `🔥 にがて度 ${w}` : isM ? "⭕ 書くクリア済み" : "クリックした漢字の記録";
         const writeChip = isM ? "⭕ クリア済み" : "未クリア";
         const readChip = isR ? `⭕ クリア済み（${readSolvedCnt}/${related.length}問）` : "未クリア";
         const traceChip = isT ? `⭕ クリア済み（ベスト ${traceBest}%）` : (traceBest > 0 ? `挑戦中（ベスト ${traceBest}%）` : "未挑戦");
-        const wordRows = related
-          .map((q) => {
-            const solved = KQ.progress.solvedIds.has(q.id);
-            const readSolved = Boolean(KQ.readingProgress && KQ.readingProgress.solvedIds.has(q.id));
-            const maskStr = "？".repeat(Array.from(q.kanji).length);
-            const kanjiBox = solved
-              ? `<span class="pokedex-word-kanji">${KQ.escapeHtml(q.kanji)}</span>`
-              : `<span class="pokedex-word-kanji is-masked" title="クリアすると漢字が表示されます">${maskStr}</span>`;
-            const readBadge = readSolved ? `<span class="pokedex-word-read-badge">📖 よみ⭕</span>` : "";
-            const sentenceHtml = solved
-              ? KQ.escapeHtml(q.before + q.kanji + q.after)
-              : `${KQ.escapeHtml(q.before)}<span class="masked-target-inline">${KQ.escapeHtml(q.target)}</span>${KQ.escapeHtml(q.after)}`;
-            return `
-              <li class="pokedex-word-item">
-                <div class="pokedex-word-main">
-                  ${kanjiBox}
-                  <div class="pokedex-word-text">
-                    <div class="pokedex-word-reading">${KQ.escapeHtml(q.reading)}${solved ? "" : "（未クリア）"}${readBadge}</div>
-                    <div class="pokedex-word-sentence">${sentenceHtml}</div>
-                  </div>
-                </div>
-                <button type="button" class="practice-btn" data-practice-id="${q.id}">✍️ 漢字を練習する</button>
-              </li>
-            `;
-          })
-          .join("");
+        const stdStroke = KQ.HW && typeof KQ.HW.getStandardStrokeCount === "function" ? KQ.HW.getStandardStrokeCount(ch) : null;
 
-        detailHtml = `
-          <div class="pokedex-detail">
-            <div class="pokedex-detail-head">
-              <div class="pokedex-detail-hero">
-                <div class="pokedex-detail-box"><span class="pokedex-detail-char">${KQ.escapeHtml(ch)}</span></div>
-                <div class="pokedex-detail-meta">
-                  <div class="pokedex-detail-title">「${KQ.escapeHtml(ch)}」のクリア記録・単語の例（${related.length}問）</div>
-                  <div class="pokedex-detail-sub">${statusDesc}</div>
-                </div>
-              </div>
-              <div class="pokedex-detail-head-actions">
-                <button type="button" class="practice-btn is-trace" data-trace-char="${KQ.escapeHtml(ch)}">✨ なぞり練習する</button>
-                <button type="button" class="icon-btn pokedex-detail-close-btn">✕ とじる</button>
-              </div>
-            </div>
+        let statusDesc = "";
+        let headActionsHtml = "";
+        let chipsHtml = "";
+        let bodySectionHtml = "";
+        let titleText = `「${ch}」のクリア記録`;
+
+        if (pMode === "all") {
+          titleText = `「${ch}」のクリア記録・単語の例（${related.length}問）`;
+          statusDesc = w > 0 ? `🔥 にがて度 ${w}` : isM ? "⭕ 書くクリア済み" : "クリックした漢字の記録";
+          headActionsHtml = `<button type="button" class="practice-btn is-trace" data-trace-char="${KQ.escapeHtml(ch)}">✨ なぞり練習する</button>`;
+          chipsHtml = `
             <div class="pokedex-detail-modes">
               <span class="pokedex-mode-chip is-write ${isM ? "is-done" : ""}">✍️ 書く：${KQ.escapeHtml(writeChip)}</span>
               <span class="pokedex-mode-chip is-read ${isR ? "is-done" : ""}">📖 よみ：${KQ.escapeHtml(readChip)}</span>
               <span class="pokedex-mode-chip is-trace ${isT ? "is-done" : ""}">✨ なぞり：${KQ.escapeHtml(traceChip)}</span>
             </div>
-            <ul class="pokedex-word-list">${wordRows}</ul>
+          `;
+          const wordRows = related
+            .map((q) => {
+              const solved = KQ.progress.solvedIds.has(q.id);
+              const readSolved = Boolean(KQ.readingProgress && KQ.readingProgress.solvedIds.has(q.id));
+              const maskStr = "？".repeat(Array.from(q.kanji).length);
+              const kanjiBox = solved
+                ? `<span class="pokedex-word-kanji">${KQ.escapeHtml(q.kanji)}</span>`
+                : `<span class="pokedex-word-kanji is-masked" title="クリアすると漢字が表示されます">${maskStr}</span>`;
+              const readBadge = readSolved ? `<span class="pokedex-word-read-badge">📖 よみ⭕</span>` : "";
+              const sentenceHtml = solved
+                ? KQ.escapeHtml(q.before + q.kanji + q.after)
+                : `${KQ.escapeHtml(q.before)}<span class="masked-target-inline">${KQ.escapeHtml(q.target)}</span>${KQ.escapeHtml(q.after)}`;
+              return `
+                <li class="pokedex-word-item">
+                  <div class="pokedex-word-main">
+                    ${kanjiBox}
+                    <div class="pokedex-word-text">
+                      <div class="pokedex-word-reading">${KQ.escapeHtml(q.reading)}${solved ? "" : "（未クリア）"}${readBadge}</div>
+                      <div class="pokedex-word-sentence">${sentenceHtml}</div>
+                    </div>
+                  </div>
+                  <button type="button" class="practice-btn" data-practice-id="${q.id}">✍️ 漢字を練習する</button>
+                </li>
+              `;
+            })
+            .join("");
+          bodySectionHtml = `<ul class="pokedex-word-list">${wordRows}</ul>`;
+        } else if (pMode === "write") {
+          titleText = `「${ch}」の書く記録・単語の例（${related.length}問）`;
+          statusDesc = w > 0 ? `🔥 にがて度 ${w}` : isM ? "⭕ 書くクリア済み" : "まだクリアしていないよ";
+          chipsHtml = `
+            <div class="pokedex-detail-modes">
+              <span class="pokedex-mode-chip is-write ${isM ? "is-done" : ""}">✍️ 書く：${KQ.escapeHtml(writeChip)}</span>
+            </div>
+          `;
+          const wordRows = related
+            .map((q) => {
+              const solved = KQ.progress.solvedIds.has(q.id);
+              const maskStr = "？".repeat(Array.from(q.kanji).length);
+              const kanjiBox = solved
+                ? `<span class="pokedex-word-kanji">${KQ.escapeHtml(q.kanji)}</span>`
+                : `<span class="pokedex-word-kanji is-masked" title="クリアすると漢字が表示されます">${maskStr}</span>`;
+              const sentenceHtml = solved
+                ? KQ.escapeHtml(q.before + q.kanji + q.after)
+                : `${KQ.escapeHtml(q.before)}<span class="masked-target-inline">${KQ.escapeHtml(q.target)}</span>${KQ.escapeHtml(q.after)}`;
+              return `
+                <li class="pokedex-word-item">
+                  <div class="pokedex-word-main">
+                    ${kanjiBox}
+                    <div class="pokedex-word-text">
+                      <div class="pokedex-word-reading">${KQ.escapeHtml(q.reading)}${solved ? "" : "（未クリア）"}</div>
+                      <div class="pokedex-word-sentence">${sentenceHtml}</div>
+                    </div>
+                  </div>
+                  <button type="button" class="practice-btn" data-practice-id="${q.id}">✍️ 漢字を練習する</button>
+                </li>
+              `;
+            })
+            .join("");
+          bodySectionHtml = `<ul class="pokedex-word-list">${wordRows}</ul>`;
+        } else if (pMode === "reading") {
+          titleText = `「${ch}」のよみ記録（${related.length}問）`;
+          statusDesc = rw > 0 ? `🔥 よみにがて ${rw}問` : isR ? "⭕ よみクリア済み" : "まだクリアしていないよ";
+          chipsHtml = `
+            <div class="pokedex-detail-modes">
+              <span class="pokedex-mode-chip is-read ${isR ? "is-done" : ""}">📖 よみ：${KQ.escapeHtml(readChip)}</span>
+            </div>
+          `;
+          const wordRows = related
+            .map((q) => {
+              const readSolved = Boolean(KQ.readingProgress && KQ.readingProgress.solvedIds.has(q.id));
+              const readWeak = Boolean(KQ.readingProgress && KQ.readingProgress.reviewIds.has(q.id));
+              const statusTxt = readSolved
+                ? `${KQ.escapeHtml(q.reading)} <span class="pokedex-word-read-badge">⭕ クリア</span>`
+                : readWeak
+                  ? `<span class="pokedex-word-read-weak">🔥 にがて</span>`
+                  : KQ.escapeHtml(KQ.formatForGrade("まだクリアしていないよ"));
+              const sentenceHtml = `${KQ.escapeHtml(q.before)}<span class="masked-target-inline">${KQ.escapeHtml(q.kanji)}</span>${KQ.escapeHtml(q.after)}`;
+              return `
+                <li class="pokedex-word-item">
+                  <div class="pokedex-word-main">
+                    <span class="pokedex-word-kanji is-read-box">${KQ.escapeHtml(q.kanji)}</span>
+                    <div class="pokedex-word-text">
+                      <div class="pokedex-word-reading">${statusTxt}</div>
+                      <div class="pokedex-word-sentence">${sentenceHtml}</div>
+                    </div>
+                  </div>
+                  <button type="button" class="practice-btn is-read" data-practice-reading-id="${q.id}">📖 よみを練習する</button>
+                </li>
+              `;
+            })
+            .join("");
+          bodySectionHtml = `<ul class="pokedex-word-list">${wordRows}</ul>`;
+        } else {
+          // tracing
+          const stTxt = stdStroke !== null ? KQ.formatForGrade(`・${stdStroke}{画|かく}`) : "";
+          titleText = `「${ch}」のなぞり記録${stTxt}`;
+          statusDesc = isT ? `⭕ ベスト ${traceBest}%（クリア！）` : (traceBest > 0 ? `ベスト ${traceBest}%（75%以上でクリア）` : "まだなぞっていないよ");
+          headActionsHtml = `<button type="button" class="practice-btn is-trace" data-trace-char="${KQ.escapeHtml(ch)}">✨ なぞり練習する</button>`;
+          chipsHtml = `
+            <div class="pokedex-detail-modes">
+              <span class="pokedex-mode-chip is-trace ${isT ? "is-done" : ""}">✨ なぞり：${KQ.escapeHtml(traceChip)}</span>
+            </div>
+          `;
+          const recentTraces = KQ.hwLog.history
+            .filter((e) => e && e.source === "tracing" && e.kanji === ch && Array.isArray(e.chars) && e.chars.length > 0)
+            .slice(0, 2);
+          if (recentTraces.length > 0) {
+            bodySectionHtml = `
+              <div class="pokedex-trace-history">
+                <p class="hw-expand-note">${KQ.escapeHtml(KQ.formatForGrade("さいきんなぞった{字|じ}（クリックで{拡大|かくだい}）"))}</p>
+                <div class="hw-expand-grid">
+                  ${recentTraces.map((entry) => {
+                    const meta = KQ.getOutcomeBadgeMeta(entry);
+                    return `
+                      <div class="hw-history-mini-card">
+                        <div class="hw-history-mini-head">
+                          <div class="hw-history-mini-meta">
+                            <span class="mistake-date-pill">${KQ.escapeHtml(entry.createdAt || "")}</span>
+                            <span class="mistake-outcome-pill ${meta.cls}">${KQ.escapeHtml(meta.label)}</span>
+                          </div>
+                        </div>
+                        ${KQ.buildMistakeCompareHtml(entry, false, { zoomable: true })}
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+            `;
+          } else {
+            bodySectionHtml = `<p class="pokedex-trace-empty">${KQ.escapeHtml(KQ.formatForGrade("まだ なぞった{記録|きろく}はありません。「なぞり練習する」からかいてみてね！"))}</p>`;
+          }
+        }
+
+        detailHtml = `
+          <div class="pokedex-detail is-mode-${pMode}">
+            <div class="pokedex-detail-head">
+              <div class="pokedex-detail-hero">
+                <div class="pokedex-detail-box"><span class="pokedex-detail-char">${KQ.escapeHtml(ch)}</span></div>
+                <div class="pokedex-detail-meta">
+                  <div class="pokedex-detail-title">${KQ.escapeHtml(titleText)}</div>
+                  <div class="pokedex-detail-sub">${KQ.escapeHtml(statusDesc)}</div>
+                </div>
+              </div>
+              <div class="pokedex-detail-head-actions">
+                ${headActionsHtml}
+                <button type="button" class="icon-btn pokedex-detail-close-btn">✕ とじる</button>
+              </div>
+            </div>
+            ${chipsHtml}
+            ${bodySectionHtml}
           </div>
         `;
       }
 
-      KQ.el.modalBody.innerHTML = `
-        <div class="pokedex-toolbar">
-          <div class="pokedex-summary-pills">
-            <span class="pokedex-sum-pill is-write">✍️ 書く <strong>${mastered.size}</strong>/${pack.kanjiList.length}</span>
-            <span class="pokedex-sum-pill is-read">📖 よみ <strong>${readingMastered.size}</strong>/${pack.kanjiList.length}</span>
-            <span class="pokedex-sum-pill is-trace">✨ なぞり <strong>${tracingMastered.size}</strong>/${pack.kanjiList.length}</span>
-          </div>
-          <div class="pokedex-sort-group" role="group" aria-label="並べ替え">
-            <button type="button" class="sort-pill-btn ${KQ.state.pokedexSort === "order" ? "is-active" : ""}" data-pokedex-sort="order">あいうえお順</button>
-            <button type="button" class="sort-pill-btn ${KQ.state.pokedexSort === "weak" ? "is-active" : ""}" data-pokedex-sort="weak">🔥 にがて順</button>
-          </div>
-        </div>
-        <div class="pokedex-legend">
-          <span class="legend-chip is-mastered">書くクリア</span>
+      // モード別サマリー・ソート・凡例
+      let summaryPillsHtml = "";
+      let legendHtml = "";
+      let sortGroupHtml = "";
+      if (pMode === "all") {
+        summaryPillsHtml = `
+          <span class="pokedex-sum-pill is-write">✍️ 書く <strong>${mastered.size}</strong>/${pack.kanjiList.length}</span>
+          <span class="pokedex-sum-pill is-read">📖 よみ <strong>${readingMastered.size}</strong>/${pack.kanjiList.length}</span>
+          <span class="pokedex-sum-pill is-trace">✨ なぞり <strong>${tracingMastered.size}</strong>/${pack.kanjiList.length}</span>
+        `;
+        legendHtml = `
+          <span class="legend-chip is-mastered">3つクリア</span>
           <span class="legend-chip is-weak-1">🔥1 注意</span>
           <span class="legend-chip is-weak-2">🔥2 にがて</span>
           <span class="legend-chip is-weak-3">🔥3+ 超にがて</span>
           <span class="legend-dot-key"><i class="pm-dot is-write is-done"></i>書く <i class="pm-dot is-read is-done"></i>よみ <i class="pm-dot is-trace is-done"></i>なぞり</span>
+        `;
+        sortGroupHtml = `
+          <button type="button" class="sort-pill-btn ${KQ.state.pokedexSort === "order" ? "is-active" : ""}" data-pokedex-sort="order">あいうえお順</button>
+          <button type="button" class="sort-pill-btn ${KQ.state.pokedexSort === "weak" ? "is-active" : ""}" data-pokedex-sort="weak">🔥 にがて順</button>
+        `;
+      } else if (pMode === "write") {
+        summaryPillsHtml = `<span class="pokedex-sum-pill is-write">✍️ 書く <strong>${mastered.size}</strong>/${pack.kanjiList.length}</span>`;
+        legendHtml = `
+          <span class="legend-chip is-mastered">書くクリア</span>
+          <span class="legend-chip is-weak-1">🔥1 注意</span>
+          <span class="legend-chip is-weak-2">🔥2 にがて</span>
+          <span class="legend-chip is-weak-3">🔥3+ 超にがて</span>
+        `;
+        sortGroupHtml = `
+          <button type="button" class="sort-pill-btn ${KQ.state.pokedexSort === "order" ? "is-active" : ""}" data-pokedex-sort="order">あいうえお順</button>
+          <button type="button" class="sort-pill-btn ${KQ.state.pokedexSort === "weak" ? "is-active" : ""}" data-pokedex-sort="weak">🔥 にがて順</button>
+        `;
+      } else if (pMode === "reading") {
+        summaryPillsHtml = `<span class="pokedex-sum-pill is-read">📖 よみ <strong>${readingMastered.size}</strong>/${pack.kanjiList.length}</span>`;
+        legendHtml = `
+          <span class="legend-chip is-read-mastered">よみクリア</span>
+          <span class="legend-chip is-read-weak">🔥 よみにがて</span>
+        `;
+        sortGroupHtml = `
+          <button type="button" class="sort-pill-btn ${KQ.state.pokedexSort === "order" ? "is-active" : ""}" data-pokedex-sort="order">あいうえお順</button>
+          <button type="button" class="sort-pill-btn ${KQ.state.pokedexSort === "weak" ? "is-active" : ""}" data-pokedex-sort="weak">🔥 にがて順</button>
+        `;
+      } else {
+        summaryPillsHtml = `<span class="pokedex-sum-pill is-trace">✨ なぞり <strong>${tracingMastered.size}</strong>/${pack.kanjiList.length}</span>`;
+        legendHtml = `
+          <span class="legend-chip is-trace-s">S（90%+）</span>
+          <span class="legend-chip is-trace-a">A（75%+）</span>
+          <span class="legend-chip is-trace-try">ちょうせん中（1〜74%）</span>
+        `;
+        sortGroupHtml = `
+          <button type="button" class="sort-pill-btn ${KQ.state.pokedexSort === "order" ? "is-active" : ""}" data-pokedex-sort="order">あいうえお順</button>
+          <button type="button" class="sort-pill-btn ${KQ.state.pokedexSort === "score" ? "is-active" : ""}" data-pokedex-sort="score">🏆 スコア順</button>
+        `;
+      }
+
+      const modeTabsHtml = `
+        <div class="pokedex-mode-tabs" role="tablist" aria-label="図鑑のモード切替">
+          <button type="button" class="pokedex-mode-tab is-all ${pMode === "all" ? "is-active" : ""}" data-pokedex-mode="all" role="tab" aria-selected="${pMode === "all"}">${KQ.escapeHtml(KQ.formatForGrade("📚 すべて"))}</button>
+          <button type="button" class="pokedex-mode-tab is-write ${pMode === "write" ? "is-active" : ""}" data-pokedex-mode="write" role="tab" aria-selected="${pMode === "write"}">${KQ.escapeHtml(KQ.formatForGrade("✍️ {書|か}く"))}</button>
+          <button type="button" class="pokedex-mode-tab is-read ${pMode === "reading" ? "is-active" : ""}" data-pokedex-mode="reading" role="tab" aria-selected="${pMode === "reading"}">${KQ.escapeHtml(KQ.formatForGrade("📖 よみ"))}</button>
+          <button type="button" class="pokedex-mode-tab is-trace ${pMode === "tracing" ? "is-active" : ""}" data-pokedex-mode="tracing" role="tab" aria-selected="${pMode === "tracing"}">${KQ.escapeHtml(KQ.formatForGrade("✨ なぞり"))}</button>
         </div>
+      `;
+
+      KQ.el.modalBody.innerHTML = `
+        ${modeTabsHtml}
+        <div class="pokedex-toolbar">
+          <div class="pokedex-summary-pills">${summaryPillsHtml}</div>
+          <div class="pokedex-sort-group" role="group" aria-label="並べ替え">${sortGroupHtml}</div>
+        </div>
+        <div class="pokedex-legend">${legendHtml}</div>
         ${detailHtml}
         <div class="pokedex-grid">${cells}</div>
       `;
+
+      KQ.el.modalBody.querySelectorAll("[data-pokedex-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nextMode = btn.dataset.pokedexMode || "all";
+          if (KQ.state.pokedexMode === nextMode) return;
+          KQ.state.pokedexMode = nextMode;
+          if (nextMode !== "tracing" && KQ.state.pokedexSort === "score") {
+            KQ.state.pokedexSort = "order";
+          } else if (nextMode === "tracing" && KQ.state.pokedexSort === "weak") {
+            KQ.state.pokedexSort = "score";
+          }
+          KQ.sfx.click();
+          renderModal();
+        });
+      });
 
       KQ.el.modalBody.querySelectorAll("[data-pokedex-sort]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -880,12 +1147,27 @@
         });
       });
 
+      KQ.el.modalBody.querySelectorAll("[data-practice-reading-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const q = KQ.QUESTION_MAP.get(btn.dataset.practiceReadingId);
+          if (!q) return;
+          closeManageModal({ silent: true });
+          if (typeof KQ.startReadingQuiz === "function") {
+            KQ.startReadingQuiz([q], KQ.formatForGrade("📖 ピンポイント{練習|れんしゅう}"), { isPractice: true });
+          }
+        });
+      });
+
       KQ.el.modalBody.querySelectorAll("[data-trace-char]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const ch = btn.dataset.traceChar;
           closeManageModal({ silent: true });
           if (ch && typeof KQ.startTracingMode === "function") KQ.startTracingMode("pick", ch);
         });
+      });
+
+      KQ.el.modalBody.querySelectorAll("[data-zoom-hw-id]").forEach((btn) => {
+        btn.addEventListener("click", () => openHwZoomModal(btn.dataset.zoomHwId));
       });
       return;
     }

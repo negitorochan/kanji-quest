@@ -381,8 +381,47 @@
         chars
       };
     }
-    if (!KQ.QUESTION_MAP.has(raw.questionId)) return null;
-    const q = KQ.QUESTION_MAP.get(raw.questionId);
+    // 旧問題ID再採番等で切り離された手書き記録（他問題と混線させない）
+    if (raw.source === "legacy") {
+      const chars = Array.isArray(raw.chars)
+        ? raw.chars.slice(0, 6).map((c) => {
+            const expected = String(c.expected || "");
+            const fallbackSt = KQ.HW && KQ.HW.getStandardStrokeCount ? KQ.HW.getStandardStrokeCount(expected) : null;
+            const penColor = typeof c.penColor === "string" && c.penColor ? KQ.normalizePenColor(c.penColor) : undefined;
+            const item = {
+              expected,
+              recognized: String(c.recognized || ""),
+              status: String(c.status || "miss"),
+              drawnStrokes: Math.max(0, Math.floor(Number(c.drawnStrokes) || 0)),
+              expectedStrokes: typeof c.expectedStrokes === "number" ? c.expectedStrokes : fallbackSt,
+              ink: Array.isArray(c.ink) ? c.ink.slice(0, 40) : []
+            };
+            if (penColor && penColor !== "ink") item.penColor = penColor;
+            return item;
+          })
+        : [];
+      const drawnKanji = chars.map((c) => c.expected).join("");
+      const kanji = drawnKanji || String(raw.kanji || "");
+      if (!kanji) return null;
+      const grade = Math.max(1, Math.min(6, Math.floor(Number(raw.grade) || KQ.state.studyGrade || 1)));
+      const outcome = raw.outcome === "correct" ? "correct" : raw.outcome === "retry" ? "retry" : (fallbackOutcome || "retry");
+      const createdAt = typeof raw.createdAt === "string" ? raw.createdAt : "";
+      return {
+        id: typeof raw.id === "string" && raw.id ? raw.id : `hw_leg_${Date.now()}_${++KQ.hwLog.seq}`,
+        questionId: typeof raw.questionId === "string" && raw.questionId ? raw.questionId : `legacy_${kanji}`,
+        source: "legacy",
+        grade,
+        kanji,
+        reading: typeof raw.reading === "string" ? raw.reading : "",
+        createdAt,
+        createdAtMs: parseTimestampMs(raw.createdAtMs, createdAt),
+        outcome,
+        strokeWarn: Boolean(raw.strokeWarn),
+        protected: Boolean(raw.protected),
+        mode: raw.mode === "handwriting" ? "handwriting" : "paper",
+        chars
+      };
+    }
     const chars = Array.isArray(raw.chars)
       ? raw.chars.slice(0, 6).map((c) => {
           const expected = String(c.expected || "");
@@ -400,9 +439,52 @@
           return item;
         })
       : [];
+    const drawnKanji = chars.map((c) => c.expected).join("");
     const outcome = raw.outcome === "correct" ? "correct" : raw.outcome === "retry" ? "retry" : (fallbackOutcome || "retry");
     const strokeWarn = Boolean(raw.strokeWarn || (outcome === "correct" && chars.some((c) => c.status === "stroke_mismatch")));
     const createdAt = typeof raw.createdAt === "string" ? raw.createdAt : "";
+    let q = KQ.QUESTION_MAP.get(raw.questionId) || null;
+    // 問題差し替え等で ID と実際に書いた漢字が食い違っている場合は自動再マッピングまたは legacy 切り離し
+    if (!q || (drawnKanji && drawnKanji !== q.kanji)) {
+      const targetKanji = drawnKanji || String(raw.kanji || "");
+      const guessGrade = Number(raw.grade) || (raw.questionId ? KQ.getQuestionGrade(raw.questionId) : KQ.state.studyGrade);
+      const gradePack = KQ.GRADE_PACKS[guessGrade] || null;
+      const pickMatch = (list) => {
+        if (!targetKanji || !Array.isArray(list)) return null;
+        const cands = list.filter((cand) => cand.kanji === targetKanji);
+        if (cands.length === 0) return null;
+        if (raw.reading) {
+          const byRead = cands.find((cand) => cand.reading === raw.reading);
+          if (byRead) return byRead;
+        }
+        return cands[0];
+      };
+      const remappedQ = (gradePack ? pickMatch(gradePack.questions) : null) || pickMatch(KQ.ALL_QUESTIONS);
+      if (remappedQ) {
+        q = remappedQ;
+      } else {
+        if (!targetKanji) return null;
+        const safeGrade = Math.max(1, Math.min(6, Math.floor(guessGrade || KQ.state.studyGrade || 1)));
+        const legacyId = String(raw.questionId || targetKanji).startsWith("legacy_")
+          ? String(raw.questionId || targetKanji)
+          : `legacy_${String(raw.questionId || targetKanji)}`;
+        return {
+          id: typeof raw.id === "string" && raw.id ? raw.id : `hw_leg_${Date.now()}_${++KQ.hwLog.seq}`,
+          questionId: legacyId,
+          source: "legacy",
+          grade: safeGrade,
+          kanji: targetKanji,
+          reading: typeof raw.reading === "string" ? raw.reading : "",
+          createdAt,
+          createdAtMs: parseTimestampMs(raw.createdAtMs, createdAt),
+          outcome,
+          strokeWarn,
+          protected: Boolean(raw.protected),
+          mode: raw.mode === "handwriting" ? "handwriting" : "paper",
+          chars
+        };
+      }
+    }
     return {
       id: typeof raw.id === "string" && raw.id ? raw.id : `hw_${Date.now()}_${++KQ.hwLog.seq}`,
       questionId: q.id,
@@ -751,14 +833,18 @@
 
   function getRecentHandwritingForQuestion(questionId, limit, filterOutcome) {
     const maxN = typeof limit === "number" && limit > 0 ? limit : KQ.HW_INLINE_HISTORY_LIMIT;
+    const q = KQ.QUESTION_MAP.get(questionId) || null;
     const out = [];
     for (let i = 0; i < KQ.hwLog.history.length; i++) {
       const m = KQ.hwLog.history[i];
       if (
+        m.source !== "tracing" &&
+        m.source !== "legacy" &&
         m.questionId === questionId &&
         m.mode === "handwriting" &&
         Array.isArray(m.chars) &&
         m.chars.length > 0 &&
+        (!q || m.chars.map((c) => c.expected).join("") === q.kanji) &&
         (!filterOutcome || m.outcome === filterOutcome)
       ) {
         out.push(m);
@@ -2386,6 +2472,7 @@
     return pack.questions.filter((q) => {
       if (KQ.progress.unlearnedIds.has(q.id)) return false;
       if (course === "review") return KQ.readingProgress.reviewIds.has(q.id);
+      if (!KQ.state.readingIncludeSolved && KQ.readingProgress.solvedIds.has(q.id)) return false;
       if (course === "general") return q.category === "general";
       if (course === "prefecture" || course === "special") return KQ.isSubCourseQuestion(q, pack);
       return true;

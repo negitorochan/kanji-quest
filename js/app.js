@@ -83,7 +83,9 @@
     homePanelReading: document.getElementById("home-panel-reading"),
     homePanelTracing: document.getElementById("home-panel-tracing"),
     tracingModeCards: document.querySelectorAll(".tracing-mode-card"),
+    tracingIncludeSolvedSwitch: document.getElementById("tracing-include-solved-switch"),
     tracingMetaPick: document.getElementById("tracing-meta-pick"),
+    tracingMetaRandom: document.getElementById("tracing-meta-random"),
     tracingMetaWeak: document.getElementById("tracing-meta-weak"),
     tracingMetaGallery: document.getElementById("tracing-meta-gallery"),
     tracingEmptyNotice: document.getElementById("tracing-empty-notice"),
@@ -139,9 +141,18 @@
     freeConfirmModal: document.getElementById("free-confirm-modal"),
     freeConfirmTitle: document.getElementById("free-confirm-title"),
     freeConfirmMsg: document.getElementById("free-confirm-msg"),
+    freeConfirmCloseBtn: document.getElementById("free-confirm-close-btn"),
     freeConfirmSaveBtn: document.getElementById("free-confirm-save-btn"),
     freeConfirmPrimaryBtn: document.getElementById("free-confirm-primary-btn"),
     freeConfirmCancelBtn: document.getElementById("free-confirm-cancel-btn"),
+    freeNameModal: document.getElementById("free-name-modal"),
+    freeNameModalTitle: document.getElementById("free-name-modal-title"),
+    freeNameCloseBtn: document.getElementById("free-name-close-btn"),
+    freeNameInput: document.getElementById("free-name-input"),
+    freeNameLen: document.getElementById("free-name-len"),
+    freeNameKanaPanel: document.getElementById("free-name-kana-panel"),
+    freeNameCancelBtn: document.getElementById("free-name-cancel-btn"),
+    freeNameSubmitBtn: document.getElementById("free-name-submit-btn"),
     freeSceneStage: document.getElementById("free-scene-stage"),
     freeCanvasShell: document.getElementById("free-canvas-shell"),
     freeCanvasBoard: document.getElementById("free-canvas-board"),
@@ -162,14 +173,18 @@
     tracingGalleryGridView: document.getElementById("tracing-gallery-grid-view"),
     tracingGalleryGrid: document.getElementById("tracing-gallery-grid"),
     tracingGalleryZoomView: document.getElementById("tracing-gallery-zoom-view"),
+    tracingArtZoomStage: document.getElementById("tracing-art-zoom-stage"),
     tracingArtZoomImg: document.getElementById("tracing-art-zoom-img"),
     tracingArtZoomTitle: document.getElementById("tracing-art-zoom-title"),
     tracingArtZoomDate: document.getElementById("tracing-art-zoom-date"),
+    tracingArtResumeBtn: document.getElementById("tracing-art-resume-btn"),
+    tracingArtResumeNote: document.getElementById("tracing-art-resume-note"),
     tracingArtDownloadBtn: document.getElementById("tracing-art-download-btn"),
     tracingArtRenameBtn: document.getElementById("tracing-art-rename-btn"),
     tracingArtDeleteBtn: document.getElementById("tracing-art-delete-btn"),
     tracingArtBackBtn: document.getElementById("tracing-art-back-btn"),
     readingModeButtons: document.querySelectorAll(".reading-mode-option"),
+    readingIncludeSolvedSwitch: document.getElementById("reading-include-solved-switch"),
     readingCourseButtons: document.querySelectorAll(".reading-course-option"),
     readingCourseTitleGeneral: document.getElementById("reading-course-title-general"),
     readingCourseTitleSub: document.getElementById("reading-course-title-sub"),
@@ -459,6 +474,17 @@
       else KQ.sfx.modalClose();
       KQ.updateStartDashboard();
     });
+
+    // 読みクイズ用「クリアずみの問題もだす」トグルスイッチ
+    if (KQ.el.readingIncludeSolvedSwitch) {
+      KQ.el.readingIncludeSolvedSwitch.addEventListener("click", () => {
+        KQ.state.readingIncludeSolved = !KQ.state.readingIncludeSolved;
+        KQ.el.readingIncludeSolvedSwitch.blur();
+        if (KQ.state.readingIncludeSolved) KQ.sfx.modalOpen();
+        else KQ.sfx.modalClose();
+        KQ.updateReadingStartUI();
+      });
+    }
 
     // コース選択（書き・読み共通で引き継ぐ。選択後すぐにEnter/Spaceで開始できるようフォーカスを外す）
     KQ.el.courseButtons.forEach((btn) => {
@@ -782,8 +808,10 @@
       });
     }
 
-    // 全画面でドラッグ操作による範囲選択・青反転・画像ドラッグを完全にブロック
+    // 全画面でドラッグ操作による範囲選択・青反転・画像ドラッグを完全にブロック（入力欄は除外）
     document.addEventListener("selectstart", (e) => {
+      const t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
       e.preventDefault();
     });
     document.addEventListener("dragstart", (e) => {
@@ -1047,6 +1075,14 @@
           KQ.closeHwClearChoiceModal();
           return;
         }
+        if (KQ.el.freeNameModal && !KQ.el.freeNameModal.classList.contains("hidden")) {
+          KQ.closeFreeNameModal();
+          return;
+        }
+        if (KQ.el.freeConfirmModal && !KQ.el.freeConfirmModal.classList.contains("hidden")) {
+          KQ.closeFreeConfirmModal();
+          return;
+        }
         if (KQ.el.changelogModal && !KQ.el.changelogModal.classList.contains("hidden")) {
           KQ.closeChangelogModal();
           return;
@@ -1073,6 +1109,8 @@
         }
       }
       if (e.isComposing || e.repeat) return;
+      if (KQ.el.freeNameModal && !KQ.el.freeNameModal.classList.contains("hidden")) return;
+      if (KQ.el.freeConfirmModal && !KQ.el.freeConfirmModal.classList.contains("hidden")) return;
       if (KQ.el.hwClearChoiceModal && !KQ.el.hwClearChoiceModal.classList.contains("hidden")) return;
       if (KQ.el.changelogModal && !KQ.el.changelogModal.classList.contains("hidden")) return;
       if (KQ.el.hwZoomModal && !KQ.el.hwZoomModal.classList.contains("hidden")) return;
@@ -1944,6 +1982,9 @@
     evaluateTracingMatch: KQ.evaluateTracingMatch,
     startTracingMode: KQ.startTracingMode,
     saveFreeArtwork: KQ.saveFreeArtwork,
+    resumeGalleryArtwork: KQ.resumeGalleryArtwork,
+    serializeFreeStrokes: KQ.serializeFreeStrokes,
+    deserializeFreeStrokes: KQ.deserializeFreeStrokes,
     deleteGalleryArtwork: KQ.deleteGalleryArtwork,
     getGallery: () => (KQ.tracingStore ? KQ.tracingStore.gallery.slice() : []),
     getScores: () => (KQ.tracingStore ? { ...KQ.tracingStore.scores } : {})

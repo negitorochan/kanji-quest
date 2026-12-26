@@ -22,7 +22,40 @@
   let freeResizeBound = false;
   let freeResizeTimer = null;
   let currentZoomArtId = null;
+  let currentFreeEditingArtId = null;
+  let currentFreeEditingArtTitle = "";
+  let freeNameCallback = null;
+  let freeNameBuffer = "";
   let tracingBound = false;
+
+  // 50音パネル（作品名入力・変更モーダル共通）
+  const FNAME_KANA_ROWS = (KQ.KANA_PANEL_ROWS && Array.isArray(KQ.KANA_PANEL_ROWS)) ? KQ.KANA_PANEL_ROWS : [
+    ["あ", "い", "う", "え", "お", "は", "ひ", "ふ", "へ", "ほ"],
+    ["か", "き", "く", "け", "こ", "ま", "み", "む", "め", "も"],
+    ["さ", "し", "す", "せ", "そ", "ら", "り", "る", "れ", "ろ"],
+    ["た", "ち", "つ", "て", "と", "や", "ゆ", "よ", "わ", "ん"],
+    ["な", "に", "ぬ", "ね", "の", "ゃ", "ゅ", "ょ", "っ", "を"]
+  ];
+  const FNAME_DAKUTEN_MAP = {
+    か: "が", が: "か", き: "ぎ", ぎ: "き", く: "ぐ", ぐ: "く", け: "げ", げ: "け", こ: "ご", ご: "こ",
+    さ: "ざ", ざ: "さ", し: "じ", じ: "し", す: "ず", ず: "す", せ: "ぜ", ぜ: "せ", そ: "ぞ", ぞ: "そ",
+    た: "だ", だ: "た", ち: "ぢ", ぢ: "ち", つ: "づ", づ: "つ", て: "で", で: "て", と: "ど", ど: "と",
+    は: "ば", ば: "は", ぱ: "ば", ひ: "び", び: "ひ", ぴ: "び", ふ: "ぶ", ぶ: "ふ", ぷ: "ぶ", へ: "べ", べ: "へ", ぺ: "べ", ほ: "ぼ", ぼ: "ほ", ぽ: "ぼ",
+    う: "ゔ", ゔ: "う"
+  };
+  const FNAME_HANDAKUTEN_MAP = {
+    は: "ぱ", ば: "ぱ", ぱ: "は",
+    ひ: "ぴ", び: "ぴ", ぴ: "ひ",
+    ふ: "ぷ", ぶ: "ぷ", ぷ: "ふ",
+    へ: "ぺ", べ: "ぺ", ぺ: "へ",
+    ほ: "ぽ", ぼ: "ぽ", ぽ: "ほ"
+  };
+  const FNAME_SMALL_MAP = {
+    や: "ゃ", ゃ: "や", ゆ: "ゅ", ゅ: "ゆ", よ: "ょ", ょ: "よ",
+    つ: "っ", っ: "つ", づ: "っ",
+    あ: "ぁ", ぁ: "あ", い: "ぃ", ぃ: "い", う: "ぅ", ぅ: "う", え: "ぇ", ぇ: "え", お: "ぉ", ぉ: "お",
+    わ: "ゎ", ゎ: "わ"
+  };
 
   // ---------- 永続化（ベスト一致率スコア＆作品ギャラリー） ----------
   function loadTracingScores() {
@@ -76,15 +109,24 @@
     }
     try {
       window.localStorage.setItem(KQ.TRACING_GALLERY_STORAGE_KEY, JSON.stringify(tracingStore.gallery));
-    } catch (_) {
-      // 容量不足時は古い作品から安全に整理して再保存
-      while (tracingStore.gallery.length > 5) {
-        tracingStore.gallery.pop();
+      return;
+    } catch (_) {}
+    // 容量不足時はまず古い作品の strokesData を間引き、次に古い作品から安全に整理して最新作品を守る
+    for (let i = tracingStore.gallery.length - 1; i >= 1; i--) {
+      if (tracingStore.gallery[i] && tracingStore.gallery[i].strokesData) {
+        delete tracingStore.gallery[i].strokesData;
         try {
           window.localStorage.setItem(KQ.TRACING_GALLERY_STORAGE_KEY, JSON.stringify(tracingStore.gallery));
-          break;
+          return;
         } catch (__) {}
       }
+    }
+    while (tracingStore.gallery.length > 5) {
+      tracingStore.gallery.pop();
+      try {
+        window.localStorage.setItem(KQ.TRACING_GALLERY_STORAGE_KEY, JSON.stringify(tracingStore.gallery));
+        return;
+      } catch (__) {}
     }
   }
 
@@ -596,50 +638,334 @@
     return Boolean(id && (KQ.TRACING_BG_THEMES || []).some((t) => t.id === id));
   }
 
+  // ---------- 自由練習モード：背景リアル描画・ストローク軽量保存/復元・作品保存 ----------
+  function getExportBoardRect(w, h, themeId) {
+    if (themeId === "scroll") {
+      const px = Math.max(18, Math.round(w * 0.085));
+      const top = Math.max(38, Math.round(h * 0.12));
+      const bottom = Math.max(38, Math.round(h * 0.11));
+      return { x: px, y: top, w: Math.max(80, w - px * 2), h: Math.max(80, h - top - bottom) };
+    }
+    if (themeId === "chalkboard") {
+      const px = Math.max(16, Math.round(w * 0.045));
+      const top = Math.max(16, Math.round(h * 0.055));
+      const bottom = Math.max(34, Math.round(h * 0.115));
+      return { x: px, y: top, w: Math.max(80, w - px * 2), h: Math.max(80, h - top - bottom) };
+    }
+    if (themeId === "default") {
+      const pad = Math.max(10, Math.round(Math.min(w, h) * 0.025));
+      return { x: pad, y: pad, w: Math.max(80, w - pad * 2), h: Math.max(80, h - pad * 2) };
+    }
+    if (themeId === "desk") {
+      const px = Math.max(22, Math.round(w * 0.075));
+      const py = Math.max(18, Math.round(h * 0.065));
+      return { x: px, y: py, w: Math.max(80, w - px * 2), h: Math.max(80, h - py * 2) };
+    }
+    const px = Math.max(16, Math.round(w * 0.055));
+    const py = Math.max(16, Math.round(h * 0.055));
+    return { x: px, y: py, w: Math.max(80, w - px * 2), h: Math.max(80, h - py * 2) };
+  }
+
+  function makeSafeLinearGrad(ctx, x0, y0, x1, y1, stops, fallback) {
+    if (typeof ctx.createLinearGradient === "function") {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      if (g && typeof g.addColorStop === "function") {
+        stops.forEach(([pos, col]) => g.addColorStop(pos, col));
+        return g;
+      }
+    }
+    return fallback;
+  }
+
+  function makeSafeRadialGrad(ctx, x0, y0, r0, x1, y1, r1, stops, fallback) {
+    if (typeof ctx.createRadialGradient === "function") {
+      const g = ctx.createRadialGradient(x0, y0, r0, x1, y1, r1);
+      if (g && typeof g.addColorStop === "function") {
+        stops.forEach(([pos, col]) => g.addColorStop(pos, col));
+        return g;
+      }
+    }
+    return fallback;
+  }
+
   function drawBackgroundOnExportCanvas(ctx, w, h, themeId) {
-    const padX = Math.max(12, Math.round(w * 0.04));
-    const padY = Math.max(12, Math.round(h * 0.04));
+    const r = getExportBoardRect(w, h, themeId);
+    const hasStrokeRect = typeof ctx.strokeRect === "function";
+    const hasEllipse = typeof ctx.ellipse === "function";
+
     if (themeId === "shodo") {
-      ctx.fillStyle = "#182232";
+      ctx.fillStyle = makeSafeRadialGrad(ctx, w * 0.5, h * 0.45, w * 0.1, w * 0.5, h * 0.5, Math.max(w, h) * 0.72, [
+        [0, "#25344b"], [0.68, "#162030"], [1, "#0c1320"]
+      ], "#182232");
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "#faf5e6";
-      ctx.fillRect(padX, padY, w - padX * 2, h - padY * 2);
-      // 重厚な鉄製文鎮
-      ctx.fillStyle = "#111827";
-      ctx.fillRect(w * 0.18, padY + 8, w * 0.64, Math.max(10, Math.round(h * 0.025)));
+      ctx.fillStyle = "rgba(0,0,0,0.34)";
+      ctx.fillRect(r.x + 5, r.y + 7, r.w, r.h);
+      ctx.fillStyle = makeSafeLinearGrad(ctx, r.x, r.y, r.x, r.y + r.h, [
+        [0, "#fdfaf0"], [1, "#f4ecd4"]
+      ], "#faf5e6");
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      if (hasStrokeRect) {
+        ctx.strokeStyle = "#d9cbb0";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+      }
+      const bw = Math.round(r.w * 0.66);
+      const bh = Math.max(12, Math.round(r.h * 0.032));
+      const bx = Math.round(r.x + (r.w - bw) / 2);
+      const by = Math.round(r.y + Math.max(8, r.h * 0.022));
+      ctx.fillStyle = "rgba(0,0,0,0.32)";
+      ctx.fillRect(bx + 2, by + 4, bw, bh);
+      ctx.fillStyle = makeSafeLinearGrad(ctx, bx, by, bx, by + bh, [
+        [0, "#526072"], [0.45, "#242c37"], [1, "#0e131b"]
+      ], "#18202c");
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fillRect(bx + 4, by + 2, bw - 8, Math.max(2, Math.round(bh * 0.2)));
+      const kw = Math.round(bh * 1.15);
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(Math.round(bx + bw * 0.5 - kw * 0.5), by - 3, kw, Math.round(bh * 0.55));
     } else if (themeId === "scroll") {
-      ctx.fillStyle = "#8c6d3f";
+      ctx.fillStyle = makeSafeLinearGrad(ctx, 0, 0, 0, h, [
+        [0, "#e2d6c0"], [0.6, "#c8b698"], [1, "#b19d7d"]
+      ], "#cdbca0");
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "#c9a66b";
-      ctx.fillRect(0, 0, w, padY + 12);
-      ctx.fillRect(0, h - padY - 14, w, padY + 14);
-      ctx.fillStyle = "#fdf8ea";
-      ctx.fillRect(padX, padY + 12, w - padX * 2, h - padY * 2 - 26);
-      ctx.strokeStyle = "#d4af37";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(padX, padY + 12, w - padX * 2, h - padY * 2 - 26);
+      const nailX = w * 0.5;
+      const nailY = Math.max(8, Math.round(h * 0.022));
+      const rodY = Math.round(r.y - Math.max(26, h * 0.055));
+      ctx.save();
+      ctx.strokeStyle = "#8f6b29";
+      ctx.lineWidth = Math.max(2, Math.round(w * 0.008));
+      ctx.beginPath();
+      ctx.moveTo(w * 0.26, rodY);
+      ctx.lineTo(nailX, nailY);
+      ctx.lineTo(w * 0.74, rodY);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = "#1f2937";
+      ctx.beginPath();
+      ctx.arc(nailX, nailY, Math.max(3, Math.round(w * 0.012)), 0, Math.PI * 2);
+      ctx.fill();
+      const mx = Math.max(10, Math.round(w * 0.04));
+      const mt = rodY + 4;
+      const mb = Math.round(r.y + r.h + Math.max(22, h * 0.045));
+      ctx.fillStyle = "rgba(42,28,10,0.34)";
+      ctx.fillRect(mx + 5, mt + 7, w - mx * 2, mb - mt);
+      ctx.fillStyle = makeSafeLinearGrad(ctx, mx, mt, mx, mb, [
+        [0, "#a6854c"], [1, "#7a5e30"]
+      ], "#8c6d3f");
+      ctx.fillRect(mx, mt, w - mx * 2, mb - mt);
+      if (hasStrokeRect) {
+        ctx.strokeStyle = "#c8a45c";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(mx + 2, mt + 2, w - mx * 2 - 4, mb - mt - 4);
+      }
+      ctx.fillStyle = makeSafeLinearGrad(ctx, mx, rodY - 4, mx, rodY + 8, [
+        [0, "#7a582e"], [1, "#3d2812"]
+      ], "#4b3319");
+      ctx.fillRect(mx - 4, rodY - 4, w - mx * 2 + 8, 11);
+      const fw = Math.max(8, Math.round(w * 0.042));
+      const fh = Math.max(20, Math.round(h * 0.068));
+      ctx.fillStyle = "#b89143";
+      ctx.fillRect(Math.round(mx + (w - mx * 2) * 0.16), rodY + 5, fw, fh);
+      ctx.fillRect(Math.round(mx + (w - mx * 2) * 0.84 - fw), rodY + 5, fw, fh);
+      ctx.fillStyle = makeSafeLinearGrad(ctx, r.x, r.y, r.x, r.y + r.h, [
+        [0, "#fdf8ec"], [1, "#f4ead0"]
+      ], "#fdf8ea");
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      if (hasStrokeRect) {
+        ctx.strokeStyle = "#d4af37";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+      }
+      const jikuH = Math.max(11, Math.round(h * 0.025));
+      ctx.fillStyle = makeSafeLinearGrad(ctx, 0, mb - 4, 0, mb - 4 + jikuH, [
+        [0, "#6e4e27"], [1, "#2a1b0c"]
+      ], "#4b3319");
+      ctx.fillRect(mx - 2, mb - 4, w - mx * 2 + 4, jikuH);
+      ctx.fillStyle = "#f4ebd4";
+      const capW = Math.max(9, Math.round(w * 0.036));
+      ctx.fillRect(mx - capW, mb - 6, capW, jikuH + 4);
+      ctx.fillRect(w - mx, mb - 6, capW, jikuH + 4);
     } else if (themeId === "desk") {
-      ctx.fillStyle = "#ad8050";
+      ctx.fillStyle = makeSafeLinearGrad(ctx, 0, 0, 0, h, [
+        [0, "#bd9160"], [1, "#9b6f41"]
+      ], "#ad8050");
       ctx.fillRect(0, 0, w, h);
+      const plankStep = Math.max(28, Math.round(w / 10));
+      for (let px = plankStep; px < w; px += plankStep) {
+        ctx.fillStyle = "rgba(82,52,24,0.22)";
+        ctx.fillRect(px, 0, 2, h);
+      }
+      ctx.fillStyle = "rgba(44,24,8,0.32)";
+      ctx.fillRect(r.x + 6, r.y + 7, r.w, r.h);
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(padX, padY, w - padX * 2, h - padY * 2);
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      if (hasStrokeRect) {
+        ctx.strokeStyle = "#e6e0d2";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+      }
+      const cx = w - Math.max(20, Math.round(r.x * 0.56));
+      const cy = Math.max(26, Math.round(h * 0.14));
+      const cr = Math.max(12, Math.round(Math.min(w, h) * 0.055));
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath();
+      ctx.arc(cx + 3, cy + 4, cr * 1.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#3e2723";
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(Math.max(8, Math.round(r.x * 0.35)), Math.round(h * 0.28), Math.max(5, Math.round(w * 0.012)), Math.round(h * 0.44));
+      ctx.fillStyle = "#e5b887";
+      ctx.fillRect(Math.max(8, Math.round(r.x * 0.35)), Math.round(h * 0.25), Math.max(5, Math.round(w * 0.012)), Math.round(h * 0.03));
     } else if (themeId === "chalkboard") {
-      ctx.fillStyle = "#7c4d25";
+      ctx.fillStyle = "#dfd6c5";
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "#1b4332";
-      ctx.fillRect(padX, padY, w - padX * 2, h - padY * 2);
+      const fx = Math.max(8, r.x - 10);
+      const fy = Math.max(8, r.y - 10);
+      const fw = w - fx * 2;
+      const fh = r.h + 26;
+      ctx.fillStyle = "rgba(0,0,0,0.26)";
+      ctx.fillRect(fx + 4, fy + 6, fw, fh);
+      ctx.fillStyle = makeSafeLinearGrad(ctx, fx, fy, fx, fy + fh, [
+        [0, "#9a6737"], [1, "#6c421e"]
+      ], "#7c4d25");
+      ctx.fillRect(fx, fy, fw, fh);
+      ctx.fillStyle = makeSafeRadialGrad(ctx, w * 0.35, h * 0.35, w * 0.06, w * 0.5, h * 0.48, w * 0.65, [
+        [0, "#245440"], [0.65, "#1a4231"], [1, "#143426"]
+      ], "#1b4332");
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      if (hasEllipse) {
+        ctx.save();
+        ctx.fillStyle = "rgba(255,255,255,0.05)";
+        ctx.beginPath();
+        ctx.ellipse(r.x + r.w * 0.3, r.y + r.h * 0.35, r.w * 0.22, r.h * 0.16, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(r.x + r.w * 0.72, r.y + r.h * 0.68, r.w * 0.24, r.h * 0.14, 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      const ty = r.y + r.h + 4;
+      const th = Math.max(14, Math.round(h * 0.048));
+      ctx.fillStyle = "#5c3616";
+      ctx.fillRect(fx - 4, ty, fw + 8, th);
+      ctx.fillStyle = "#d97706";
+      ctx.fillRect(Math.round(w * 0.26), ty - 5, Math.max(28, Math.round(w * 0.09)), Math.max(9, Math.round(th * 0.62)));
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(Math.round(w * 0.56), ty + 2, Math.max(18, Math.round(w * 0.06)), 4);
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(Math.round(w * 0.64), ty + 2, Math.max(18, Math.round(w * 0.055)), 4);
+      ctx.fillStyle = "#fbcfe8";
+      ctx.fillRect(Math.round(w * 0.71), ty + 2, Math.max(16, Math.round(w * 0.05)), 4);
     } else if (themeId === "paper") {
-      ctx.fillStyle = "#f2e3c8";
+      ctx.fillStyle = "#f4e5cb";
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "#fffef9";
-      ctx.fillRect(padX, padY, w - padX * 2, h - padY * 2);
+      const lineStep = Math.max(26, Math.round(h / 10));
+      for (let ly = lineStep; ly < h; ly += lineStep) {
+        ctx.fillStyle = "rgba(180,145,100,0.22)";
+        ctx.fillRect(0, ly, w, 2);
+      }
+      ctx.fillStyle = "rgba(92,72,42,0.18)";
+      ctx.fillRect(r.x + 4, r.y + 5, r.w, r.h);
+      ctx.fillStyle = makeSafeRadialGrad(ctx, w * 0.5, h * 0.45, w * 0.1, w * 0.5, h * 0.5, w * 0.7, [
+        [0, "#fffef9"], [1, "#f6f0e1"]
+      ], "#fffef9");
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      const drawTape = (tx, ty, angle, col) => {
+        ctx.save();
+        if (typeof ctx.translate === "function") ctx.translate(tx, ty);
+        if (typeof ctx.rotate === "function") ctx.rotate(angle);
+        ctx.fillStyle = col;
+        ctx.fillRect(-20, -6, 40, 12);
+        ctx.restore();
+      };
+      drawTape(r.x + 6, r.y + 4, -0.6, "rgba(252,165,165,0.82)");
+      drawTape(r.x + r.w - 6, r.y + 4, 0.6, "rgba(253,230,138,0.85)");
+      drawTape(r.x + 6, r.y + r.h - 4, 0.6, "rgba(147,197,253,0.82)");
+      drawTape(r.x + r.w - 6, r.y + r.h - 4, -0.6, "rgba(134,239,172,0.82)");
     } else {
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = "#e8edf3";
       ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      if (hasStrokeRect) {
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+      }
     }
   }
 
-  function saveFreeArtwork(customTitle) {
+  // 「続きを書く」用：自由描画ストローク列を 0..1000 正規化整数＆間引き圧縮して保存
+  function serializeFreeStrokes(strokes, logicalW, logicalH) {
+    const w = Math.max(1, Math.round(Number(logicalW) || 320));
+    const h = Math.max(1, Math.round(Number(logicalH) || 240));
+    const src = Array.isArray(strokes) ? strokes : [];
+    const maxStrokes = 240;
+    const maxPtsPerStroke = 64;
+    const packed = [];
+    for (let i = 0; i < Math.min(src.length, maxStrokes); i++) {
+      const s = src[i];
+      if (!Array.isArray(s) || s.length === 0) continue;
+      const picked = [];
+      if (s.length <= maxPtsPerStroke) {
+        for (let j = 0; j < s.length; j++) picked.push(s[j]);
+      } else {
+        for (let k = 0; k < maxPtsPerStroke; k++) {
+          const idx = Math.round((k * (s.length - 1)) / (maxPtsPerStroke - 1));
+          picked.push(s[idx]);
+        }
+      }
+      const t0 = picked[0].t || 0;
+      const pts = picked.map((p) => [
+        Math.max(0, Math.min(1000, Math.round((p.x / w) * 1000))),
+        Math.max(0, Math.min(1000, Math.round((p.y / h) * 1000))),
+        Math.max(0, Math.round((p.t || 0) - t0))
+      ]);
+      const obj = {
+        ps: s._penStyle || "pen",
+        pc: s._penColor || "ink",
+        ws: typeof s._widthScale === "number" ? Math.round(s._widthScale * 100) / 100 : 1,
+        pts
+      };
+      if (typeof s._dwellMs === "number" && s._dwellMs > 0) {
+        obj.dw = Math.round(s._dwellMs);
+      }
+      packed.push(obj);
+    }
+    return { w, h, s: packed };
+  }
+
+  // 保存済み strokesData を現在のボードサイズへ比例復元
+  function deserializeFreeStrokes(strokesData, targetW, targetH) {
+    if (!strokesData || !Array.isArray(strokesData.s)) return [];
+    const tw = Math.max(1, Number(targetW) || strokesData.w || 320);
+    const th = Math.max(1, Number(targetH) || strokesData.h || 240);
+    return strokesData.s.map((item) => {
+      const pts = Array.isArray(item.pts) ? item.pts : [];
+      const arr = pts.map(([nx, ny, dt]) => ({
+        x: (nx / 1000) * tw,
+        y: (ny / 1000) * th,
+        t: Number(dt) || 0,
+        p: 0.5,
+        hasPressure: false
+      }));
+      if (item.ps) arr._penStyle = item.ps;
+      if (item.pc) arr._penColor = item.pc;
+      if (typeof item.ws === "number") arr._widthScale = item.ws;
+      if (typeof item.dw === "number") arr._dwellMs = item.dw;
+      return arr;
+    }).filter((s) => s.length > 0);
+  }
+
+  function saveFreeArtwork(customTitle, opts) {
     if (!tracingPad || !tracingPad.hasInk()) return { ok: false, reason: "empty" };
     const defaultTitle = KQ.formatForGrade(`さくひん ${tracingStore.gallery.length + 1}`);
     const title = String(customTitle || "").trim() || defaultTitle;
@@ -658,16 +984,11 @@
         out.height = outH;
         const oCtx = out.getContext("2d");
         drawBackgroundOnExportCanvas(oCtx, outW, outH, themeId);
-        const padX = Math.max(12, Math.round(outW * 0.04));
-        const padY = Math.max(12, Math.round(outH * 0.04));
-        const drawX = padX;
-        const drawY = themeId === "scroll" ? padY + 12 : padY;
-        const drawW = themeId === "default" ? outW : outW - padX * 2;
-        const drawH = themeId === "scroll" ? outH - padY * 2 - 26 : (themeId === "default" ? outH : outH - padY * 2);
+        const r = getExportBoardRect(outW, outH, themeId);
         if (typeof tracingPad.renderToContext === "function") {
           oCtx.save();
-          if (typeof oCtx.translate === "function") oCtx.translate(themeId === "default" ? 0 : drawX, themeId === "default" ? 0 : drawY);
-          tracingPad.renderToContext(oCtx, drawW, drawH);
+          if (typeof oCtx.translate === "function") oCtx.translate(r.x, r.y);
+          tracingPad.renderToContext(oCtx, r.w, r.h);
           oCtx.restore();
         }
         dataUrl = typeof out.toDataURL === "function" ? out.toDataURL("image/png") : "";
@@ -677,16 +998,40 @@
       dataUrl = tracingPad.toDataURL();
     }
 
+    const padW = typeof tracingPad.getLogicalWidth === "function" ? tracingPad.getLogicalWidth() : tracingPad.getLogicalSize();
+    const padH = typeof tracingPad.getLogicalHeight === "function" ? tracingPad.getLogicalHeight() : tracingPad.getLogicalSize();
+    const strokesData = serializeFreeStrokes(tracingPad.getStrokes(), padW, padH);
+
     const nowMs = Date.now();
-    const item = {
-      id: `art_${nowMs}_${++tracingStore.seq}`,
-      title,
-      bgTheme: themeId,
-      dataUrl,
-      createdAt: KQ.formatDateTime(new Date(nowMs)),
-      createdAtMs: nowMs
-    };
-    tracingStore.gallery.unshift(item);
+    const overwriteId = opts && opts.overwriteArtId ? opts.overwriteArtId : null;
+    const existingIdx = overwriteId ? tracingStore.gallery.findIndex((x) => x.id === overwriteId) : -1;
+    let item;
+    if (existingIdx >= 0) {
+      item = {
+        ...tracingStore.gallery[existingIdx],
+        title,
+        bgTheme: themeId,
+        dataUrl,
+        strokesData,
+        createdAt: KQ.formatDateTime(new Date(nowMs)),
+        createdAtMs: nowMs
+      };
+      tracingStore.gallery.splice(existingIdx, 1);
+      tracingStore.gallery.unshift(item);
+    } else {
+      item = {
+        id: `art_${nowMs}_${++tracingStore.seq}`,
+        title,
+        bgTheme: themeId,
+        dataUrl,
+        strokesData,
+        createdAt: KQ.formatDateTime(new Date(nowMs)),
+        createdAtMs: nowMs
+      };
+      tracingStore.gallery.unshift(item);
+    }
+    currentFreeEditingArtId = item.id;
+    currentFreeEditingArtTitle = item.title;
     saveTracingGallery();
     freeDirty = false;
     updateTracingStartUI();
@@ -818,7 +1163,7 @@
       KQ.el.freeConfirmPrimaryBtn.classList.toggle("is-danger-outline", isClear);
       KQ.el.freeConfirmPrimaryBtn.textContent = isClear
         ? KQ.formatForGrade("🗑️ {全部|ぜんぶ}けす")
-        : KQ.formatForGrade("そのまま もどる");
+        : KQ.formatForGrade("ほぞんしないで もどる");
     }
     modal.classList.remove("hidden");
     if (KQ.sfx && typeof KQ.sfx.modalOpen === "function") KQ.sfx.modalOpen();
@@ -828,6 +1173,114 @@
     pendingFreeConfirmAction = null;
     if (KQ.el.freeConfirmModal) KQ.el.freeConfirmModal.classList.add("hidden");
     if (!(opts && opts.silent) && KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
+  }
+
+  // ---------- 自由練習：50音パネルで作品名入力・変更モーダル ----------
+  function renderFreeNameKanaPanel() {
+    const panel = KQ.el.freeNameKanaPanel;
+    if (!panel || panel.dataset.built === "1") return;
+    const html = [];
+    for (let r = 0; r < FNAME_KANA_ROWS.length; r++) {
+      const row = FNAME_KANA_ROWS[r];
+      for (let c = 0; c < row.length; c++) {
+        const ch = row[c];
+        html.push(`<button type="button" class="fname-key-btn" data-fname-char="${KQ.escapeHtml(ch)}">${KQ.escapeHtml(ch)}</button>`);
+        if (c === 4) html.push(`<span class="kana-col-gap" aria-hidden="true"></span>`);
+      }
+    }
+    panel.innerHTML = html.join("");
+    panel.dataset.built = "1";
+    panel.querySelectorAll("[data-fname-char]").forEach((btn) => {
+      btn.addEventListener("click", () => appendFreeNameChar(btn.dataset.fnameChar));
+    });
+  }
+
+  function syncFreeNameDisplay() {
+    if (KQ.el.freeNameInput) {
+      const val = freeNameBuffer || "";
+      KQ.el.freeNameInput.value = val;
+      if (val.length === 0) {
+        KQ.el.freeNameInput.classList.add("is-empty");
+        KQ.el.freeNameInput.textContent = "なまえを いれてね";
+      } else {
+        KQ.el.freeNameInput.classList.remove("is-empty");
+        KQ.el.freeNameInput.textContent = val;
+      }
+    }
+    if (KQ.el.freeNameLen) {
+      KQ.el.freeNameLen.textContent = `${(freeNameBuffer || "").length}/20`;
+    }
+  }
+
+  function openFreeNameModal(opts) {
+    const modal = KQ.el.freeNameModal;
+    if (!modal) return;
+    renderFreeNameKanaPanel();
+    const title = (opts && opts.title) || KQ.formatForGrade("💾 さくひんの なまえを つけよう");
+    const initial = opts && typeof opts.initial === "string" ? opts.initial : "";
+    freeNameCallback = opts && typeof opts.onSubmit === "function" ? opts.onSubmit : null;
+    freeNameBuffer = initial.slice(0, 20);
+    if (KQ.el.freeNameModalTitle) KQ.el.freeNameModalTitle.textContent = title;
+    syncFreeNameDisplay();
+    modal.classList.remove("hidden");
+    if (KQ.sfx && typeof KQ.sfx.modalOpen === "function") KQ.sfx.modalOpen();
+  }
+
+  function closeFreeNameModal(opts) {
+    freeNameCallback = null;
+    if (KQ.el.freeNameModal) KQ.el.freeNameModal.classList.add("hidden");
+    if (!(opts && opts.silent) && KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
+  }
+
+  function appendFreeNameChar(ch) {
+    if (!ch || freeNameBuffer.length >= 20) return;
+    freeNameBuffer = (freeNameBuffer + ch).slice(0, 20);
+    syncFreeNameDisplay();
+    if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
+  }
+
+  function transformFreeNameChar(action) {
+    if (!freeNameBuffer) return;
+    const last = freeNameBuffer[freeNameBuffer.length - 1];
+    let next = null;
+    if (action === "dakuten") next = FNAME_DAKUTEN_MAP[last] || null;
+    else if (action === "handakuten") next = FNAME_HANDAKUTEN_MAP[last] || null;
+    else if (action === "small") next = FNAME_SMALL_MAP[last] || null;
+    if (!next) return;
+    freeNameBuffer = freeNameBuffer.slice(0, -1) + next;
+    syncFreeNameDisplay();
+    if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
+  }
+
+  function backspaceFreeNameChar() {
+    if (!freeNameBuffer) return;
+    freeNameBuffer = freeNameBuffer.slice(0, -1);
+    syncFreeNameDisplay();
+    if (KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
+  }
+
+  function clearFreeNameInput() {
+    if (!freeNameBuffer) return;
+    freeNameBuffer = "";
+    syncFreeNameDisplay();
+    if (KQ.sfx && typeof KQ.sfx.modalClose === "function") KQ.sfx.modalClose();
+  }
+
+  function submitFreeNameModal() {
+    const cb = freeNameCallback;
+    const val = String(freeNameBuffer || "").trim();
+    closeFreeNameModal({ silent: true });
+    if (cb) cb(val);
+    return val;
+  }
+
+  function showFreeSaveToast(msg) {
+    if (!KQ.el.freeSaveMsg) return;
+    KQ.el.freeSaveMsg.textContent = msg;
+    KQ.el.freeSaveMsg.classList.remove("hidden");
+    setTimeout(() => {
+      if (KQ.el.freeSaveMsg) KQ.el.freeSaveMsg.classList.add("hidden");
+    }, 3000);
   }
 
   function executeFreeNavigation(target) {
@@ -858,23 +1311,26 @@
   function executeFreeConfirmSaveAndLeave() {
     const target = pendingFreeConfirmAction;
     if (target !== "home" && target !== "picker") return;
+    closeFreeConfirmModal({ silent: true });
     if (!tracingPad || !tracingPad.hasInk()) {
-      closeFreeConfirmModal({ silent: true });
       executeFreeNavigation(target);
       return;
     }
-    const entered = window.prompt("さくひんの なまえを いれてね：", `さくひん ${tracingStore.gallery.length + 1}`);
-    if (entered === null) {
-      closeFreeConfirmModal({ silent: true });
-      return;
-    }
-    const res = saveFreeArtwork(entered);
-    if (res.ok) {
-      freeDirty = false;
-      closeFreeConfirmModal({ silent: true });
-      if (KQ.sfx && typeof KQ.sfx.correct === "function") KQ.sfx.correct(1);
-      executeFreeNavigation(target);
-    }
+    const initialName = currentFreeEditingArtTitle || `さくひん ${tracingStore.gallery.length + 1}`;
+    openFreeNameModal({
+      title: KQ.formatForGrade("💾 さくひんの なまえを つけよう"),
+      initial: initialName,
+      onSubmit(enteredName) {
+        const finalName = enteredName || initialName;
+        const overwriteArtId = (currentFreeEditingArtId && finalName === currentFreeEditingArtTitle) ? currentFreeEditingArtId : null;
+        const res = saveFreeArtwork(finalName, { overwriteArtId });
+        if (res.ok) {
+          freeDirty = false;
+          if (KQ.sfx && typeof KQ.sfx.correct === "function") KQ.sfx.correct(1);
+          executeFreeNavigation(target);
+        }
+      }
+    });
   }
 
   function executeFreeConfirmPrimary() {
@@ -1250,14 +1706,16 @@
       const weak = getWeakKanjiListForActiveGrade();
       if (weak.length > 0) baseList = weak;
     }
-    // 未クリア字（未挑戦または75%未満）を優先して選出
-    const uncleared = baseList.filter((c) => !isTracingCharCleared(c));
-    if (uncleared.length > 0) {
-      const others = uncleared.filter((c) => c !== KQ.state.tracingChar);
-      const pool = others.length > 0 ? others : uncleared;
-      return pool[Math.floor(Math.random() * pool.length)];
+    // 「クリアずみの問題もだす」OFF時は未クリア字（未挑戦または75%未満）を優先
+    if (!KQ.state.tracingIncludeSolved) {
+      const uncleared = baseList.filter((c) => !isTracingCharCleared(c));
+      if (uncleared.length > 0) {
+        const others = uncleared.filter((c) => c !== KQ.state.tracingChar);
+        const pool = others.length > 0 ? others : uncleared;
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
     }
-    // 全字クリア済みの場合は現在の文字以外からランダム選出
+    // ON時または全字クリア済みの場合は現在の文字以外からランダム選出
     const pool = baseList.length > 1 ? baseList.filter((c) => c !== KQ.state.tracingChar) : baseList;
     return pool[Math.floor(Math.random() * pool.length)];
   }
@@ -1273,8 +1731,11 @@
     KQ.state.tracingSubMode = "free";
     KQ.state.tracingFreeStep = "picker";
     KQ.state.tracingChar = "";
+    currentFreeEditingArtId = null;
+    currentFreeEditingArtTitle = "";
     freeDirty = false;
     closeFreeConfirmModal({ silent: true });
+    closeFreeNameModal({ silent: true });
     unbindFreeResizeListener();
     destroyTracingPad();
     if (document && document.body) document.body.dataset.learningMode = "tracing";
@@ -1289,8 +1750,12 @@
     KQ.state.tracingBgTheme = meta.id;
     KQ.state.tracingFreeStep = "canvas";
     KQ.state.tracingChar = "";
+    const editingArt = opts && opts.editingArt ? opts.editingArt : null;
+    currentFreeEditingArtId = editingArt ? editingArt.id : null;
+    currentFreeEditingArtTitle = editingArt ? editingArt.title : "";
     freeDirty = false;
     closeFreeConfirmModal({ silent: true });
+    closeFreeNameModal({ silent: true });
     // テーマに応じた初期筆タイプ＆色（黒板はチョーク専用に強制固定）
     KQ.state.tracingFreePenStyle = meta.chalkOnly ? "chalk" : (meta.defaultPenStyle || "pen");
     KQ.state.tracingFreeColor = meta.defaultColor || (meta.chalkOnly ? "white" : "ink");
@@ -1305,6 +1770,33 @@
     setupTracingPad();
     bindFreeResizeListener();
     ensureTracingStudySession();
+  }
+
+  // 保存済み作品をその背景とストロークのまま復元して続きから描く
+  function resumeGalleryArtwork(artId) {
+    const art = tracingStore.gallery.find((x) => x.id === artId);
+    if (!art || !art.strokesData || !Array.isArray(art.strokesData.s)) return false;
+    closeTracingGalleryModal({ silent: true });
+    openFreeCanvas(art.bgTheme || "default", { silent: true, editingArt: art });
+    const applyRestore = () => {
+      if (!tracingPad || typeof tracingPad.setStrokes !== "function") return;
+      const pw = typeof tracingPad.getLogicalWidth === "function" ? tracingPad.getLogicalWidth() : tracingPad.getLogicalSize();
+      const ph = typeof tracingPad.getLogicalHeight === "function" ? tracingPad.getLogicalHeight() : tracingPad.getLogicalSize();
+      const restored = deserializeFreeStrokes(art.strokesData, pw, ph);
+      tracingPad.setStrokes(restored);
+      freeDirty = false;
+      syncFreeToolbarUI();
+    };
+    applyRestore();
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        fitFreeCanvasBoard();
+        applyRestore();
+      });
+    }
+    if (KQ.sfx && typeof KQ.sfx.start === "function") KQ.sfx.start();
+    showFreeSaveToast(KQ.formatForGrade(`🎨 「${art.title}」の つづきを {書|か}けるよ！`));
+    return true;
   }
 
   function startTracingMode(subMode, specificCharOrTheme, opts) {
@@ -1334,6 +1826,15 @@
         return;
       }
     }
+    if (mode === "random" && !specificCharOrTheme && !KQ.state.tracingIncludeSolved) {
+      const pack = KQ.getActiveGradePack();
+      const unclearedCount = pack.kanjiList.filter((ch) => !isTracingCharCleared(ch)).length;
+      if (unclearedCount === 0) {
+        updateTracingStartUI();
+        if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
+        return;
+      }
+    }
     KQ.state.tracingChar = specificCharOrTheme || pickRandomCharForTracing();
 
     unbindFreeResizeListener();
@@ -1351,6 +1852,7 @@
   function cleanupTracingScreen() {
     if (typeof KQ.stopStudySession === "function") KQ.stopStudySession();
     closeFreeConfirmModal({ silent: true });
+    closeFreeNameModal({ silent: true });
     unbindFreeResizeListener();
     if (typeof document !== "undefined" && document.body && document.body.classList) {
       document.body.classList.remove("is-free-fullscreen");
@@ -1363,6 +1865,13 @@
     const pack = KQ.getActiveGradePack();
     const weakCount = getWeakKanjiListForActiveGrade().length;
     const artCount = tracingStore.gallery.length;
+    const includeSolved = Boolean(KQ.state.tracingIncludeSolved);
+    const unclearedCount = pack.kanjiList.filter((ch) => !isTracingCharCleared(ch)).length;
+
+    if (KQ.el.tracingIncludeSolvedSwitch) {
+      KQ.el.tracingIncludeSolvedSwitch.classList.toggle("is-on", includeSolved);
+      KQ.el.tracingIncludeSolvedSwitch.setAttribute("aria-checked", String(includeSolved));
+    }
     if (KQ.el.tracingModeCards) {
       KQ.el.tracingModeCards.forEach((b) => {
         const active = b.dataset.tracingSubmode === KQ.state.tracingSubMode;
@@ -1373,14 +1882,32 @@
     if (KQ.el.tracingMetaPick) {
       KQ.el.tracingMetaPick.textContent = KQ.formatForGrade(`{小|しょう}${pack.grade}・{全|ぜん}${pack.kanjiList.length}{字|じ}`);
     }
+    if (KQ.el.tracingMetaRandom) {
+      KQ.el.tracingMetaRandom.textContent = includeSolved
+        ? KQ.formatForGrade(`{全|ぜん}${pack.kanjiList.length}{字|じ}`)
+        : KQ.formatForGrade(`のこり ${unclearedCount}{字|じ}`);
+    }
     if (KQ.el.tracingMetaWeak) {
       KQ.el.tracingMetaWeak.textContent = KQ.formatForGrade(`${weakCount}{字|じ}`);
     }
     if (KQ.el.tracingMetaGallery) {
       KQ.el.tracingMetaGallery.textContent = `${artCount}こ`;
     }
-    if (KQ.el.tracingEmptyNotice && KQ.state.tracingSubMode !== "weak") {
-      KQ.el.tracingEmptyNotice.classList.add("hidden");
+    const allRandomClearedBlocked = KQ.state.tracingSubMode === "random" && !includeSolved && unclearedCount === 0;
+    const weakEmptyBlocked = KQ.state.tracingSubMode === "weak" && weakCount === 0;
+    if (KQ.el.tracingEmptyNotice) {
+      if (allRandomClearedBlocked) {
+        KQ.el.tracingEmptyNotice.textContent = KQ.formatForGrade("すべてクリアずみだよ！「クリア{済|ず}みの{問題|もんだい}もだす」をONにすると、もういちどちょうせんできるよ！");
+        KQ.el.tracingEmptyNotice.classList.remove("hidden");
+      } else if (weakEmptyBlocked) {
+        KQ.el.tracingEmptyNotice.textContent = KQ.formatForGrade("いま「にがて」な{漢字|かんじ}はありません！ほかのモードをえらんでね。");
+        KQ.el.tracingEmptyNotice.classList.remove("hidden");
+      } else {
+        KQ.el.tracingEmptyNotice.classList.add("hidden");
+      }
+    }
+    if (KQ.el.tracingStartBtn) {
+      KQ.el.tracingStartBtn.disabled = allRandomClearedBlocked || weakEmptyBlocked;
     }
     if (KQ.el.tracingStartBtnLabel) {
       const lbl = KQ.state.tracingSubMode === "pick"
@@ -1452,9 +1979,13 @@
     currentZoomArtId = art.id;
     if (KQ.el.tracingGalleryGridView) KQ.el.tracingGalleryGridView.classList.add("hidden");
     if (KQ.el.tracingGalleryZoomView) KQ.el.tracingGalleryZoomView.classList.remove("hidden");
+    if (KQ.el.tracingArtZoomStage) KQ.el.tracingArtZoomStage.dataset.bgTheme = art.bgTheme || "default";
     if (KQ.el.tracingArtZoomImg) KQ.el.tracingArtZoomImg.src = art.dataUrl;
     if (KQ.el.tracingArtZoomTitle) KQ.el.tracingArtZoomTitle.textContent = art.title;
     if (KQ.el.tracingArtZoomDate) KQ.el.tracingArtZoomDate.textContent = art.createdAt || "";
+    const hasStrokes = Boolean(art.strokesData && Array.isArray(art.strokesData.s));
+    if (KQ.el.tracingArtResumeBtn) KQ.el.tracingArtResumeBtn.disabled = !hasStrokes;
+    if (KQ.el.tracingArtResumeNote) KQ.el.tracingArtResumeNote.classList.toggle("hidden", hasStrokes);
     if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
   }
 
@@ -1494,6 +2025,14 @@
     if (tracingBound) return;
     tracingBound = true;
 
+    if (KQ.el.tracingIncludeSolvedSwitch) {
+      KQ.el.tracingIncludeSolvedSwitch.addEventListener("click", () => {
+        KQ.state.tracingIncludeSolved = !KQ.state.tracingIncludeSolved;
+        if (KQ.sfx) (KQ.state.tracingIncludeSolved ? KQ.sfx.modalOpen() : KQ.sfx.modalClose());
+        updateTracingStartUI();
+        KQ.el.tracingIncludeSolvedSwitch.blur();
+      });
+    }
     if (KQ.el.tracingModeCards) {
       KQ.el.tracingModeCards.forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -1637,6 +2176,9 @@
     if (KQ.el.freeConfirmPrimaryBtn) {
       KQ.el.freeConfirmPrimaryBtn.addEventListener("click", executeFreeConfirmPrimary);
     }
+    if (KQ.el.freeConfirmCloseBtn) {
+      KQ.el.freeConfirmCloseBtn.addEventListener("click", () => closeFreeConfirmModal());
+    }
     if (KQ.el.freeConfirmCancelBtn) {
       KQ.el.freeConfirmCancelBtn.addEventListener("click", () => closeFreeConfirmModal());
     }
@@ -1644,6 +2186,32 @@
       KQ.el.freeConfirmModal.addEventListener("click", (e) => {
         if (e.target === KQ.el.freeConfirmModal) closeFreeConfirmModal();
       });
+    }
+    // 50音パネル作品名入力モーダル
+    if (KQ.el.freeNameCloseBtn) {
+      KQ.el.freeNameCloseBtn.addEventListener("click", () => closeFreeNameModal());
+    }
+    if (KQ.el.freeNameCancelBtn) {
+      KQ.el.freeNameCancelBtn.addEventListener("click", () => closeFreeNameModal());
+    }
+    if (KQ.el.freeNameModal) {
+      KQ.el.freeNameModal.addEventListener("click", (e) => {
+        if (e.target === KQ.el.freeNameModal) closeFreeNameModal();
+      });
+      KQ.el.freeNameModal.querySelectorAll("[data-fname-char]").forEach((btn) => {
+        btn.addEventListener("click", () => appendFreeNameChar(btn.dataset.fnameChar));
+      });
+      KQ.el.freeNameModal.querySelectorAll("[data-fname-mod]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mod = btn.dataset.fnameMod;
+          if (mod === "backspace") backspaceFreeNameChar();
+          else if (mod === "clear") clearFreeNameInput();
+          else transformFreeNameChar(mod);
+        });
+      });
+    }
+    if (KQ.el.freeNameSubmitBtn) {
+      KQ.el.freeNameSubmitBtn.addEventListener("click", () => submitFreeNameModal());
     }
     if (KQ.el.freePenStyleButtons) {
       KQ.el.freePenStyleButtons.forEach((b) => {
@@ -1677,19 +2245,20 @@
     if (KQ.el.freeSaveArtBtn) {
       KQ.el.freeSaveArtBtn.addEventListener("click", () => {
         if (!tracingPad || !tracingPad.hasInk()) return;
-        const entered = window.prompt("さくひんの なまえを いれてね：", `さくひん ${tracingStore.gallery.length + 1}`);
-        if (entered === null) return;
-        const res = saveFreeArtwork(entered);
-        if (res.ok) {
-          if (KQ.sfx && typeof KQ.sfx.correct === "function") KQ.sfx.correct(1);
-          if (KQ.el.freeSaveMsg) {
-            KQ.el.freeSaveMsg.textContent = `✅ 「${res.item.title}」を ほぞんしました！`;
-            KQ.el.freeSaveMsg.classList.remove("hidden");
-            setTimeout(() => {
-              if (KQ.el.freeSaveMsg) KQ.el.freeSaveMsg.classList.add("hidden");
-            }, 3000);
+        const initialName = currentFreeEditingArtTitle || `さくひん ${tracingStore.gallery.length + 1}`;
+        openFreeNameModal({
+          title: KQ.formatForGrade("💾 さくひんの なまえを つけよう"),
+          initial: initialName,
+          onSubmit(enteredName) {
+            const finalName = enteredName || initialName;
+            const overwriteArtId = (currentFreeEditingArtId && finalName === currentFreeEditingArtTitle) ? currentFreeEditingArtId : null;
+            const res = saveFreeArtwork(finalName, { overwriteArtId });
+            if (res.ok) {
+              if (KQ.sfx && typeof KQ.sfx.correct === "function") KQ.sfx.correct(1);
+              showFreeSaveToast(`✅ 「${res.item.title}」を ほぞんしました！`);
+            }
           }
-        }
+        });
       });
     }
     if (KQ.el.freeOpenGalleryBtn) {
@@ -1710,16 +2279,28 @@
       });
     }
     if (KQ.el.tracingArtBackBtn) KQ.el.tracingArtBackBtn.addEventListener("click", backToGalleryGrid);
+    if (KQ.el.tracingArtResumeBtn) {
+      KQ.el.tracingArtResumeBtn.addEventListener("click", () => {
+        if (!currentZoomArtId) return;
+        resumeGalleryArtwork(currentZoomArtId);
+      });
+    }
     if (KQ.el.tracingArtRenameBtn) {
       KQ.el.tracingArtRenameBtn.addEventListener("click", () => {
         const art = tracingStore.gallery.find((x) => x.id === currentZoomArtId);
         if (!art) return;
-        const nextName = window.prompt("あたらしい なまえを いれてね：", art.title);
-        if (nextName === null || !nextName.trim()) return;
-        art.title = nextName.trim();
-        saveTracingGallery();
-        if (KQ.el.tracingArtZoomTitle) KQ.el.tracingArtZoomTitle.textContent = art.title;
-        if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
+        openFreeNameModal({
+          title: KQ.formatForGrade("✏️ あたらしい なまえを つけよう"),
+          initial: art.title,
+          onSubmit(nextName) {
+            if (!nextName || !nextName.trim()) return;
+            art.title = nextName.trim();
+            if (currentFreeEditingArtId === art.id) currentFreeEditingArtTitle = art.title;
+            saveTracingGallery();
+            if (KQ.el.tracingArtZoomTitle) KQ.el.tracingArtZoomTitle.textContent = art.title;
+            if (KQ.sfx && typeof KQ.sfx.click === "function") KQ.sfx.click();
+          }
+        });
       });
     }
     if (KQ.el.tracingArtDownloadBtn) {
@@ -1764,6 +2345,9 @@
     playStrokeOrderAnimation,
     stopStrokeOrderAnimation,
     saveFreeArtwork,
+    serializeFreeStrokes,
+    deserializeFreeStrokes,
+    resumeGalleryArtwork,
     deleteGalleryArtwork,
     startTracingMode,
     showFreeBgPicker,
@@ -1771,6 +2355,13 @@
     setFreePenStyle,
     openFreeConfirmModal,
     closeFreeConfirmModal,
+    openFreeNameModal,
+    closeFreeNameModal,
+    appendFreeNameChar,
+    transformFreeNameChar,
+    backspaceFreeNameChar,
+    clearFreeNameInput,
+    submitFreeNameModal,
     requestFreeLeave,
     requestFreeClear,
     checkCurrentTracing,

@@ -847,6 +847,9 @@
       if (e.source === "tracing") {
         return e.grade === pack.grade || pack.kanjiSet.has(e.kanji);
       }
+      if (e.source === "legacy") {
+        return e.grade === pack.grade || Array.from(e.kanji || "").some((ch) => pack.kanjiSet.has(ch));
+      }
       return activeIds.has(e.questionId);
     });
   }
@@ -924,6 +927,7 @@
     quizMode: "write", // プレイ中のモード（"write" | "reading"）
     readingInputMode: "choice", // 読みクイズのチャレンジ方法（"choice" | "kana"）
     readingCourse: "general", // 読みクイズの出題コース（"general" | "review" | "prefecture" | "all"）
+    readingIncludeSolved: false, // 読みクイズ：クリア済み問題も出す（デフォルトOFF）
     readingCount: 5, // 読みクイズの1回問題数
     readingChoices: [], // 現在の読みクイズ4択配列
     readingSelectedIndex: -1, // 選択した選択肢インデックス（0〜3）
@@ -933,6 +937,7 @@
     penColor: "ink", // 手書きの色（基本7色＋"rainbow"）
     penEffect: "none", // 手書き入力時エフェクト（8種）
     tracingSubMode: "pick", // なぞり練習モード（"pick" | "random" | "weak" | "free"）
+    tracingIncludeSolved: false, // なぞり練習：クリア済み（75%以上）の漢字も出す（デフォルトOFF）
     tracingChar: "", // なぞり練習で表示中の1文字
     tracingModelVisible: true, // お手本表示（ON時は既存の「こい」と同じ濃さ）
     tracingGridVisible: true, // 十字ガイド線表示
@@ -981,7 +986,8 @@
     hwLogFilter: "all", // "all" | "retry" | "correct" | "stroke"
     analyticsRange: "7d", // "7d" | "14d" | "month"
     analyticsMetric: "time", // "time" | "solved"
-    pokedexSort: "order", // "order"（あいうえお順） | "weak"（にがて順）
+    pokedexSort: "order", // "order"（あいうえお順） | "weak"（にがて順） | "score"（スコア順）
+    pokedexMode: "all", // 漢字図鑑モードタブ（"all" | "write" | "reading" | "tracing"）
     selectedPokedexChar: null, // 漢字図鑑で単語例を表示中の漢字
     activePrintTab: "create",
     draftSheet: null, // 印刷前の仮問題集 { sourceLabel, questionIds, registeredNo }
