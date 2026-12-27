@@ -1,0 +1,197 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// 1. Collection users (ID: {userId} == request.auth.uid)
+//    -> uid: string (required, immutable, == userId, size <= 128)
+//    -> displayName: string (required, size <= 100)
+//    -> photoURL: string (required, '' or http/https URL, size <= 2048)
+//    -> createdAt: timestamp (required, immutable)
+//    -> updatedAt: timestamp (required)
+//
+// 2. Document users/{userId}/sync/progress (ID: fixed 'progress')
+//    -> ownerId: string (required, immutable, == userId, size <= 128)
+//    -> app: string (required, == 'kanji-quest-g4')
+//    -> schemaVersion: int (required, 1..10)
+//    -> payloadJson: string (required, size 2..350000)
+//    -> masteredCount: int (required, 0..5000)
+//    -> totalSolved: int (required, 0..10000000)
+//    -> totalSec: int (required, 0..1000000000)
+//    -> studyGrade: int (required, 1..6)
+//    -> updatedAtMs: int (required, 0..999999999999999)
+//    -> createdAt: timestamp (required, immutable)
+//    -> updatedAt: timestamp (required)
+//
+// 3. Document users/{userId}/sync/handwriting (ID: fixed 'handwriting')
+//    -> ownerId: string (required, immutable, == userId, size <= 128)
+//    -> schemaVersion: int (required, 1..10)
+//    -> entriesJson: string (required, size 2..450000)
+//    -> entryCount: int (required, 0..1000)
+//    -> protectedCount: int (required, 0..entryCount)
+//    -> updatedAtMs: int (required, 0..999999999999999)
+//    -> createdAt: timestamp (required, immutable)
+//    -> updatedAt: timestamp (required)
+//
+// Access Matrix:
+// - /users/{userId}:
+//     get, delete: owner only (request.auth != null && request.auth.uid == userId)
+//     list: denied (false)
+//     create: owner only, valid UserProfile schema with uid == userId
+//     update: owner only, valid UserProfile schema, uid & createdAt immutable
+// - /users/{userId}/sync/progress:
+//     get, delete: owner only (request.auth != null && request.auth.uid == userId)
+//     list: denied (false)
+//     create: owner only, valid ProgressSync schema with ownerId == userId
+//     update: owner only, valid ProgressSync schema, ownerId & createdAt immutable
+// - /users/{userId}/sync/handwriting:
+//     get, delete: owner only (request.auth != null && request.auth.uid == userId)
+//     list: denied (false)
+//     create: owner only, valid HandwritingSync schema with ownerId == userId
+//     update: owner only, valid HandwritingSync schema, ownerId & createdAt immutable
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidPhotoUrl(url) {
+      return url is string
+        && url.size() <= 2048
+        && (url == '' || url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return hasRequiredFields(data, ['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(data, ['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid.size() > 0
+        && data.uid.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && isValidPhotoUrl(data.photoURL)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProgressSync(data, userId) {
+      return hasRequiredFields(data, [
+          'ownerId', 'app', 'schemaVersion', 'payloadJson',
+          'masteredCount', 'totalSolved', 'totalSec', 'studyGrade',
+          'updatedAtMs', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId', 'app', 'schemaVersion', 'payloadJson',
+          'masteredCount', 'totalSolved', 'totalSec', 'studyGrade',
+          'updatedAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && data.app is string
+        && data.app == 'kanji-quest-g4'
+        && data.schemaVersion is int
+        && data.schemaVersion >= 1
+        && data.schemaVersion <= 10
+        && data.payloadJson is string
+        && data.payloadJson.size() >= 2
+        && data.payloadJson.size() <= 350000
+        && data.masteredCount is int
+        && data.masteredCount >= 0
+        && data.masteredCount <= 5000
+        && data.totalSolved is int
+        && data.totalSolved >= 0
+        && data.totalSolved <= 10000000
+        && data.totalSec is int
+        && data.totalSec >= 0
+        && data.totalSec <= 1000000000
+        && data.studyGrade is int
+        && data.studyGrade >= 1
+        && data.studyGrade <= 6
+        && data.updatedAtMs is int
+        && data.updatedAtMs >= 0
+        && data.updatedAtMs <= 999999999999999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHandwritingSync(data, userId) {
+      return hasRequiredFields(data, [
+          'ownerId', 'schemaVersion', 'entriesJson',
+          'entryCount', 'protectedCount', 'updatedAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId', 'schemaVersion', 'entriesJson',
+          'entryCount', 'protectedCount', 'updatedAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && data.schemaVersion is int
+        && data.schemaVersion >= 1
+        && data.schemaVersion <= 10
+        && data.entriesJson is string
+        && data.entriesJson.size() >= 2
+        && data.entriesJson.size() <= 450000
+        && data.entryCount is int
+        && data.entryCount >= 0
+        && data.entryCount <= 1000
+        && data.protectedCount is int
+        && data.protectedCount >= 0
+        && data.protectedCount <= data.entryCount
+        && data.updatedAtMs is int
+        && data.updatedAtMs >= 0
+        && data.updatedAtMs <= 999999999999999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get, delete: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && areImmutableFieldsUnchanged(['uid', 'createdAt']);
+
+      match /sync/progress {
+        allow get, delete: if isOwner(userId);
+        allow list: if false;
+        allow create: if isOwner(userId) && isValidProgressSync(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidProgressSync(request.resource.data, userId)
+          && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      }
+
+      match /sync/handwriting {
+        allow get, delete: if isOwner(userId);
+        allow list: if false;
+        allow create: if isOwner(userId) && isValidHandwritingSync(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidHandwritingSync(request.resource.data, userId)
+          && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      }
+    }
+  }
+}

@@ -355,6 +355,7 @@
         try {
           window.localStorage.setItem(KQ.FONT_STORAGE_KEY, KQ.state.kanjiFontId);
         } catch (_) {}
+        if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
         applyKanjiFont();
         if (typeof KQ.syncHomePenDockUI === "function") KQ.syncHomePenDockUI();
         KQ.sfx.click();

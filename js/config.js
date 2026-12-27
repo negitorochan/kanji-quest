@@ -5,9 +5,9 @@
 
   const HW = window.KANJI_HANDWRITING;
 
-  const APP_VERSION = "v2.9.0";
+  const APP_VERSION = "v2.10.0";
 
-  const APP_UPDATED_AT = "2026.12.27";
+  const APP_UPDATED_AT = "2026.12.28";
 
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   const DAILY_STAMP_GOAL = 5; // 1日のスタンプ目標問題数
@@ -29,6 +29,17 @@
 
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.10.0",
+      date: "2026.12.28",
+      title: "☁️ Google ログイン＆クラウド自動同期・専用URL（kanji-quest.cloud.run）に対応",
+      items: [
+        "Google アカウントでログインすると、学習の進み具合・にがて漢字・スタンプ・なぞり記録・設定・保護済み＆直近の手書き記録をクラウド（Firestore）へ自動保存・同期できるようになりました（端末間の引き継ぎやデータ保護に対応）。",
+        "ヘッダーにログイン／同期状態ボタンを新設し、設定画面の保護者向けタブからも手動での保存・読み込みやログアウトを操作できるようにしました。",
+        "複数端末で学習データに差分がある場合は、データを賢く統合する「おすすめ：両方あわせる」・クラウド優先・この端末優先から選べる競合解消モーダルを追加しました（自由練習の作品ギャラリーは端末ローカル保存を維持）。",
+        "Google Cloud Run 向けの軽量配信サーバー（検索エンジン非掲載の noindex ヘッダー維持）と専用URL「kanji-quest.cloud.run」に対応し、Google ログイン時の認証ドメインも同ドメインへ統一しました。"
+      ]
+    },
     {
       version: "v2.9.0",
       date: "2026.12.27",

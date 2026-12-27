@@ -70,6 +70,7 @@
         recoveryEmailMask: KQ.parentAuth.recoveryEmailMask
       }));
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
   }
 
   function setParentRecoveryEmail(rawEmail) {

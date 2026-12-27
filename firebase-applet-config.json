@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyBtIlH3EdrgjHC5dC-50tMB8WlsvAULhp0",
+  "appId": "1:717781045215:web:69ec44ffb89ee533e7fe6a",
+  "authDomain": "kanji-quest.cloud.run",
+  "messagingSenderId": "717781045215",
+  "projectId": "funky-waters-m4flp",
+  "projectNumber": "717781045215",
+  "storageBucket": "funky-waters-m4flp.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "kanji-quest-db"
+}

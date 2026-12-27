@@ -704,6 +704,7 @@
     try {
       window.localStorage.setItem(KQ.READING_MODE_STORAGE_KEY, normalized);
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
     if (!(opts && opts.silent)) {
       KQ.sfx.click();
     }

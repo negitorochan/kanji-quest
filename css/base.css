@@ -792,3 +792,32 @@ body.is-play-screen .judge-area {
     display: inline;
   }
 }
+
+/* ---------- クラウド同期ボタン（ヘッダー） ---------- */
+.cloud-auth-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cloud-auth-btn.is-signed-in {
+  border-color: var(--mode-border-strong);
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
+
+.cloud-auth-btn.is-sync-warn {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.cloud-auth-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+

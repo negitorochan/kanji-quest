@@ -16,12 +16,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&family=Noto+Sans+JP:wght@400..900&family=Yomogi&family=Yuji+Syuku&family=Yusei+Magic&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/base.css?v=2.9.0" />
-  <link rel="stylesheet" href="css/home.css?v=2.9.0" />
-  <link rel="stylesheet" href="css/play.css?v=2.9.0" />
-  <link rel="stylesheet" href="css/modals.css?v=2.9.0" />
-  <link rel="stylesheet" href="css/print.css?v=2.9.0" />
-  <link rel="stylesheet" href="css/tracing.css?v=2.9.0" />
+  <link rel="stylesheet" href="css/base.css?v=2.10.1" />
+  <link rel="stylesheet" href="css/home.css?v=2.10.1" />
+  <link rel="stylesheet" href="css/play.css?v=2.10.1" />
+  <link rel="stylesheet" href="css/modals.css?v=2.10.1" />
+  <link rel="stylesheet" href="css/print.css?v=2.10.1" />
+  <link rel="stylesheet" href="css/tracing.css?v=2.10.1" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -57,6 +57,11 @@
           </span>
         </button>
         <div id="header-actions" class="header-actions">
+          <button id="cloud-auth-btn" class="icon-btn cloud-auth-btn hidden" type="button" title="Google でログインして学習進捗をクラウド保存">
+            <span id="cloud-auth-icon" aria-hidden="true">☁️</span>
+            <img id="cloud-auth-avatar" class="cloud-auth-avatar hidden" src="" alt="" width="20" height="20" referrerpolicy="no-referrer" />
+            <span id="cloud-auth-label" class="icon-btn-label">ログイン</span>
+          </button>
           <button id="top-print-btn" class="icon-btn" type="button" data-grade-title-tpl="A4プリントを{作|つく}る・こたえを{見|み}る" title="A4プリントを作る・こたえを見る">
             <span aria-hidden="true">🖨️</span>
             <span class="icon-btn-label" data-grade-tpl="{印刷|いんさつ}モード">いんさつモード</span>
@@ -402,7 +407,7 @@
           </button>
         </div>
         <div class="pen-dock-foot">
-          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.9.0（2026.12.27）</button>
+          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.10.0（2026.12.28）</button>
         </div>
       </section>
     </main>
@@ -1696,6 +1701,30 @@
               </div>
             </div>
 
+            <!-- 0. Google アカウント連携＆クラウド自動同期（Cloud Run 版で自動表示） -->
+            <div id="parent-cloud-sync-box" class="config-group settings-section-box parent-acc-item hidden" data-parent-acc="cloud">
+              <button type="button" class="parent-acc-head" data-parent-acc-toggle="cloud" aria-expanded="false">
+                <span class="parent-acc-title">☁️ Google アカウント・クラウド保存</span>
+                <span class="parent-acc-right">
+                  <span id="cloud-parent-status-pill" class="settings-status-pill">未ログイン（端末のみ）</span>
+                  <span class="parent-acc-caret" aria-hidden="true">▾</span>
+                </span>
+              </button>
+              <div class="parent-acc-body hidden">
+                <p id="cloud-parent-desc" class="settings-sound-desc">
+                  Google アカウントでログインすると、学習進捗・読みクイズ・なぞりベスト記録・学習時間・コンボ・設定・手書き記録（保護中＋直近分）が自動でクラウド保存され、別の端末でも続きから遊べます。※自由練習の作品ギャラリー画像は端末内のみに保存されます。
+                </p>
+                <p id="cloud-parent-account" class="cloud-parent-account">未ログインです。</p>
+                <div class="settings-btn-grid">
+                  <button id="cloud-parent-signin-btn" class="cloud-google-btn" type="button">☁️ Google でログインして同期</button>
+                  <button id="cloud-parent-push-btn" class="ghost-btn-inline hidden" type="button">🔄 今すぐクラウドに保存</button>
+                  <button id="cloud-parent-pull-btn" class="ghost-btn-inline hidden" type="button">☁️ クラウドから読み込む</button>
+                  <button id="cloud-parent-signout-btn" class="ghost-btn-inline is-danger-outline hidden" type="button">🚪 ログアウト</button>
+                </div>
+                <p id="cloud-parent-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+
             <!-- 1. 学習データの保存・引き継ぎ -->
             <div class="config-group settings-section-box parent-acc-item" data-parent-acc="backup">
               <button type="button" class="parent-acc-head" data-parent-acc-toggle="backup" aria-expanded="false">
@@ -1808,7 +1837,7 @@
         </div>
       </div>
       <div id="settings-version-foot" class="settings-version-foot">
-        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.9.0（2026.12.27）</button>
+        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.10.0（2026.12.28）</button>
       </div>
     </div>
   </div>
@@ -1950,7 +1979,7 @@
       <div id="changelog-list" class="changelog-body"></div>
       <div class="changelog-credit">書き順データ：KanjiVG（Ulrich Apel 氏・CC BY-SA 3.0）</div>
       <div class="changelog-foot">
-        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.9.0（2026.12.27）</span>
+        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.10.0（2026.12.28）</span>
         <button id="changelog-reload-btn" class="version-reload-btn" type="button" title="キャッシュを更新して最新版を再読み込みします">🔄 最新版に更新</button>
       </div>
     </div>
@@ -2073,24 +2102,96 @@
     </div>
   </div>
 
-  <script src="questions_g1.js?v=2.9.0"></script>
-  <script src="questions_g2.js?v=2.9.0"></script>
-  <script src="questions_g3.js?v=2.9.0"></script>
-  <script src="questions_g4.js?v=2.9.0"></script>
-  <script src="questions_g5.js?v=2.9.0"></script>
-  <script src="questions_g6.js?v=2.9.0"></script>
-  <script src="handwriting.js?v=2.9.0"></script>
-  <script src="js/config.js?v=2.9.0"></script>
-  <script src="js/fonts.js?v=2.9.0"></script>
-  <script src="js/sound.js?v=2.9.0"></script>
-  <script src="js/storage.js?v=2.9.0"></script>
-  <script src="js/parent.js?v=2.9.0"></script>
-  <script src="js/play.js?v=2.9.0"></script>
-  <script src="js/reading_quiz.js?v=2.9.0"></script>
-  <script src="js/print.js?v=2.9.0"></script>
-  <script src="js/pokedex.js?v=2.9.0"></script>
-  <script src="js/stroke_order_g1.js?v=2.9.0"></script>
-  <script src="js/tracing.js?v=2.9.0"></script>
-  <script src="js/app.js?v=2.9.0"></script>
+  <!-- Google ログイン＆クラウド自動同期モーダル -->
+  <div id="cloud-sync-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cloud-sync-modal-title">
+    <div class="cloud-sync-dialog">
+      <div class="modal-head">
+        <h2 id="cloud-sync-modal-title" class="modal-title">☁️ クラウドほぞん（Google ログイン）</h2>
+        <button id="cloud-sync-close-btn" class="icon-btn" type="button" aria-label="とじる">✕ とじる</button>
+      </div>
+      <div class="cloud-sync-body">
+        <div id="cloud-modal-signed-out">
+          <p class="cloud-sync-lead">
+            Google アカウントでログインすると、学習のすすみぐあいがクラウドに自動で保存され、iPad・スマホ・PC どの端末でも続きから遊べます。
+          </p>
+          <ul class="cloud-sync-note-list">
+            <li>ログインしなくても、今までどおりこのまま遊べます。</li>
+            <li>同期するもの：書き・読み・なぞりの進捗、学習時間、コンボ、プリント履歴、設定、手書き記録（保護中＋直近分）</li>
+            <li>端末のみに保存：自由練習の作品ギャラリー画像</li>
+          </ul>
+          <div class="cloud-sync-actions" style="margin-top: 12px;">
+            <button id="cloud-modal-signin-btn" class="cloud-google-btn" type="button">☁️ Google でログインして同期する</button>
+          </div>
+        </div>
+
+        <div id="cloud-modal-signed-in" class="hidden">
+          <div class="cloud-user-card">
+            <img id="cloud-modal-avatar" class="cloud-modal-avatar hidden" src="" alt="" width="44" height="44" referrerpolicy="no-referrer" />
+            <div class="cloud-user-meta">
+              <strong id="cloud-modal-name" class="cloud-user-name">Google アカウント</strong>
+              <span id="cloud-modal-email" class="cloud-user-email"></span>
+            </div>
+          </div>
+          <div class="cloud-sync-status-row" style="margin-top: 10px;">
+            <span id="cloud-modal-status" class="cloud-status-badge">クラウド同期中</span>
+            <span id="cloud-modal-last-synced">最終同期：まだ同期していません</span>
+          </div>
+          <div class="cloud-sync-actions" style="margin-top: 12px;">
+            <button id="cloud-modal-push-btn" class="ghost-btn-inline" type="button">🔄 今すぐクラウドに保存</button>
+            <button id="cloud-modal-pull-btn" class="ghost-btn-inline" type="button">☁️ クラウドから読み込む</button>
+            <button id="cloud-modal-signout-btn" class="ghost-btn-inline is-danger-outline" type="button">🚪 ログアウト（端末の記録は残ります）</button>
+          </div>
+        </div>
+
+        <div id="cloud-modal-conflict" class="hidden">
+          <p class="cloud-sync-lead">
+            この端末とクラウドの両方に学習記録が見つかりました。どの記録を使うか選んでください。
+          </p>
+          <div class="cloud-conflict-grid" style="margin: 10px 0;">
+            <div class="cloud-conflict-card">
+              <strong>📱 この端末の記録</strong>
+              <span id="cloud-conflict-local-stats">-</span>
+            </div>
+            <div class="cloud-conflict-card">
+              <strong>☁️ クラウドの記録</strong>
+              <span id="cloud-conflict-cloud-stats">-</span>
+            </div>
+          </div>
+          <div class="cloud-sync-actions">
+            <button id="cloud-conflict-merge-btn" class="cloud-google-btn" type="button">🤝 データを統合する（おすすめ）</button>
+            <button id="cloud-conflict-use-cloud-btn" class="ghost-btn-inline" type="button">☁️ クラウドの記録を使う（端末を上書き）</button>
+            <button id="cloud-conflict-use-local-btn" class="ghost-btn-inline" type="button">📱 この端末の記録をクラウドに保存</button>
+          </div>
+        </div>
+
+        <div id="cloud-modal-fallback-wrap" class="cloud-fallback-wrap hidden">
+          <a id="cloud-modal-fallback-link" class="cloud-fallback-link" href="." target="_blank" rel="noopener noreferrer">🌐 ブラウザで開いてログイン</a>
+        </div>
+
+        <p id="cloud-modal-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="questions_g1.js?v=2.10.1"></script>
+  <script src="questions_g2.js?v=2.10.1"></script>
+  <script src="questions_g3.js?v=2.10.1"></script>
+  <script src="questions_g4.js?v=2.10.1"></script>
+  <script src="questions_g5.js?v=2.10.1"></script>
+  <script src="questions_g6.js?v=2.10.1"></script>
+  <script src="handwriting.js?v=2.10.1"></script>
+  <script src="js/config.js?v=2.10.1"></script>
+  <script src="js/fonts.js?v=2.10.1"></script>
+  <script src="js/sound.js?v=2.10.1"></script>
+  <script src="js/storage.js?v=2.10.1"></script>
+  <script src="js/parent.js?v=2.10.1"></script>
+  <script src="js/play.js?v=2.10.1"></script>
+  <script src="js/reading_quiz.js?v=2.10.1"></script>
+  <script src="js/print.js?v=2.10.1"></script>
+  <script src="js/pokedex.js?v=2.10.1"></script>
+  <script src="js/stroke_order_g1.js?v=2.10.1"></script>
+  <script src="js/tracing.js?v=2.10.1"></script>
+  <script src="js/app.js?v=2.10.1"></script>
+  <script type="module" src="js/cloud_sync.js?v=2.10.1"></script>
 </body>
 </html>
