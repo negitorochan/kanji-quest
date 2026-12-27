@@ -1,5 +1,5 @@
 // 漢字クエスト PWA Service Worker（オンライン時は最新優先・オフライン時はキャッシュ配信）
-const CACHE_NAME = "kanji-quest-pwa-v2.10.0";
+const CACHE_NAME = "kanji-quest-pwa-v2.10.1";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -67,6 +67,7 @@ self.addEventListener("fetch", (event) => {
   // Firebase Auth リダイレクトや SDK 設定ファイルは Service Worker でキャッシュせず常にネットワーク直結
   if (
     url.pathname.startsWith("/__/auth/") ||
+    url.pathname.startsWith("/__/firebase/") ||
     url.pathname === "/firebase-applet-config.json" ||
     url.hostname.endsWith(".firebaseapp.com") ||
     url.hostname.endsWith(".googleapis.com") && url.hostname !== "fonts.googleapis.com" ||

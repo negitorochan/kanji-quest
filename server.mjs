@@ -1,5 +1,6 @@
 // 漢字クエスト Cloud Run 配信用軽量静的サーバー（依存パッケージゼロ・検索非掲載ヘッダー維持）
 import http from "node:http";
+import https from "node:https";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +9,43 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = __dirname;
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = "0.0.0.0";
+const MAX_AUTH_PROXY_BODY_BYTES = 1024 * 1024;
+const AUTH_PROXY_TIMEOUT_MS = 15000;
+
+const HOP_BY_HOP_HEADERS = new Set([
+  "connection",
+  "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "te",
+  "trailers",
+  "transfer-encoding",
+  "upgrade"
+]);
+
+const STRIPPED_REQUEST_HEADERS = new Set([
+  ...HOP_BY_HOP_HEADERS,
+  "host",
+  "x-forwarded-for",
+  "x-forwarded-host",
+  "x-forwarded-proto",
+  "forwarded"
+]);
+
+function loadFirebaseAuthUpstreamHost() {
+  try {
+    const raw = fs.readFileSync(path.join(ROOT_DIR, "firebase-applet-config.json"), "utf8");
+    const cfg = JSON.parse(raw);
+    if (cfg && typeof cfg.projectId === "string" && /^[a-z0-9-]+$/.test(cfg.projectId)) {
+      return `${cfg.projectId}.firebaseapp.com`;
+    }
+  } catch {
+    // firebase-applet-config.json が無い・読めない環境ではプロキシを無効化
+  }
+  return null;
+}
+
+const FIREBASE_AUTH_UPSTREAM_HOST = loadFirebaseAuthUpstreamHost();
 
 const ALLOWED_ROOT_FILES = new Set([
   "index.html",
@@ -98,7 +136,191 @@ function getCacheControl(rel) {
   return "public, max-age=300";
 }
 
+function collectConnectionTokens(connectionHeader) {
+  const tokens = new Set();
+  if (!connectionHeader) return tokens;
+  const values = Array.isArray(connectionHeader) ? connectionHeader : [connectionHeader];
+  for (const val of values) {
+    if (typeof val !== "string") continue;
+    for (const part of val.split(",")) {
+      const token = part.trim().toLowerCase();
+      if (token) tokens.add(token);
+    }
+  }
+  return tokens;
+}
+
+function resolveAuthProxyPath(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl, "http://localhost");
+  } catch {
+    return null;
+  }
+
+  const rawPathname = parsed.pathname;
+  if (rawPathname.includes("\0") || rawPathname.includes("\\") || /%(?:00|2f|5c)/i.test(rawPathname)) {
+    return null;
+  }
+
+  let decoded;
+  try {
+    decoded = decodeURIComponent(rawPathname);
+  } catch {
+    return null;
+  }
+
+  if (decoded.includes("\0") || decoded.includes("\\")) {
+    return null;
+  }
+
+  const normalized = path.posix.normalize(decoded);
+  if (normalized !== decoded || normalized.includes("..")) {
+    return null;
+  }
+
+  if (normalized.startsWith("/__/auth/") || normalized === "/__/firebase/init.json") {
+    return rawPathname + parsed.search;
+  }
+
+  return null;
+}
+
+function sendProxyTextError(res, statusCode, message, extraHeaders = {}) {
+  if (res.headersSent || res.writableEnded) return;
+  res.writeHead(statusCode, {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Robots-Tag": "noindex, nofollow",
+    ...extraHeaders
+  });
+  res.end(message);
+}
+
+function proxyToFirebaseAuth(req, res, upstreamPath) {
+  const method = req.method || "GET";
+  if (method !== "GET" && method !== "HEAD" && method !== "POST") {
+    sendProxyTextError(res, 405, "Method Not Allowed", { Allow: "GET, HEAD, POST" });
+    return;
+  }
+
+  if (method === "POST" && req.headers["content-length"]) {
+    const contentLength = Number(req.headers["content-length"]);
+    if (Number.isFinite(contentLength) && contentLength > MAX_AUTH_PROXY_BODY_BYTES) {
+      sendProxyTextError(res, 413, "Payload Too Large", { Connection: "close" });
+      req.resume();
+      return;
+    }
+  }
+
+  const reqConnTokens = collectConnectionTokens(req.headers.connection);
+  const forwardHeaders = {};
+  for (const [key, value] of Object.entries(req.headers)) {
+    const lower = key.toLowerCase();
+    if (value === undefined || STRIPPED_REQUEST_HEADERS.has(lower) || reqConnTokens.has(lower)) {
+      continue;
+    }
+    forwardHeaders[lower] = value;
+  }
+  forwardHeaders.host = FIREBASE_AUTH_UPSTREAM_HOST;
+
+  let bodyTooLarge = false;
+  const proxyReq = https.request(
+    {
+      hostname: FIREBASE_AUTH_UPSTREAM_HOST,
+      port: 443,
+      path: upstreamPath,
+      method,
+      headers: forwardHeaders,
+      timeout: AUTH_PROXY_TIMEOUT_MS
+    },
+    (upstreamRes) => {
+      if (bodyTooLarge || res.headersSent || res.writableEnded) {
+        upstreamRes.resume();
+        return;
+      }
+
+      const resConnTokens = collectConnectionTokens(upstreamRes.headers.connection);
+      const outHeaders = {};
+      for (const [key, value] of Object.entries(upstreamRes.headers)) {
+        const lower = key.toLowerCase();
+        if (value === undefined || HOP_BY_HOP_HEADERS.has(lower) || resConnTokens.has(lower)) {
+          continue;
+        }
+        outHeaders[lower] = value;
+      }
+      outHeaders["x-robots-tag"] = "noindex, nofollow";
+
+      res.writeHead(upstreamRes.statusCode || 502, outHeaders);
+      if (method === "HEAD") {
+        upstreamRes.resume();
+        res.end();
+        return;
+      }
+
+      upstreamRes.on("error", () => {
+        res.destroy();
+      });
+      upstreamRes.pipe(res);
+    }
+  );
+
+  proxyReq.on("timeout", () => {
+    proxyReq.destroy(new Error("Upstream timeout"));
+  });
+
+  proxyReq.on("error", () => {
+    if (bodyTooLarge) return;
+    if (!res.headersSent) {
+      sendProxyTextError(res, 502, "Bad Gateway");
+    } else {
+      res.destroy();
+    }
+  });
+
+  req.on("aborted", () => {
+    proxyReq.destroy();
+  });
+
+  req.on("error", () => {
+    proxyReq.destroy();
+  });
+
+  if (method === "POST") {
+    let receivedBytes = 0;
+    req.on("data", (chunk) => {
+      if (bodyTooLarge) return;
+      receivedBytes += chunk.length;
+      if (receivedBytes > MAX_AUTH_PROXY_BODY_BYTES) {
+        bodyTooLarge = true;
+        sendProxyTextError(res, 413, "Payload Too Large", { Connection: "close" });
+        proxyReq.destroy();
+        req.resume();
+        return;
+      }
+      if (!proxyReq.write(chunk)) {
+        req.pause();
+      }
+    });
+    proxyReq.on("drain", () => {
+      if (!bodyTooLarge) req.resume();
+    });
+    req.on("end", () => {
+      if (!bodyTooLarge && !proxyReq.destroyed) {
+        proxyReq.end();
+      }
+    });
+  } else {
+    proxyReq.end();
+  }
+}
+
 const server = http.createServer((req, res) => {
+  const authProxyPath = FIREBASE_AUTH_UPSTREAM_HOST ? resolveAuthProxyPath(req.url || "/") : null;
+  if (authProxyPath) {
+    proxyToFirebaseAuth(req, res, authProxyPath);
+    return;
+  }
+
   applyCommonHeaders(res);
 
   const method = req.method || "GET";
