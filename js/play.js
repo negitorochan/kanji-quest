@@ -52,6 +52,7 @@
       try {
         window.localStorage.setItem(KQ.GRADE_STORAGE_KEY, String(next));
       } catch (_) {}
+      if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
     }
     const nextPackGrade = KQ.getActiveGradePack().grade;
     if (prevPackGrade !== nextPackGrade) {

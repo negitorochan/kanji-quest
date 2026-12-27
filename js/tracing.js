@@ -77,6 +77,7 @@
     try {
       window.localStorage.setItem(KQ.TRACING_SCORES_STORAGE_KEY, JSON.stringify(tracingStore.scores));
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
   }
 
   function restoreTracingScores(rawScores) {

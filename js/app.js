@@ -328,6 +328,8 @@
     printSheetArea: document.getElementById("print-sheet-area"),
 
     // 設定モーダル（見本漢字フォント選択・効果音・保護者向け機能グループ）
+    cloudAuthBtn: document.getElementById("cloud-auth-btn"),
+    cloudSyncModal: document.getElementById("cloud-sync-modal"),
     settingsModal: document.getElementById("settings-modal"),
     settingsBody: document.getElementById("settings-body"),
     settingsCloseBtn: document.getElementById("settings-close-btn"),
@@ -466,6 +468,7 @@
         try {
           window.localStorage.setItem(KQ.MODE_STORAGE_KEY, KQ.state.inputMode);
         } catch (_) {}
+        if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
         btn.blur();
         KQ.sfx.click();
         KQ.syncModeUI();
@@ -1109,6 +1112,11 @@
           KQ.closeZoomModal();
           return;
         }
+        if (KQ.el.cloudSyncModal && !KQ.el.cloudSyncModal.classList.contains("hidden")) {
+          if (typeof KQ.closeCloudSyncModal === "function") KQ.closeCloudSyncModal();
+          else KQ.el.cloudSyncModal.classList.add("hidden");
+          return;
+        }
         if (!KQ.el.settingsModal.classList.contains("hidden")) {
           KQ.closeSettingsModal();
           return;
@@ -1119,6 +1127,7 @@
         }
       }
       if (e.isComposing || e.repeat) return;
+      if (KQ.el.cloudSyncModal && !KQ.el.cloudSyncModal.classList.contains("hidden")) return;
       if (KQ.el.tracingArtFullscreenModal && !KQ.el.tracingArtFullscreenModal.classList.contains("hidden")) return;
       if (KQ.el.freeNameModal && !KQ.el.freeNameModal.classList.contains("hidden")) return;
       if (KQ.el.freeConfirmModal && !KQ.el.freeConfirmModal.classList.contains("hidden")) return;

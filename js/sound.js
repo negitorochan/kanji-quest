@@ -143,6 +143,7 @@
     try {
       window.localStorage.setItem(KQ.PEN_STYLE_STORAGE_KEY, normalized);
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
     pencilSfx.stop();
     if (Array.isArray(KQ.state.hwPads)) {
       KQ.state.hwPads.forEach((p) => {
@@ -188,6 +189,7 @@
     try {
       window.localStorage.setItem(KQ.PEN_COLOR_STORAGE_KEY, normalized);
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
     if (Array.isArray(KQ.state.hwPads)) {
       KQ.state.hwPads.forEach((p) => {
         if (p && typeof p.setPenColor === "function") p.setPenColor(normalized);
@@ -219,6 +221,7 @@
     try {
       window.localStorage.setItem(KQ.PEN_EFFECT_STORAGE_KEY, normalized);
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
     pencilSfx.stop();
     if (Array.isArray(KQ.state.hwPads)) {
       KQ.state.hwPads.forEach((p) => {
@@ -238,6 +241,7 @@
     try {
       window.localStorage.setItem(KQ.SOUND_STORAGE_KEY, KQ.state.soundEnabled ? "on" : "off");
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
     syncSoundUI();
     if (!(opts && opts.silent) && KQ.state.soundEnabled) {
       sfx.modalOpen();
@@ -250,6 +254,7 @@
     try {
       window.localStorage.setItem(KQ.SFX_VOLUME_STORAGE_KEY, String(lv));
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
     syncSoundUI();
     if (!(opts && opts.silent) && KQ.state.soundEnabled) {
       sfx.click();
@@ -261,6 +266,7 @@
     try {
       window.localStorage.setItem(KQ.PENCIL_SOUND_STORAGE_KEY, KQ.state.pencilSoundEnabled ? "on" : "off");
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
     if (!KQ.state.pencilSoundEnabled) {
       pencilSfx.stop();
     }
@@ -281,6 +287,7 @@
     try {
       window.localStorage.setItem(KQ.PENCIL_VOLUME_STORAGE_KEY, String(lv));
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
     syncSoundUI();
     if (!(opts && opts.silent) && KQ.state.pencilSoundEnabled) {
       pencilSfx.preview();

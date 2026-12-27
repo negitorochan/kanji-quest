@@ -1,0 +1,169 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private minimal profile for an authenticated Kanji Quest user (no PII such as email).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication user UID (immutable, must match document ID).",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional display name from Google Sign-In.",
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional https/http avatar URL from Google Sign-In, or empty string.",
+          "maxLength": 2048
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "ProgressSync": {
+      "title": "Progress Sync Snapshot",
+      "description": "Serialized core learning progress, study logs, combo state, tracing scores, sheet history, parent auth hashes, and preferences for one user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID (immutable, must match parent {userId}).",
+          "maxLength": 128
+        },
+        "app": {
+          "type": "string",
+          "description": "Application identifier (kanji-quest-g4).",
+          "maxLength": 40
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Backup schema version (1..10)."
+        },
+        "payloadJson": {
+          "type": "string",
+          "description": "Serialized JSON string of progress, readingProgress, tracingScores, studyLog, comboStore, sheetStore, handwritingPrefs, parentAuth, and prefs.",
+          "minLength": 2,
+          "maxLength": 350000
+        },
+        "masteredCount": {
+          "type": "integer",
+          "description": "Total mastered kanji count across grades 1..6 (0..5000)."
+        },
+        "totalSolved": {
+          "type": "integer",
+          "description": "Total solved question count (0..10000000)."
+        },
+        "totalSec": {
+          "type": "integer",
+          "description": "Total study seconds (0..1000000000)."
+        },
+        "studyGrade": {
+          "type": "integer",
+          "description": "Active elementary school grade (1..6)."
+        },
+        "updatedAtMs": {
+          "type": "integer",
+          "description": "Client epoch milliseconds when snapshot was written (>= 0)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when the snapshot doc was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when the snapshot doc was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "app",
+        "schemaVersion",
+        "payloadJson",
+        "masteredCount",
+        "totalSolved",
+        "totalSec",
+        "studyGrade",
+        "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HandwritingSync": {
+      "title": "Handwriting History Sync",
+      "description": "Serialized JSON array of protected and most recent compact SVG handwriting entries (free-drawing gallery stays local).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID (immutable, must match parent {userId}).",
+          "maxLength": 128
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Handwriting sync schema version (1..10)."
+        },
+        "entriesJson": {
+          "type": "string",
+          "description": "Serialized JSON array of handwriting history entries (avoiding nested arrays in Firestore).",
+          "minLength": 2,
+          "maxLength": 450000
+        },
+        "entryCount": {
+          "type": "integer",
+          "description": "Number of entries stored in entriesJson (0..1000)."
+        },
+        "protectedCount": {
+          "type": "integer",
+          "description": "Number of protected entries stored in entriesJson (0..entryCount)."
+        },
+        "updatedAtMs": {
+          "type": "integer",
+          "description": "Client epoch milliseconds when handwriting sync was written (>= 0)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when the handwriting sync doc was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when the handwriting sync doc was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "schemaVersion",
+        "entriesJson",
+        "entryCount",
+        "protectedCount",
+        "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Authenticated user's private profile document."
+    },
+    "/users/{userId}/sync/progress": {
+      "schema": "ProgressSync",
+      "description": "Authenticated user's core learning progress and preferences snapshot."
+    },
+    "/users/{userId}/sync/handwriting": {
+      "schema": "HandwritingSync",
+      "description": "Authenticated user's protected and recent handwriting SVG history snapshot."
+    }
+  }
+}

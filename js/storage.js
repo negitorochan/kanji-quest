@@ -125,6 +125,7 @@
         recentKanji: KQ.comboStore.recentKanji.slice(-KQ.COMBO_RECENT_WINDOW)
       }));
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
   }
 
   function loadComboStore() {
@@ -333,6 +334,7 @@
         retentionDays: KQ.hwLogPrefs.retentionDays
       }));
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
   }
 
   function sanitizeHandwritingEntry(raw, fallbackOutcome) {
@@ -623,6 +625,7 @@
         window.localStorage.setItem(KQ.HW_LOG_STORAGE_KEY, JSON.stringify(KQ.hwLog.history));
       } catch (__) {}
     }
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("handwriting");
   }
 
   function recordHandwritingEntry(question, mode, hwItems, outcome, strokeWarn, customNowMs) {
@@ -1503,6 +1506,7 @@
     KQ.updateStartDashboard();
     if (KQ.el.settingsModal && !KQ.el.settingsModal.classList.contains("hidden")) KQ.renderFontOptions();
     if (KQ.el.manageModal && !KQ.el.manageModal.classList.contains("hidden")) KQ.renderModal();
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("both");
 
     return {
       masteredCount: getMasteredKanjiSet().size,
@@ -1872,11 +1876,12 @@
     } catch (_) {}
   }
 
-  function saveStudyLog() {
+  function saveStudyLog(opts) {
     try {
       window.localStorage.setItem(KQ.STUDY_TIME_STORAGE_KEY, JSON.stringify(KQ.studyLog));
       KQ.studyTracker.unsavedSec = 0;
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress", opts);
   }
 
   function resetStudyLogData() {
@@ -2100,6 +2105,7 @@
     return (
       (KQ.el.manageModal && !KQ.el.manageModal.classList.contains("hidden")) ||
       (KQ.el.settingsModal && !KQ.el.settingsModal.classList.contains("hidden")) ||
+      (KQ.el.cloudSyncModal && !KQ.el.cloudSyncModal.classList.contains("hidden")) ||
       (KQ.el.gradeModal && !KQ.el.gradeModal.classList.contains("hidden")) ||
       (KQ.el.zoomModal && !KQ.el.zoomModal.classList.contains("hidden")) ||
       (KQ.el.hwZoomModal && !KQ.el.hwZoomModal.classList.contains("hidden")) ||
@@ -2150,7 +2156,7 @@
     updateHudTimerUI();
 
     if (KQ.studyTracker.unsavedSec >= 5) {
-      saveStudyLog();
+      saveStudyLog({ lowPriority: true });
     }
   }
 
@@ -2217,6 +2223,7 @@
         })
       );
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
   }
 
   function saveSheets() {
@@ -2229,6 +2236,7 @@
         })
       );
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
   }
 
   function getQuestionStatus(id) {
@@ -2432,6 +2440,7 @@
         })
       );
     } catch (_) {}
+    if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
   }
 
   function loadReadingProgress() {
