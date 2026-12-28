@@ -12,6 +12,7 @@ cloudflare.config.ts
 package.json
 package-lock.json
 README.md
+GEMINI.md
 .DS_Store
 Thumbs.db
 publish.bat

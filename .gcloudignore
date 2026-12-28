@@ -11,6 +11,7 @@ firestore.rules
 firebase-blueprint.json
 .firebaserc
 README.md
+GEMINI.md
 *.log
 *.map
 *.d.ts
