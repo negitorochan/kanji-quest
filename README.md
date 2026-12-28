@@ -20,11 +20,11 @@
 - `handwriting.js`（ハイブリッド手書き認識＆全1,026字画数辞書＆ペン/毛筆/チョーク/エフェクト）
 - `js/`（機能別13モジュール：`config.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `reading_quiz.js`, `print.js`, `pokedex.js`, `stroke_order_g1.js`, `tracing.js`, `app.js`, `cloud_sync.js`）
 - Cloud Run / Firebase 構成ファイル：`server.mjs`, `firebase-applet-config.json`, `firestore.rules`, `firebase-blueprint.json`, `.firebaserc`, `.gcloudignore`
-- `scripts/`（`build-preview.mjs`：単一HTMLプレビュー自動ビルド、`publish.mjs`：Git Commit & Push 支援）
+- `scripts/`（`build-preview.mjs`：単一HTMLプレビュー自動ビルド、`publish.mjs`：Git Commit & Push＋Cloud Run 自動デプロイ統合）
 
 ## デプロイ構成
 - **Cloudflare Workers Static Assets + GitHub**: GitHub への Push 時に Cloudflare Workers Builds が `npm run deploy`（`npm run build && npx cf deploy dist`）を実行します（`firebase-applet-config.json` は `dist/` に含めないため Cloudflare 静的版は従来通り動作）。
-- **Google Cloud Run + Firebase Auth / Firestore**: `server.mjs`（依存ゼロの Node.js 22 サーバー）から配信（公開URL：`https://kanji-quest.cloud.run`）。`X-Robots-Tag: noindex, nofollow` 維持と `/__/auth/*`・`/__/firebase/init.json` リバースプロキシを備え、Google ログイン時の認証ドメインも `kanji-quest.cloud.run` に統一しています。
+- **Google Cloud Run + Firebase Auth / Firestore**: `server.mjs`（依存ゼロの Node.js 22 サーバー）から配信（公開URL：`https://kanji-quest.cloud.run`）。`X-Robots-Tag: noindex, nofollow` 維持と `/__/auth/*`・`/__/firebase/init.json` リバースプロキシを備え、Google ログイン時の認証ドメインも `kanji-quest.cloud.run` に統一しています。`node scripts/publish.mjs` 実行で GitHub Push とあわせて Cloud Run へ自動デプロイできます（`--cloudrun-only` / `npm run deploy:cloudrun` で Cloud Run のみ、`--skip-cloudrun` で GitHub Push のみ実行可能）。
 - 家族限定フェーズでは `robots.txt` と `_headers` / `server.mjs`（`X-Robots-Tag: noindex, nofollow`）で検索エンジン非掲載としています。
 
 ## クレジット

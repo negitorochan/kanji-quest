@@ -1,9 +1,143 @@
-// 漢字クエスト 自動 Commit & Push スクリプト（UTF-8日本語 Summary & Description 対応）
+// 漢字クエスト 自動 Commit & Push & Cloud Run デプロイスクリプト（UTF-8日本語 Summary & Description 対応）
 import fs from "node:fs";
 import path from "node:path";
 import cp from "node:child_process";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+
+// Google Cloud Run デプロイ設定（Starter Tier 無料枠制約を維持）
+export const CLOUD_RUN_CONFIG = {
+  project: "funky-waters-m4flp",
+  service: "kanji-quest",
+  region: "asia-east1",
+  maxInstances: 1,
+  noCpuBoost: true,
+  url: "https://kanji-quest.cloud.run"
+};
+
+/**
+ * Cloud Run デプロイ用の gcloud 引数配列を生成する
+ */
+export function buildCloudRunArgs(cfg = CLOUD_RUN_CONFIG) {
+  const args = [
+    "run",
+    "deploy",
+    cfg.service,
+    "--source",
+    ".",
+    `--region=${cfg.region}`,
+    `--max=${cfg.maxInstances}`
+  ];
+  if (cfg.noCpuBoost) args.push("--no-cpu-boost");
+  args.push(`--project=${cfg.project}`, "--quiet");
+  return args;
+}
+
+/**
+ * gcloud CLI の場所を検出して { bin, binDir } を返す（未検出時は null）
+ */
+export function findGcloud() {
+  const isWin = process.platform === "win32";
+  const envBin = (process.env.GCLOUD_BIN || "").trim();
+  if (envBin && fs.existsSync(envBin)) {
+    return { bin: path.basename(envBin), binDir: path.dirname(envBin) };
+  }
+
+  // PATH 上の gcloud を確認
+  const pathCheck = isWin
+    ? cp.spawnSync("cmd.exe", ["/d", "/c", "gcloud", "--version"], { stdio: "ignore" })
+    : cp.spawnSync("gcloud", ["--version"], { stdio: "ignore" });
+  if (pathCheck.status === 0) {
+    return { bin: isWin ? "gcloud.cmd" : "gcloud", binDir: "" };
+  }
+
+  if (isWin) {
+    const candidates = [
+      path.join(process.env.LOCALAPPDATA || "", "Google", "Cloud SDK", "google-cloud-sdk", "bin", "gcloud.cmd"),
+      "C:\\Program Files (x86)\\Google\\Cloud SDK\\google-cloud-sdk\\bin\\gcloud.cmd",
+      "C:\\Program Files\\Google\\Cloud SDK\\google-cloud-sdk\\bin\\gcloud.cmd"
+    ];
+    for (const fullPath of candidates) {
+      if (fullPath && fs.existsSync(fullPath)) {
+        return { bin: path.basename(fullPath), binDir: path.dirname(fullPath) };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Windows の空白入りインストールパスでも安全に gcloud を実行する
+ */
+export function spawnGcloud(gcloudInfo, args, opts = {}) {
+  const isWin = process.platform === "win32";
+  const env = { ...process.env, ...(opts.env || {}) };
+  if (gcloudInfo && gcloudInfo.binDir) {
+    const sep = isWin ? ";" : ":";
+    env.PATH = `${gcloudInfo.binDir}${sep}${env.PATH || ""}`;
+  }
+  const cmd = gcloudInfo && gcloudInfo.bin ? gcloudInfo.bin : isWin ? "gcloud.cmd" : "gcloud";
+  return cp.spawnSync(cmd, args, {
+    ...opts,
+    env,
+    shell: isWin
+  });
+}
+
+/**
+ * Cloud Run へソースデプロイを実行する
+ */
+export function deployToCloudRun({ dryRun = false, cfg = CLOUD_RUN_CONFIG } = {}) {
+  console.log("\n--------------------------------------------------");
+  console.log("  Google Cloud Run デプロイ");
+  console.log("--------------------------------------------------");
+
+  if (!fs.existsSync("firebase-applet-config.json") || !fs.existsSync("server.mjs")) {
+    console.log("firebase-applet-config.json または server.mjs が無いため、Cloud Run デプロイをスキップしました。");
+    return { ok: true, skipped: true };
+  }
+
+  const args = buildCloudRunArgs(cfg);
+  if (dryRun) {
+    console.log(`[DRY RUN] 実行予定コマンド:\n  gcloud ${args.join(" ")}`);
+    return { ok: true, dryRun: true };
+  }
+
+  const gcloudInfo = findGcloud();
+  if (!gcloudInfo) {
+    console.error("エラー: gcloud CLI が見つかりませんでした。");
+    console.error("以下のコマンドでインストールし、初回のみサインインしてください:");
+    console.error("  winget install --id Google.CloudSDK -e");
+    console.error("  gcloud auth login");
+    return { ok: false, reason: "not_installed" };
+  }
+
+  const authRes = spawnGcloud(
+    gcloudInfo,
+    ["auth", "list", "--filter=status:ACTIVE", "--format=value(account)"],
+    { encoding: "utf8" }
+  );
+  const activeAccount = (authRes.stdout || "").trim();
+  if (authRes.status !== 0 || !activeAccount) {
+    console.error("エラー: Google Cloud へのサインインが確認できませんでした。");
+    console.error("PowerShell で以下のコマンドを実行し、funky-waters-m4flp のアカウントでサインインしてください:");
+    console.error("  gcloud auth login");
+    return { ok: false, reason: "not_authenticated" };
+  }
+
+  console.log(`アカウント: ${activeAccount}`);
+  console.log(`実行コマンド: gcloud ${args.join(" ")}\n`);
+
+  const depRes = spawnGcloud(gcloudInfo, args, { stdio: "inherit" });
+  if (depRes.status !== 0) {
+    console.error(`\nCloud Run デプロイに失敗しました（終了コード: ${depRes.status}）。`);
+    return { ok: false, reason: "deploy_failed", status: depRes.status };
+  }
+
+  console.log(`\n✅ Google Cloud Run へのデプロイが完了しました！`);
+  console.log(`公開URL: ${cfg.url}`);
+  return { ok: true };
+}
 
 /**
  * js/config.js から最新の APP_CHANGELOG エントリを安全に取得する
@@ -92,8 +226,21 @@ export function buildCommitMessage({ ver = "", changed = [], customMsg = "", lat
 
 function main() {
   console.log("==================================================");
-  console.log("  漢字クエスト 自動 Commit & Push ツール");
+  console.log("  漢字クエスト 自動 Commit & Push & Cloud Run ツール");
   console.log("==================================================\n");
+
+  const rawArgs = process.argv.slice(2);
+  const isDryRun = rawArgs.includes("--dry-run");
+  const skipCloudRun = rawArgs.includes("--skip-cloudrun") || rawArgs.includes("--no-cloudrun");
+  const cloudRunOnly = rawArgs.includes("--cloudrun-only");
+  const knownFlags = new Set(["--dry-run", "--skip-cloudrun", "--no-cloudrun", "--cloudrun-only"]);
+  const userArgs = rawArgs.filter((a) => !knownFlags.has(a));
+
+  if (cloudRunOnly) {
+    const crRes = deployToCloudRun({ dryRun: isDryRun });
+    if (!crRes.ok) process.exit(crRes.status || 1);
+    process.exit(0);
+  }
 
 // 1. システムの git または GitHub Desktop 同梱の最新 git.exe を自動検出
 function parseAppVer(name) {
@@ -147,6 +294,7 @@ if (stRes.status !== 0) {
 const statusText = (stRes.stdout || "").replace(/\r?\n+$/, "");
 if (!statusText.trim()) {
   console.log("変更されたファイルはありませんでした。すでに最新です。");
+  console.log("Cloud Run だけ再デプロイしたい場合は `node scripts/publish.mjs --cloudrun-only` を実行してください。");
   process.exit(0);
 }
 
@@ -161,8 +309,6 @@ if (!statusText.trim()) {
     .map((line) => line.slice(3).trim())
     .filter(Boolean);
 
-  const userArgs = process.argv.slice(2).filter((a) => a !== "--dry-run");
-  const isDryRun = process.argv.includes("--dry-run");
   const customMsg = userArgs.join(" ").trim();
   const latestChangelog = readLatestChangelog();
   const { summary, description } = buildCommitMessage({ ver, changed, customMsg, latestChangelog });
@@ -174,6 +320,9 @@ if (!statusText.trim()) {
 
   if (isDryRun) {
     console.log("[DRY RUN] Commit と Push はスキップしました。");
+    if (!skipCloudRun) {
+      deployToCloudRun({ dryRun: true });
+    }
     process.exit(0);
   }
 
@@ -186,6 +335,15 @@ if (!statusText.trim()) {
 
   console.log("\n✅ GitHub への Commit & Push が完了しました！");
   console.log("数分後に Cloudflare Workers へ自動デプロイされます。");
+
+  // 5. 続けて Google Cloud Run へデプロイ（--skip-cloudrun 指定時は省略）
+  if (!skipCloudRun) {
+    const crRes = deployToCloudRun({ dryRun: false });
+    if (!crRes.ok) {
+      console.error("\nGitHub への Push（Cloudflare Workers 自動デプロイ）は完了しましたが、Cloud Run へのデプロイに失敗しました。");
+      process.exit(crRes.status || 1);
+    }
+  }
 }
 
 const isDirectRun = process.argv[1] &&
