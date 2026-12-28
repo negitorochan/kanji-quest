@@ -343,21 +343,12 @@
     parentPinDots: document.getElementById("parent-pin-dots"),
     parentPinKeypad: document.getElementById("parent-pin-keypad"),
     parentPinMsg: document.getElementById("parent-pin-msg"),
-    parentPinForgotBtn: document.getElementById("parent-pin-forgot-btn"),
     parentPinCancelBtn: document.getElementById("parent-pin-cancel-btn"),
-    parentRecoveryBox: document.getElementById("parent-recovery-box"),
-    parentRecoveryHint: document.getElementById("parent-recovery-hint"),
-    parentRecoveryStartBtn: document.getElementById("parent-recovery-start-btn"),
-    parentRecoveryVerifyCodeBtn: document.getElementById("parent-recovery-verify-code-btn"),
-    parentRecoveryMsg: document.getElementById("parent-recovery-msg"),
-    parentRecoveryBackBtn: document.getElementById("parent-recovery-back-btn"),
     parentZoneContent: document.getElementById("parent-zone-content"),
     parentAccItems: document.querySelectorAll(".parent-acc-item"),
     parentAccToggles: document.querySelectorAll("[data-parent-acc-toggle]"),
     parentAuthPill: document.getElementById("parent-auth-pill"),
-    parentRecoveryEmailStatus: document.getElementById("parent-recovery-email-status"),
     parentPinChangeBtn: document.getElementById("parent-pin-change-btn"),
-    parentEmailSetBtn: document.getElementById("parent-email-set-btn"),
     parentPinChangePanel: document.getElementById("parent-pin-change-panel"),
     parentChangeTitle: document.getElementById("parent-change-title"),
     parentChangeDots: document.getElementById("parent-change-dots"),
@@ -1322,28 +1313,6 @@
         KQ.hidePinPanels();
       });
     }
-    if (KQ.el.parentPinForgotBtn) {
-      KQ.el.parentPinForgotBtn.addEventListener("click", () => {
-        KQ.sfx.click();
-        KQ.openPinRecoveryPanel();
-      });
-    }
-    if (KQ.el.parentRecoveryStartBtn) {
-      KQ.el.parentRecoveryStartBtn.addEventListener("click", () => {
-        KQ.startPinRecoveryByEmail();
-      });
-    }
-    if (KQ.el.parentRecoveryVerifyCodeBtn) {
-      KQ.el.parentRecoveryVerifyCodeBtn.addEventListener("click", () => {
-        KQ.verifyRecoveryCodePrompt();
-      });
-    }
-    if (KQ.el.parentRecoveryBackBtn) {
-      KQ.el.parentRecoveryBackBtn.addEventListener("click", () => {
-        KQ.sfx.click();
-        KQ.startPinFlow("unlock");
-      });
-    }
     if (KQ.el.parentPinChangeBtn) {
       KQ.el.parentPinChangeBtn.addEventListener("click", () => {
         KQ.sfx.click();
@@ -1360,29 +1329,6 @@
       KQ.el.parentChangeCancelBtn.addEventListener("click", () => {
         KQ.sfx.modalClose();
         KQ.closeChangePinPanel();
-      });
-    }
-    if (KQ.el.parentEmailSetBtn) {
-      KQ.el.parentEmailSetBtn.addEventListener("click", () => {
-        KQ.sfx.click();
-        const hint = KQ.parentAuth.recoveryEmailMask ? `\n現在の登録：${KQ.parentAuth.recoveryEmailMask}` : "";
-        const entered = window.prompt(
-          `暗証番号を忘れた時の「再設定用メールアドレス」を入力してください。${hint}\n※空にしてOKを押すと登録を解除します。`,
-          ""
-        );
-        if (entered === null) return;
-        try {
-          const r = KQ.setParentRecoveryEmail(entered);
-          KQ.showSettingsFeedback(
-            KQ.el.parentAuthMsg,
-            r.cleared
-              ? "再設定用メールアドレスの登録を解除しました。"
-              : `✅ 再設定用メールアドレス（${r.mask}）を登録しました！`,
-            false
-          );
-        } catch (err) {
-          KQ.showSettingsFeedback(KQ.el.parentAuthMsg, err.message || "メールアドレスの形式が正しくありません。", true);
-        }
       });
     }
     (KQ.el.parentAccToggles || []).forEach((btn) => {
@@ -1788,7 +1734,7 @@
     GAS_TEMPLATE_CODE: KQ.GAS_TEMPLATE_CODE
   };
 
-  // 保護者認証（4桁暗証番号・再設定用メール）公開API
+  // 保護者認証（4桁暗証番号）公開API
   window.KANJI_QUEST_PARENT_API = {
     isUnlocked: () => KQ.state.parentUnlocked,
     unlock: () => KQ.setParentUnlocked(true),
@@ -1797,17 +1743,12 @@
     collapseAllSections: KQ.collapseAllParentAccordions,
     scrollToElement: KQ.scrollSettingsToElement,
     hasPin: () => Boolean(KQ.parentAuth.pinHash),
-    hasRecoveryEmail: () => Boolean(KQ.parentAuth.recoveryEmailHash),
-    getRecoveryEmailMask: () => KQ.parentAuth.recoveryEmailMask,
     verifyPin: (pin) => Boolean(KQ.parentAuth.pinHash && KQ.hashPin(pin) === KQ.parentAuth.pinHash),
     setPinForTest: (pin) => {
       KQ.parentAuth.pinHash = pin ? KQ.hashPin(pin) : "";
       KQ.saveParentAuth();
       KQ.syncParentAuthUI();
     },
-    setRecoveryEmail: KQ.setParentRecoveryEmail,
-    verifyRecoveryEmail: (email) => Boolean(KQ.parentAuth.recoveryEmailHash && KQ.hashEmail(email) === KQ.parentAuth.recoveryEmailHash),
-    getPendingResetCode: () => KQ.pinFlow.pendingCode,
     clearAuthForTest: () => {
       KQ.parentAuth.pinHash = "";
       KQ.parentAuth.recoveryEmailHash = "";

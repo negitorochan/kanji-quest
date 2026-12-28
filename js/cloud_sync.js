@@ -127,9 +127,12 @@
     parentDesc: document.getElementById("cloud-parent-desc"),
     parentAccount: document.getElementById("cloud-parent-account"),
     parentSignInBtn: document.getElementById("cloud-parent-signin-btn"),
+    parentResolveBtn: document.getElementById("cloud-parent-resolve-btn"),
     parentSignOutBtn: document.getElementById("cloud-parent-signout-btn"),
     parentPushBtn: document.getElementById("cloud-parent-push-btn"),
     parentPullBtn: document.getElementById("cloud-parent-pull-btn"),
+    parentFallbackWrap: document.getElementById("cloud-parent-fallback-wrap"),
+    parentFallbackLink: document.getElementById("cloud-parent-fallback-link"),
     parentMsg: document.getElementById("cloud-parent-msg"),
     modal: document.getElementById("cloud-sync-modal"),
     modalCloseBtn: document.getElementById("cloud-sync-close-btn"),
@@ -227,23 +230,34 @@
     });
   }
 
+  function isParentUnlocked() {
+    return Boolean(KQ.state && KQ.state.parentUnlocked);
+  }
+
   function hideFallbackLink() {
     if (els.modalFallbackWrap) els.modalFallbackWrap.classList.add("hidden");
+    if (els.parentFallbackWrap) els.parentFallbackWrap.classList.add("hidden");
   }
 
   function showFallbackLink(reasonText) {
-    if (!els.modalFallbackWrap || !els.modalFallbackLink) return;
     const standaloneUrl = new URL(window.location.href);
     if (standaloneUrl.hostname === "127.0.0.1") {
       standaloneUrl.hostname = "localhost";
     }
-    els.modalFallbackLink.href = standaloneUrl.toString();
-    els.modalFallbackWrap.classList.remove("hidden");
+    const href = standaloneUrl.toString();
+    if (els.modalFallbackWrap && els.modalFallbackLink) {
+      els.modalFallbackLink.href = href;
+      els.modalFallbackWrap.classList.remove("hidden");
+    }
+    if (els.parentFallbackWrap && els.parentFallbackLink) {
+      els.parentFallbackLink.href = href;
+      els.parentFallbackWrap.classList.remove("hidden");
+    }
     if (reasonText) showFeedback(reasonText, true);
   }
 
   function getHeaderStatusText() {
-    if (!currentUser) return "ログイン";
+    if (!currentUser) return "未ログイン";
     if (syncStatus === "syncing") return "保存中…";
     if (syncStatus === "dirty") return "未保存";
     if (syncStatus === "checking") return "確認中…";
@@ -269,9 +283,7 @@
     if (els.headerBtn) {
       els.headerBtn.classList.toggle("is-signed-in", signedIn);
       els.headerBtn.classList.toggle("is-sync-warn", syncStatus === "conflict" || syncStatus === "error");
-      els.headerBtn.title = signedIn
-        ? `Google ログイン中（${currentUser.email || ""}）・${getHeaderStatusText()}`
-        : "Google でログインして学習進捗をクラウド保存";
+      els.headerBtn.title = "設定の「保護者」からクラウド同期を管理できます";
     }
     if (els.headerAvatar) {
       if (signedIn && photo) {
@@ -297,9 +309,10 @@
         : "未ログインです。ログインしなくてもこのまま遊べますが、Google アカウントでログインすると別端末とも進捗を共有できます。";
     }
     if (els.parentSignInBtn) els.parentSignInBtn.classList.toggle("hidden", signedIn);
+    if (els.parentResolveBtn) els.parentResolveBtn.classList.toggle("hidden", !signedIn || !pendingConflict);
     if (els.parentSignOutBtn) els.parentSignOutBtn.classList.toggle("hidden", !signedIn);
-    if (els.parentPushBtn) els.parentPushBtn.classList.toggle("hidden", !signedIn);
-    if (els.parentPullBtn) els.parentPullBtn.classList.toggle("hidden", !signedIn);
+    if (els.parentPushBtn) els.parentPushBtn.classList.toggle("hidden", !signedIn || Boolean(pendingConflict));
+    if (els.parentPullBtn) els.parentPullBtn.classList.toggle("hidden", !signedIn || Boolean(pendingConflict));
 
     if (els.modalSignedOut) els.modalSignedOut.classList.toggle("hidden", signedIn);
     if (els.modalSignedIn) els.modalSignedIn.classList.toggle("hidden", !signedIn || Boolean(pendingConflict));
@@ -322,13 +335,11 @@
   }
 
   function openModal() {
-    if (!els.modal) return;
+    // クラウド同期の操作・競合解消は保護者ロック解除中のみ許可
+    if (!els.modal || !isParentUnlocked() || !pendingConflict) return;
     if (typeof KQ.closeHeaderMenu === "function") KQ.closeHeaderMenu();
     els.modal.classList.remove("hidden");
     if (typeof KQ.pauseStudyClock === "function") KQ.pauseStudyClock();
-    if (window.self !== window.top && !currentUser) {
-      showFallbackLink("埋め込みプレビュー内ではログインできない場合があります。下のリンクからブラウザで開いてログインしてください。");
-    }
     syncUI();
     if (KQ.sfx && typeof KQ.sfx.modalOpen === "function") KQ.sfx.modalOpen();
   }
@@ -973,8 +984,13 @@
     }
 
     syncUI();
-    openModal();
-    showFeedback("この端末とクラウドの両方に学習記録があります。どう扱うか選んでください。", false);
+    // 保護者ロック解除中の場合のみ競合解消モーダルを自動で開く（未解除時は保護者タブ内に案内ボタンを表示）
+    if (isParentUnlocked()) {
+      openModal();
+      showFeedback("この端末とクラウドの両方に学習記録があります。どう扱うか選んでください。", false);
+    } else {
+      showFeedback("この端末とクラウドの両方に学習記録があります。設定の「保護者」から統合方法を選んでください。", false);
+    }
   }
 
   async function initialSyncForUser(user, forcePull) {
@@ -1043,8 +1059,9 @@
     }
   }
 
-  // ---------- 認証アクション ----------
+  // ---------- 認証アクション（保護者ロック解除中のみ実行可能） ----------
   async function handleSignIn() {
+    if (!isParentUnlocked()) return;
     hideFallbackLink();
     showFeedback("", false);
 
@@ -1087,6 +1104,7 @@
   }
 
   async function handleSignOut() {
+    if (!isParentUnlocked()) return;
     if (dirtyProgress || dirtyHandwriting) {
       await flushPendingWrites();
     }
@@ -1110,8 +1128,7 @@
     }
   }
 
-  // ---------- イベント結線 ----------
-  if (els.headerBtn) els.headerBtn.addEventListener("click", openModal);
+  // ---------- イベント結線（ヘッダーラベルは表示専用のためクリック無効・操作は保護者タブのみ） ----------
   if (els.modalCloseBtn) els.modalCloseBtn.addEventListener("click", closeModal);
   if (els.modal) {
     els.modal.addEventListener("click", (e) => {
@@ -1121,17 +1138,18 @@
 
   if (els.modalSignInBtn) els.modalSignInBtn.addEventListener("click", handleSignIn);
   if (els.parentSignInBtn) els.parentSignInBtn.addEventListener("click", handleSignIn);
+  if (els.parentResolveBtn) els.parentResolveBtn.addEventListener("click", openModal);
   if (els.modalSignOutBtn) els.modalSignOutBtn.addEventListener("click", handleSignOut);
   if (els.parentSignOutBtn) els.parentSignOutBtn.addEventListener("click", handleSignOut);
 
   const onManualPush = async () => {
-    if (!currentUser) return;
+    if (!currentUser || !isParentUnlocked()) return;
     try {
       await uploadBothNow(currentUser, null, true);
     } catch {}
   };
   const onManualPull = async () => {
-    if (!currentUser) return;
+    if (!currentUser || !isParentUnlocked()) return;
     await initialSyncForUser(currentUser, true);
   };
 
@@ -1142,7 +1160,7 @@
 
   if (els.conflictMergeBtn) {
     els.conflictMergeBtn.addEventListener("click", async () => {
-      if (!pendingConflict || !currentUser) return;
+      if (!pendingConflict || !currentUser || !isParentUnlocked()) return;
       const { localPayload, cloudCore, cloudHwEntries } = pendingConflict;
       pendingConflict = null;
       const merged = mergePayloads(localPayload, cloudCore, cloudHwEntries);
@@ -1157,7 +1175,7 @@
 
   if (els.conflictUseCloudBtn) {
     els.conflictUseCloudBtn.addEventListener("click", () => {
-      if (!pendingConflict || !currentUser) return;
+      if (!pendingConflict || !currentUser || !isParentUnlocked()) return;
       const { cloudCore, cloudHwEntries, cloudProgressMeta } = pendingConflict;
       pendingConflict = null;
       applyCloudDataToLocal(cloudCore, cloudHwEntries, (cloudProgressMeta && cloudProgressMeta.updatedAtMs) || Date.now());
@@ -1169,7 +1187,7 @@
 
   if (els.conflictUseLocalBtn) {
     els.conflictUseLocalBtn.addEventListener("click", async () => {
-      if (!pendingConflict || !currentUser) return;
+      if (!pendingConflict || !currentUser || !isParentUnlocked()) return;
       const { localPayload } = pendingConflict;
       pendingConflict = null;
       try {

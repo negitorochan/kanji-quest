@@ -16,12 +16,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&family=Noto+Sans+JP:wght@400..900&family=Yomogi&family=Yuji+Syuku&family=Yusei+Magic&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/base.css?v=2.10.1" />
-  <link rel="stylesheet" href="css/home.css?v=2.10.1" />
-  <link rel="stylesheet" href="css/play.css?v=2.10.1" />
-  <link rel="stylesheet" href="css/modals.css?v=2.10.1" />
-  <link rel="stylesheet" href="css/print.css?v=2.10.1" />
-  <link rel="stylesheet" href="css/tracing.css?v=2.10.1" />
+  <link rel="stylesheet" href="css/base.css?v=2.11.0" />
+  <link rel="stylesheet" href="css/home.css?v=2.11.0" />
+  <link rel="stylesheet" href="css/play.css?v=2.11.0" />
+  <link rel="stylesheet" href="css/modals.css?v=2.11.0" />
+  <link rel="stylesheet" href="css/print.css?v=2.11.0" />
+  <link rel="stylesheet" href="css/tracing.css?v=2.11.0" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -57,11 +57,11 @@
           </span>
         </button>
         <div id="header-actions" class="header-actions">
-          <button id="cloud-auth-btn" class="icon-btn cloud-auth-btn hidden" type="button" title="Google でログインして学習進捗をクラウド保存">
+          <span id="cloud-auth-btn" class="icon-btn cloud-auth-btn is-readonly hidden" role="status" aria-live="polite" title="設定の「保護者」からクラウド同期を管理できます">
             <span id="cloud-auth-icon" aria-hidden="true">☁️</span>
             <img id="cloud-auth-avatar" class="cloud-auth-avatar hidden" src="" alt="" width="20" height="20" referrerpolicy="no-referrer" />
-            <span id="cloud-auth-label" class="icon-btn-label">ログイン</span>
-          </button>
+            <span id="cloud-auth-label" class="icon-btn-label">未ログイン</span>
+          </span>
           <button id="top-print-btn" class="icon-btn" type="button" data-grade-title-tpl="A4プリントを{作|つく}る・こたえを{見|み}る" title="A4プリントを作る・こたえを見る">
             <span aria-hidden="true">🖨️</span>
             <span class="icon-btn-label" data-grade-tpl="{印刷|いんさつ}モード">いんさつモード</span>
@@ -407,7 +407,7 @@
           </button>
         </div>
         <div class="pen-dock-foot">
-          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.10.0（2026.12.28）</button>
+          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.11.0（2026.12.29）</button>
         </div>
       </section>
     </main>
@@ -1584,16 +1584,16 @@
             <span id="parent-lock-pill" class="settings-status-pill">🔒 ロック中</span>
           </div>
 
-          <!-- ロック中の保護者ゲート（4桁暗証番号テンキー＆初回設定＆再設定メール対応） -->
+          <!-- ロック中の保護者ゲート（4桁暗証番号テンキー＆初回設定） -->
           <div id="parent-gate-box" class="parent-gate-box">
             <p id="parent-zone-desc" class="parent-zone-desc">
-              学習データの保存・引き継ぎ・リセット、手書きデータの保存設定を管理する機能です。お子様の誤操作を防ぐため、暗証番号で保護されています。
+              クラウド同期・学習データの保存・引き継ぎ・リセット、手書きデータの保存設定を管理する機能です。お子様の誤操作を防ぐため、暗証番号で保護されています。
             </p>
             <button id="parent-gate-open-btn" class="ghost-btn-inline parent-gate-open-btn" type="button">
               🔑 はじめての暗証番号を設定して開く
             </button>
 
-            <!-- 4桁暗証番号テンキー入力パネル（初回設定・解除・再設定で共通利用） -->
+            <!-- 4桁暗証番号テンキー入力パネル（初回設定・解除で共通利用） -->
             <div id="parent-pin-panel" class="parent-pin-panel hidden">
               <p id="parent-pin-title" class="parent-gate-question">保護者用の暗証番号（4桁）を入力してください</p>
               <p id="parent-pin-sub" class="parent-pin-sub hidden"></p>
@@ -1619,22 +1619,7 @@
               </div>
               <p id="parent-pin-msg" class="settings-feedback is-error hidden" role="status" aria-live="polite"></p>
               <div class="parent-pin-actions">
-                <button id="parent-pin-forgot-btn" class="pin-link-btn hidden" type="button">❓ 暗証番号を忘れた方はこちら</button>
                 <button id="parent-pin-cancel-btn" class="version-reload-btn" type="button">✕ キャンセル</button>
-              </div>
-            </div>
-
-            <!-- 暗証番号を忘れた時の再設定パネル（登録メールアドレス照合＋GASコード送信対応） -->
-            <div id="parent-recovery-box" class="parent-pin-panel hidden">
-              <p class="parent-gate-question">🔑 暗証番号の再設定</p>
-              <p id="parent-recovery-hint" class="parent-pin-sub">登録中のメールアドレスを確認して暗証番号を再設定します。</p>
-              <div class="settings-btn-grid">
-                <button id="parent-recovery-start-btn" class="ghost-btn-inline" type="button">✉️ メールアドレスを入力して確認</button>
-                <button id="parent-recovery-verify-code-btn" class="ghost-btn-inline hidden" type="button">🔢 届いた6桁コードを入力</button>
-              </div>
-              <p id="parent-recovery-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
-              <div class="parent-pin-actions">
-                <button id="parent-recovery-back-btn" class="version-reload-btn" type="button">← 暗証番号入力へ戻る</button>
               </div>
             </div>
           </div>
@@ -1645,22 +1630,18 @@
               <span class="parent-unlock-note">保護者向け機能のロックを解除しています（設定を閉じると自動で再ロックされます）</span>
             </div>
 
-            <!-- 0. 暗証番号・再設定用メールアドレスの管理 -->
+            <!-- 0. 暗証番号の管理 -->
             <div class="config-group settings-section-box parent-acc-item" data-parent-acc="auth">
               <button type="button" class="parent-acc-head" data-parent-acc-toggle="auth" aria-expanded="false">
-                <span class="parent-acc-title">🔑 暗証番号・再設定用メールの管理</span>
+                <span class="parent-acc-title">🔑 暗証番号の管理</span>
                 <span class="parent-acc-right">
                   <span id="parent-auth-pill" class="settings-status-pill is-ok">✅ 暗証番号 設定済み</span>
                   <span class="parent-acc-caret" aria-hidden="true">▾</span>
                 </span>
               </button>
               <div class="parent-acc-body hidden">
-                <p id="parent-recovery-email-status" class="settings-sound-desc">
-                  再設定用メールアドレス：未登録（暗証番号を忘れた時のため登録をおすすめします）
-                </p>
                 <div class="settings-btn-grid">
                   <button id="parent-pin-change-btn" class="ghost-btn-inline" type="button">🔄 暗証番号を変更する</button>
-                  <button id="parent-email-set-btn" class="ghost-btn-inline" type="button">✉️ 再設定用メールを登録・変更</button>
                 </div>
 
                 <!-- 暗証番号変更用テンキーパネル -->
@@ -1691,12 +1672,6 @@
                   </div>
                 </div>
 
-                <div class="parent-guide-box">
-                  <p class="parent-guide-title">📖 暗証番号を忘れた場合の再設定について</p>
-                  <ol class="sheet-help-steps">
-                    <li>再設定用メールアドレスを登録しておくと、ロック画面の「暗証番号を忘れた方はこちら」からメールアドレス照合で新しい暗証番号を再設定できます。</li>
-                  </ol>
-                </div>
                 <p id="parent-auth-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
               </div>
             </div>
@@ -1717,9 +1692,13 @@
                 <p id="cloud-parent-account" class="cloud-parent-account">未ログインです。</p>
                 <div class="settings-btn-grid">
                   <button id="cloud-parent-signin-btn" class="cloud-google-btn" type="button">☁️ Google でログインして同期</button>
+                  <button id="cloud-parent-resolve-btn" class="cloud-google-btn hidden" type="button">⚠️ データ統合を確認する</button>
                   <button id="cloud-parent-push-btn" class="ghost-btn-inline hidden" type="button">🔄 今すぐクラウドに保存</button>
                   <button id="cloud-parent-pull-btn" class="ghost-btn-inline hidden" type="button">☁️ クラウドから読み込む</button>
                   <button id="cloud-parent-signout-btn" class="ghost-btn-inline is-danger-outline hidden" type="button">🚪 ログアウト</button>
+                </div>
+                <div id="cloud-parent-fallback-wrap" class="cloud-fallback-wrap hidden">
+                  <a id="cloud-parent-fallback-link" class="cloud-fallback-link" href="." target="_blank" rel="noopener noreferrer">🌐 ブラウザで開いてログイン</a>
                 </div>
                 <p id="cloud-parent-msg" class="settings-feedback hidden" role="status" aria-live="polite"></p>
               </div>
@@ -1837,7 +1816,7 @@
         </div>
       </div>
       <div id="settings-version-foot" class="settings-version-foot">
-        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.10.0（2026.12.28）</button>
+        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.11.0（2026.12.29）</button>
       </div>
     </div>
   </div>
@@ -1979,7 +1958,7 @@
       <div id="changelog-list" class="changelog-body"></div>
       <div class="changelog-credit">書き順データ：KanjiVG（Ulrich Apel 氏・CC BY-SA 3.0）</div>
       <div class="changelog-foot">
-        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.10.0（2026.12.28）</span>
+        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.11.0（2026.12.29）</span>
         <button id="changelog-reload-btn" class="version-reload-btn" type="button" title="キャッシュを更新して最新版を再読み込みします">🔄 最新版に更新</button>
       </div>
     </div>
@@ -2173,25 +2152,25 @@
     </div>
   </div>
 
-  <script src="questions_g1.js?v=2.10.1"></script>
-  <script src="questions_g2.js?v=2.10.1"></script>
-  <script src="questions_g3.js?v=2.10.1"></script>
-  <script src="questions_g4.js?v=2.10.1"></script>
-  <script src="questions_g5.js?v=2.10.1"></script>
-  <script src="questions_g6.js?v=2.10.1"></script>
-  <script src="handwriting.js?v=2.10.1"></script>
-  <script src="js/config.js?v=2.10.1"></script>
-  <script src="js/fonts.js?v=2.10.1"></script>
-  <script src="js/sound.js?v=2.10.1"></script>
-  <script src="js/storage.js?v=2.10.1"></script>
-  <script src="js/parent.js?v=2.10.1"></script>
-  <script src="js/play.js?v=2.10.1"></script>
-  <script src="js/reading_quiz.js?v=2.10.1"></script>
-  <script src="js/print.js?v=2.10.1"></script>
-  <script src="js/pokedex.js?v=2.10.1"></script>
-  <script src="js/stroke_order_g1.js?v=2.10.1"></script>
-  <script src="js/tracing.js?v=2.10.1"></script>
-  <script src="js/app.js?v=2.10.1"></script>
-  <script type="module" src="js/cloud_sync.js?v=2.10.1"></script>
+  <script src="questions_g1.js?v=2.11.0"></script>
+  <script src="questions_g2.js?v=2.11.0"></script>
+  <script src="questions_g3.js?v=2.11.0"></script>
+  <script src="questions_g4.js?v=2.11.0"></script>
+  <script src="questions_g5.js?v=2.11.0"></script>
+  <script src="questions_g6.js?v=2.11.0"></script>
+  <script src="handwriting.js?v=2.11.0"></script>
+  <script src="js/config.js?v=2.11.0"></script>
+  <script src="js/fonts.js?v=2.11.0"></script>
+  <script src="js/sound.js?v=2.11.0"></script>
+  <script src="js/storage.js?v=2.11.0"></script>
+  <script src="js/parent.js?v=2.11.0"></script>
+  <script src="js/play.js?v=2.11.0"></script>
+  <script src="js/reading_quiz.js?v=2.11.0"></script>
+  <script src="js/print.js?v=2.11.0"></script>
+  <script src="js/pokedex.js?v=2.11.0"></script>
+  <script src="js/stroke_order_g1.js?v=2.11.0"></script>
+  <script src="js/tracing.js?v=2.11.0"></script>
+  <script src="js/app.js?v=2.11.0"></script>
+  <script type="module" src="js/cloud_sync.js?v=2.11.0"></script>
 </body>
 </html>

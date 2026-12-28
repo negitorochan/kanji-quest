@@ -1,8 +1,8 @@
-// 漢字クエスト 保護者向け機能（4桁暗証番号認証・変更・再設定メール・設定/学年モーダル）
+// 漢字クエスト 保護者向け機能（4桁暗証番号認証・変更・設定/学年モーダル）
 (function (KQ) {
   "use strict";
 
-  // ---------- 保護者向け：4桁暗証番号認証・変更・再設定用メールアドレス管理 ----------
+  // ---------- 保護者向け：4桁暗証番号認証・変更 ----------
   // ソルト付き128bit多段ハッシュ（外部ライブラリ不要・同期・決定的・平文をlocalStorageに残さない）
   function hashSecret(salt, text) {
     const str = `${salt}|${String(text || "")}`;
@@ -25,27 +25,6 @@
     return hashSecret("kq_g4_pin_v1", String(pin || "").trim());
   }
 
-  function normalizeEmail(email) {
-    return String(email || "").trim().toLowerCase();
-  }
-
-  function isValidEmail(email) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizeEmail(email));
-  }
-
-  function hashEmail(email) {
-    return hashSecret("kq_g4_mail_v1", normalizeEmail(email));
-  }
-
-  function maskEmail(email) {
-    const norm = normalizeEmail(email);
-    const parts = norm.split("@");
-    if (parts.length !== 2) return "";
-    const local = parts[0];
-    const head = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
-    return `${head}***@${parts[1]}`;
-  }
-
   function loadParentAuth() {
     KQ.parentAuth.pinHash = "";
     KQ.parentAuth.recoveryEmailHash = "";
@@ -56,8 +35,6 @@
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
         if (typeof parsed.pinHash === "string") KQ.parentAuth.pinHash = parsed.pinHash;
-        if (typeof parsed.recoveryEmailHash === "string") KQ.parentAuth.recoveryEmailHash = parsed.recoveryEmailHash;
-        if (typeof parsed.recoveryEmailMask === "string") KQ.parentAuth.recoveryEmailMask = parsed.recoveryEmailMask;
       }
     } catch (_) {}
   }
@@ -65,31 +42,10 @@
   function saveParentAuth() {
     try {
       window.localStorage.setItem(KQ.PARENT_AUTH_STORAGE_KEY, JSON.stringify({
-        pinHash: KQ.parentAuth.pinHash,
-        recoveryEmailHash: KQ.parentAuth.recoveryEmailHash,
-        recoveryEmailMask: KQ.parentAuth.recoveryEmailMask
+        pinHash: KQ.parentAuth.pinHash
       }));
     } catch (_) {}
     if (typeof KQ.notifyCloudDirty === "function") KQ.notifyCloudDirty("progress");
-  }
-
-  function setParentRecoveryEmail(rawEmail) {
-    const norm = normalizeEmail(rawEmail);
-    if (!norm) {
-      KQ.parentAuth.recoveryEmailHash = "";
-      KQ.parentAuth.recoveryEmailMask = "";
-      saveParentAuth();
-      syncParentAuthUI();
-      return { cleared: true };
-    }
-    if (!isValidEmail(norm)) {
-      throw new Error("正しいメールアドレスの形式（例：name@example.com）で入力してください。");
-    }
-    KQ.parentAuth.recoveryEmailHash = hashEmail(norm);
-    KQ.parentAuth.recoveryEmailMask = maskEmail(norm);
-    saveParentAuth();
-    syncParentAuthUI();
-    return { cleared: false, mask: KQ.parentAuth.recoveryEmailMask };
   }
 
   function updatePinDots(container, count) {
@@ -102,7 +58,6 @@
 
   function syncParentAuthUI() {
     const hasPin = Boolean(KQ.parentAuth.pinHash);
-    const hasMail = Boolean(KQ.parentAuth.recoveryEmailHash);
     if (KQ.el.parentGateOpenBtn) {
       KQ.el.parentGateOpenBtn.textContent = hasPin
         ? "🔓 暗証番号を入力して開く"
@@ -112,21 +67,11 @@
       KQ.el.parentAuthPill.classList.toggle("is-ok", hasPin);
       KQ.el.parentAuthPill.textContent = hasPin ? "✅ 暗証番号 設定済み" : "未設定";
     }
-    if (KQ.el.parentRecoveryEmailStatus) {
-      KQ.el.parentRecoveryEmailStatus.textContent = hasMail
-        ? `再設定用メールアドレス：${KQ.parentAuth.recoveryEmailMask}（登録済み）`
-        : "再設定用メールアドレス：未登録（暗証番号を忘れた時のため登録をおすすめします）";
-    }
-    if (KQ.el.parentPinForgotBtn) {
-      KQ.el.parentPinForgotBtn.classList.toggle("hidden", !(hasPin && KQ.pinFlow.mode === "unlock"));
-    }
   }
 
   function hidePinPanels() {
     if (KQ.el.parentPinPanel) KQ.el.parentPinPanel.classList.add("hidden");
-    if (KQ.el.parentRecoveryBox) KQ.el.parentRecoveryBox.classList.add("hidden");
     if (KQ.el.parentPinMsg) KQ.el.parentPinMsg.classList.add("hidden");
-    if (KQ.el.parentRecoveryMsg) KQ.el.parentRecoveryMsg.classList.add("hidden");
     if (KQ.el.parentGateOpenBtn && !KQ.state.parentUnlocked) KQ.el.parentGateOpenBtn.classList.remove("hidden");
     KQ.pinFlow.buffer = "";
     updatePinDots(KQ.el.parentPinDots, 0);
@@ -179,7 +124,6 @@
     KQ.pinFlow.buffer = "";
     if (mode === "setup1" || mode === "reset1") KQ.pinFlow.firstPin = "";
     if (KQ.el.parentGateOpenBtn) KQ.el.parentGateOpenBtn.classList.add("hidden");
-    if (KQ.el.parentRecoveryBox) KQ.el.parentRecoveryBox.classList.add("hidden");
     if (KQ.el.parentPinPanel) KQ.el.parentPinPanel.classList.remove("hidden");
     updatePinDots(KQ.el.parentPinDots, 0);
 
@@ -263,21 +207,7 @@
       KQ.pinFlow.lockUntilMs = 0;
       setParentUnlocked(true);
       KQ.sfx.modalOpen();
-      // 初回設定時に続けて再設定用メールアドレスの登録を案内（任意・後からでも登録可）
-      let mailMsg = "✅ 暗証番号（4桁）を設定しました！";
-      try {
-        const enteredMail = window.prompt(
-          "暗証番号を設定しました！\n続けて、暗証番号を忘れた時のための「再設定用メールアドレス」を登録しますか？\n（あとから「暗証番号・再設定用メールの管理」でも登録できます。今はスキップする場合はキャンセルを押してください）",
-          ""
-        );
-        if (enteredMail && enteredMail.trim()) {
-          const r = setParentRecoveryEmail(enteredMail);
-          if (!r.cleared) mailMsg = `✅ 暗証番号と再設定用メール（${r.mask}）を登録しました！`;
-        }
-      } catch (err) {
-        mailMsg = `✅ 暗証番号を設定しました！（※メール登録：${err.message}）`;
-      }
-      KQ.showSettingsFeedback(KQ.el.parentAuthMsg, mailMsg, false);
+      KQ.showSettingsFeedback(KQ.el.parentAuthMsg, "✅ 暗証番号（4桁）を設定しました！", false);
       return;
     }
 
@@ -320,78 +250,11 @@
       if (KQ.pinFlow.failCount >= 5) {
         KQ.pinFlow.lockUntilMs = Date.now() + 30000;
         KQ.pinFlow.failCount = 0;
-        KQ.showSettingsFeedback(KQ.el.parentPinMsg, "5回連続で間違えたため、30秒間ロックしました。暗証番号を忘れた場合は下から再設定できます。", true);
+        KQ.showSettingsFeedback(KQ.el.parentPinMsg, "5回連続で間違えたため、30秒間ロックしました。", true);
       } else {
         KQ.showSettingsFeedback(KQ.el.parentPinMsg, `暗証番号が違います。（あと ${5 - KQ.pinFlow.failCount} 回で一時ロック）`, true);
       }
     }
-  }
-
-  function openPinRecoveryPanel() {
-    if (KQ.el.parentPinPanel) KQ.el.parentPinPanel.classList.add("hidden");
-    if (KQ.el.parentRecoveryBox) KQ.el.parentRecoveryBox.classList.remove("hidden");
-    if (KQ.el.parentRecoveryMsg) KQ.el.parentRecoveryMsg.classList.add("hidden");
-    if (KQ.el.parentRecoveryVerifyCodeBtn) KQ.el.parentRecoveryVerifyCodeBtn.classList.add("hidden");
-    const hasMail = Boolean(KQ.parentAuth.recoveryEmailHash);
-    if (KQ.el.parentRecoveryHint) {
-      KQ.el.parentRecoveryHint.textContent = hasMail
-        ? `登録中のメールアドレス：${KQ.parentAuth.recoveryEmailMask}（登録メールアドレスを入力して本人確認を行います）`
-        : "再設定用メールアドレスが登録されていないため、メールからの再設定は利用できません。";
-    }
-    if (KQ.el.parentRecoveryStartBtn) KQ.el.parentRecoveryStartBtn.disabled = !hasMail;
-    scrollSettingsToElement(KQ.el.parentRecoveryBox);
-  }
-
-  async function sendPinResetCodeViaGas(email, code) {
-    if (!/^https:\/\//i.test(KQ.sheetSync.url) || typeof fetch !== "function") return false;
-    try {
-      await fetch(KQ.sheetSync.url, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "sendPinReset", email, code })
-      });
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  async function startPinRecoveryByEmail() {
-    if (!KQ.parentAuth.recoveryEmailHash) {
-      KQ.showSettingsFeedback(KQ.el.parentRecoveryMsg, "再設定用メールアドレスが未登録です。", true);
-      return;
-    }
-    const entered = window.prompt(
-      `登録している再設定用メールアドレスを入力してください\n（ヒント：${KQ.parentAuth.recoveryEmailMask}）`,
-      ""
-    );
-    if (entered === null) return;
-    if (hashEmail(entered) !== KQ.parentAuth.recoveryEmailHash) {
-      KQ.sfx.retry();
-      KQ.showSettingsFeedback(KQ.el.parentRecoveryMsg, "登録されているメールアドレスと一致しませんでした。", true);
-      return;
-    }
-
-    // メールアドレス完全一致確認で再設定ステップへ
-    KQ.sfx.click();
-    startPinFlow("reset1", "✅ メールアドレスを確認しました。新しい4桁の暗証番号を入力してください。");
-  }
-
-  function verifyRecoveryCodePrompt() {
-    if (!KQ.pinFlow.pendingCode || Date.now() > KQ.pinFlow.pendingCodeExpireMs) {
-      KQ.showSettingsFeedback(KQ.el.parentRecoveryMsg, "再設定コードの有効期限が切れました。もう一度メールアドレス確認からやり直してください。", true);
-      return;
-    }
-    const entered = window.prompt("メールに届いた6桁の再設定コードを入力してください：", "");
-    if (entered === null) return;
-    if (String(entered).trim() !== KQ.pinFlow.pendingCode) {
-      KQ.sfx.retry();
-      KQ.showSettingsFeedback(KQ.el.parentRecoveryMsg, "再設定コードが一致しません。メールの内容をご確認ください。", true);
-      return;
-    }
-    KQ.sfx.click();
-    startPinFlow("reset1", "✅ 再設定コードを確認しました。新しい4桁の暗証番号を入力してください。");
   }
 
   // ロック解除後：暗証番号の変更フロー（現在4桁 → 新4桁 → 新4桁確認）
@@ -517,6 +380,7 @@
     collapseAllParentAccordions();
     if (!KQ.state.parentUnlocked) {
       hidePinPanels();
+      if (typeof KQ.closeCloudSyncModal === "function") KQ.closeCloudSyncModal();
     }
     syncParentAuthUI();
     if (KQ.state.parentUnlocked && KQ.el.parentZoneContent) {
@@ -677,23 +541,14 @@
   Object.assign(KQ, {
     hashSecret,
     hashPin,
-    normalizeEmail,
-    isValidEmail,
-    hashEmail,
-    maskEmail,
     loadParentAuth,
     saveParentAuth,
-    setParentRecoveryEmail,
     updatePinDots,
     syncParentAuthUI,
     hidePinPanels,
     scrollSettingsToElement,
     startPinFlow,
     handleGatePinKey,
-    openPinRecoveryPanel,
-    sendPinResetCodeViaGas,
-    startPinRecoveryByEmail,
-    verifyRecoveryCodePrompt,
     closeChangePinPanel,
     startChangePinFlow,
     handleChangePinKey,

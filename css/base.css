@@ -793,20 +793,34 @@ body.is-play-screen .judge-area {
   }
 }
 
-/* ---------- クラウド同期ボタン（ヘッダー） ---------- */
+/* ---------- クラウド同期状態ラベル（ヘッダー・表示専用） ---------- */
 .cloud-auth-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.cloud-auth-btn.is-signed-in {
+.cloud-auth-btn.is-readonly {
+  cursor: default;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cloud-auth-btn.is-readonly:hover {
+  background: var(--bg-card);
+  transform: none;
+}
+
+.cloud-auth-btn.is-signed-in,
+.cloud-auth-btn.is-readonly.is-signed-in:hover {
   border-color: var(--mode-border-strong);
   background: var(--primary-soft);
   color: var(--primary-dark);
 }
 
-.cloud-auth-btn.is-sync-warn {
+.cloud-auth-btn.is-sync-warn,
+.cloud-auth-btn.is-readonly.is-sync-warn:hover {
   border-color: #f59e0b;
   background: #fffbeb;
   color: #b45309;

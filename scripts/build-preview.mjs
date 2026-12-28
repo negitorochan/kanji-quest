@@ -108,6 +108,12 @@ function main() {
   const cssBlockEnd = cssMatches[cssMatches.length - 1].index + cssMatches[cssMatches.length - 1][0].length;
   html = `${html.slice(0, cssBlockStart)}  <style>\n${bundledCss}\n  </style>${html.slice(cssBlockEnd)}`;
 
+  // 4.5. ESモジュールの cloud_sync.js は単一HTMLプレビュー（静的・ログイン無し版）ではコメントアウトして除外
+  html = html.replace(
+    /^[ \t]*<script\s+type="module"\s+src="js\/cloud_sync\.js(?:\?[^"]*)?"\s*><\/script>[ \t]*$/gm,
+    () => "  <!-- js/cloud_sync.js は単一HTMLプレビュー版では省略 -->"
+  );
+
   // 5. ローカルの <script src="..."></script>（外部 https:// 以外）を記述順に連結
   const localScriptTagRe = /^[ \t]*<script\s+src="((?!https?:\/\/)[^"]+)"\s*><\/script>[ \t]*$/gm;
   const matches = [...html.matchAll(localScriptTagRe)];
