@@ -236,6 +236,15 @@
           KQ.state.pokedexSort = "order";
         }
       }
+      if (typeof KQ.trackScreen === "function") {
+        KQ.trackScreen(KQ.state.activeModalTab === "analytics" ? "study_log" : "pokedex");
+      }
+      if (typeof KQ.trackEvent === "function") {
+        KQ.trackEvent("pokedex_open", {
+          tab: KQ.state.activeModalTab || "pokedex",
+          pokedex_mode: KQ.state.pokedexMode || "write"
+        });
+      }
     }
     KQ.el.manageModal.classList.remove("hidden");
     renderModal();

@@ -61,6 +61,9 @@
       KQ.state.draftSheet = null;
       if (KQ.el.generatedSheetPanel) KQ.el.generatedSheetPanel.classList.add("hidden");
       if (KQ.el.printCreateNotice) KQ.el.printCreateNotice.classList.add("hidden");
+      if (typeof KQ.trackEvent === "function") {
+        KQ.trackEvent("grade_change", { from_grade: prevPackGrade, to_grade: nextPackGrade, grade: nextPackGrade });
+      }
     }
     applyGradeTexts();
     KQ.syncSoundUI();
@@ -226,6 +229,17 @@
     }
     // ホームへ戻る時・ホームから移動する最初のページ等は必ず画面トップへ頭出し
     KQ.scrollToTop();
+    if (typeof KQ.trackScreen === "function") {
+      if (target === "start") {
+        KQ.trackScreen("home");
+      } else if (target === "play") {
+        KQ.trackScreen(KQ.state.quizMode === "reading" ? "play_reading" : "play_write");
+      } else if (target === "result") {
+        KQ.trackScreen("result", { mode: KQ.state.quizMode === "reading" ? "reading" : "write" });
+      } else if (target === "print") {
+        KQ.trackScreen("print");
+      }
+    }
   }
 
   // ---------- スタート画面の進捗反映＆3層ホーム制御 ----------
@@ -480,6 +494,15 @@
       ? "practice"
       : (options && options.courseKey ? options.courseKey : resolvedCourseKey);
     KQ.startStudySession(sessionCourseKey);
+    if (typeof KQ.trackEvent === "function") {
+      KQ.trackEvent("study_start", {
+        mode: "write",
+        course: sessionCourseKey,
+        input_mode: KQ.state.inputMode || "handwriting",
+        question_count: KQ.state.targetCount,
+        is_practice: Boolean(KQ.state.isPracticeMode)
+      });
+    }
     renderQuestion();
   }
 
@@ -1656,6 +1679,20 @@
     const sessionSecSnapshot = KQ.studyTracker.sessionElapsedSec;
     const sessionCourseSnapshot = KQ.studyTracker.courseKey;
     switchScreen("result");
+    if (typeof KQ.trackEvent === "function") {
+      KQ.trackEvent("study_complete", {
+        mode: isReading ? "reading" : "write",
+        course: sessionCourseSnapshot || "",
+        input_mode: isReading ? (KQ.state.readingInputMode || "choice") : (KQ.state.inputMode || "handwriting"),
+        question_count: denom,
+        correct_count: correctCount,
+        accuracy_pct: denom > 0 ? Math.round((correctCount / denom) * 100) : 0,
+        stars: starCount,
+        max_combo: KQ.state.maxCombo,
+        duration_sec: Math.max(0, Math.round(Number(sessionSecSnapshot) || 0)),
+        is_midway_quit: Boolean(isMidwayQuit)
+      });
+    }
     if (attempted.length > 0 && KQ.sheetSync.autoSend && KQ.sheetSync.url) {
       KQ.sendStudyLogToSheet(isMidwayQuit ? "midway" : "session", {
         courseKey: sessionCourseSnapshot,

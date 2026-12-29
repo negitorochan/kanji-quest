@@ -313,6 +313,13 @@
       `;
     }
 
+    if (typeof KQ.trackEvent === "function") {
+      KQ.trackEvent("print_execute", {
+        print_mode: mode === "answers" ? "answers" : "questions",
+        sheet_grade: sheetGrade,
+        question_count: qs.length
+      });
+    }
     window.print();
   }
 

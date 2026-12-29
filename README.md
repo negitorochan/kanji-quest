@@ -13,12 +13,12 @@
 - **オンライン共通フォント＆サウンド**: 通常UI「Noto Sans JP」＋見本5書体（Klee One / Yuji Syuku / Yomogi / Yusei Magic / BIZ UDPGothic・自動中央揃え＆同サイズ調整）、効果音＆筆音の独立ON/OFF・5段階音量調整
 - **学年別漢字自動変換＆保護者向け機能**: 学習中レベルの1学年下までの漢字へUI表記を自動調整、4桁暗証番号ロック、引き継ぎコード
 
-## ファイル構成（`v2.12.0`）
+## ファイル構成（`v2.12.1`）
 - `index.html` / `sw.js` / `manifest.webmanifest`
 - `css/`（機能別6ファイル：`base.css`, `home.css`, `play.css`, `modals.css`, `print.css`, `tracing.css`）
 - `questions_g1.js` 〜 `questions_g6.js`（全6学年統一フォーマット問題データ・全1,026字・2,120問）
 - `handwriting.js`（ハイブリッド手書き認識＆全1,026字画数辞書＆ペン/毛筆/チョーク/エフェクト）
-- `js/`（機能別18モジュール：`config.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `reading_quiz.js`, `print.js`, `pokedex.js`, `stroke_order_g1.js` 〜 `stroke_order_g6.js`, `tracing.js`, `app.js`, `cloud_sync.js`）
+- `js/`（機能別19モジュール：`config.js`, `analytics.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `reading_quiz.js`, `print.js`, `pokedex.js`, `stroke_order_g1.js` 〜 `stroke_order_g6.js`, `tracing.js`, `app.js`, `cloud_sync.js`）
 - Cloud Run / Firebase 構成ファイル：`server.mjs`, `firebase-applet-config.json`, `firestore.rules`, `firebase-blueprint.json`, `.firebaserc`, `.gcloudignore`
 - `scripts/`（`build-preview.mjs`：単一HTMLプレビュー自動ビルド、`publish.mjs`：Git Commit & Push＋Cloud Run 自動デプロイ統合）
 
