@@ -2,10 +2,10 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <!-- Google tag (本番環境のみ有効・localhost/単一HTMLプレビュー版は自動除外) -->
+  <!-- Google tag (gtag.js / GA4: 本番環境のみ有効・localhost/単一HTMLプレビュー版は自動除外) -->
   <script>
     (function () {
-      var tagId = "GTM-MBMFDNZD";
+      var tagId = "G-9PB8WVMGWL";
       window.__KANJI_QUEST_GA_TAG_ID__ = tagId;
       var proto = window.location && window.location.protocol;
       var host = ((window.location && window.location.hostname) || "").toLowerCase();
@@ -27,13 +27,13 @@
         window.dataLayer.push(arguments);
       };
       window.gtag("js", new Date());
-      window.gtag("set", {
+      window.gtag("config", tagId, {
         allow_google_signals: false,
         allow_ad_personalization_signals: false
       });
       var s = document.createElement("script");
       s.async = true;
-      s.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(tagId);
+      s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(tagId);
       var first = document.getElementsByTagName("script")[0];
       if (first && first.parentNode) {
         first.parentNode.insertBefore(s, first);

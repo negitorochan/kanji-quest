@@ -53,7 +53,7 @@ function main() {
     () => "  <!-- manifest.webmanifest は単一HTMLプレビュー版では省略 -->\n"
   );
 
-  // 2.5. Google タグ（GTM-MBMFDNZD）は単一HTMLプレビュー版では省略
+  // 2.5. Google タグ（GA4 / gtag.js）は単一HTMLプレビュー版では省略
   html = html.replace(
     /[ \t]*<!-- Google tag[\s\S]*?<!-- \/Google tag -->\r?\n?/,
     () => "  <!-- Google tag は単一HTMLプレビュー版では省略 -->\n"
