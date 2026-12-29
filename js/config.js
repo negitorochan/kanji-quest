@@ -5,7 +5,7 @@
 
   const HW = window.KANJI_HANDWRITING;
 
-  const APP_VERSION = "v2.11.0";
+  const APP_VERSION = "v2.12.0";
 
   const APP_UPDATED_AT = "2026.12.29";
 
@@ -29,6 +29,17 @@
 
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
+    {
+      version: "v2.12.0",
+      date: "2026.12.29",
+      title: "✨ なぞり練習の全6学年（1,026字）書き順完全対応＆自由練習の虹色ペン廃止（スマホ軽量化）",
+      items: [
+        "なぞり練習の書き順データ（KanjiVG / CC BY-SA 3.0・文部科学省『筆順指導の手びき』準拠）を小学1〜6年生の全1,026字（計9,662画）へ拡張し、全学年で書き順番号ヒント＆書き順アニメーションが使えるようにしました。",
+        "高学年などの画数が多い漢字（10〜20画）でも見やすく操作しやすいよう、書き順番号バッジのサイズ・2桁数字表記・アニメーション速度を最適化しました。",
+        "座標データをRDP単純化で軽量化（全6学年合計 約447 KB）し、スマホ・iPadでも快適に読み込めるようにしました。",
+        "自由練習モードで処理が重くなりスマホで固まる原因となっていた「虹色」のペン・チョークを削除し、単色パレットで軽快に描けるようにしました（本編の手書き入力モードの虹色は引き続き利用できます）。"
+      ]
+    },
     {
       version: "v2.11.0",
       date: "2026.12.29",
@@ -580,7 +591,7 @@
   ];
 
   const VALID_PEN_EFFECT_IDS = PEN_EFFECT_OPTIONS.map((o) => o.id);
-  const FREE_PEN_COLOR_OPTIONS = PEN_COLOR_OPTIONS.concat([
+  const FREE_PEN_COLOR_OPTIONS = PEN_COLOR_OPTIONS.filter((o) => o.id !== "rainbow").concat([
     {
       id: "white",
       labelTpl: "{白|しろ}",
@@ -593,7 +604,7 @@
       isLight: true
     }
   ]);
-  // 黒板専用チョークパレット（8色：パステル調で深緑の黒板に映える色）
+  // 黒板専用チョークパレット（7色：パステル調で深緑の黒板に映える色／スマホ軽量化のため虹色除外）
   const FREE_CHALK_COLOR_OPTIONS = [
     { id: "white", labelTpl: "{白|しろ}", swatch: "#f4f6f4", isLight: true },
     { id: "yellow", labelTpl: "{黄|き}いろ", swatch: "#fef08a", isLight: true },
@@ -601,11 +612,12 @@
     { id: "sky", labelTpl: "{水色|みずいろ}", swatch: "#7dd3fc", isLight: true },
     { id: "mint", labelTpl: "{黄緑|きみどり}", swatch: "#86efac", isLight: true },
     { id: "orange", labelTpl: "オレンジ", swatch: "#fdba74", isLight: true },
-    { id: "crimson", labelTpl: "{赤|あか}", swatch: "#fca5a5", isLight: true },
-    { id: "rainbow", labelTpl: "{虹色|にじいろ}", isRainbow: true, swatch: "conic-gradient(from 0deg, #ff3b6b, #ff7a1a, #f5b800, #22c55e, #0ea5e9, #6366f1, #a855f7, #ff3b6b)" }
+    { id: "crimson", labelTpl: "{赤|あか}", swatch: "#fca5a5", isLight: true }
   ];
   const VALID_PEN_COLOR_IDS = Array.from(new Set(
-    FREE_PEN_COLOR_OPTIONS.map((o) => o.id).concat(FREE_CHALK_COLOR_OPTIONS.map((o) => o.id))
+    PEN_COLOR_OPTIONS.map((o) => o.id)
+      .concat(FREE_PEN_COLOR_OPTIONS.map((o) => o.id))
+      .concat(FREE_CHALK_COLOR_OPTIONS.map((o) => o.id))
   ));
 
   const VALID_FREE_PEN_EFFECT_IDS = VALID_PEN_EFFECT_IDS.concat(["chalk"]);

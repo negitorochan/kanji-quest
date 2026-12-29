@@ -488,7 +488,9 @@
     }
 
     // 番号バッジ（①②③…）：書き終わった画は非表示にし、未完了の画を逆順描画して activeIdx を最前面に描く
-    const baseR = Math.max(9, size * 0.036);
+    // 高画数漢字（10〜20画）ではバッジをやや小ぶりにし、2桁番号のフォント倍率を調整して重なりと枠はみ出しを抑える
+    const densityFactor = order.length >= 14 ? 0.86 : order.length >= 10 ? 0.93 : 1;
+    const baseR = Math.max(8, size * 0.036 * densityFactor);
     const drawBadge = (i) => {
       const s = order[i];
       if (!s || s.length === 0) return;
@@ -496,6 +498,8 @@
       const sy = s[0][1] * scale;
       const isActive = i === activeIdx;
       const r = isActive ? baseR * 1.18 : baseR * 0.92;
+      const numStr = String(i + 1);
+      const fontRatio = numStr.length >= 2 ? 0.96 : 1.15;
       ctx.save();
       ctx.fillStyle = isActive ? "rgba(248, 113, 113, 0.90)" : "rgba(37, 99, 235, 0.85)";
       ctx.strokeStyle = "#ffffff";
@@ -505,10 +509,10 @@
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
-      ctx.font = `800 ${Math.round(r * 1.15)}px "Noto Sans JP", sans-serif`;
+      ctx.font = `800 ${Math.round(r * fontRatio)}px "Noto Sans JP", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(String(i + 1), sx, sy + 0.5);
+      ctx.fillText(numStr, sx, sy + 0.5);
       ctx.restore();
     };
     for (let i = order.length - 1; i > activeIdx; i--) {
@@ -534,8 +538,8 @@
     const ctx = cv.getContext("2d");
     if (!ctx) return;
 
-    const strokeDur = 680;
-    const gapDur = 220;
+    const strokeDur = order.length >= 14 ? 520 : 680;
+    const gapDur = order.length >= 14 ? 150 : 220;
     const perStroke = strokeDur + gapDur;
     const totalDur = order.length * perStroke + 350;
     animRunning = true;
@@ -1055,6 +1059,12 @@
     if (!row) return;
     const meta = getThemeMeta(KQ.state.tracingBgTheme);
     const palette = meta.chalkOnly ? (KQ.FREE_CHALK_COLOR_OPTIONS || []) : (KQ.FREE_PEN_COLOR_OPTIONS || []);
+    // スマホ軽量化のため自由練習では虹色を無効化し、既定単色へフォールバック
+    if (KQ.state.tracingFreeColor === "rainbow") {
+      KQ.state.tracingFreeColor = meta.defaultColor && meta.defaultColor !== "rainbow"
+        ? meta.defaultColor
+        : (meta.chalkOnly ? "white" : "ink");
+    }
     const activeColor = KQ.state.tracingFreeColor;
     row.innerHTML = palette.map((opt) => {
       const sel = opt.id === activeColor;
@@ -1107,6 +1117,12 @@
       KQ.state.tracingFreePenStyle = meta.defaultPenStyle || "pen";
     } else if (KQ.state.tracingFreePenStyle === "crayon" && !meta.allowCrayon) {
       KQ.state.tracingFreePenStyle = meta.defaultPenStyle || "pen";
+    }
+    // 自由練習の虹色ペン廃止ガード
+    if (KQ.state.tracingFreeColor === "rainbow") {
+      KQ.state.tracingFreeColor = meta.defaultColor && meta.defaultColor !== "rainbow"
+        ? meta.defaultColor
+        : (isChalk ? "white" : "ink");
     }
 
     if (KQ.el.freeSceneStage) KQ.el.freeSceneStage.dataset.bgTheme = meta.id;
@@ -1787,7 +1803,10 @@
     closeFreeNameModal({ silent: true });
     // テーマに応じた初期筆タイプ・太さ・色・エフェクト（黒板はチョーク専用に強制固定）
     KQ.state.tracingFreePenStyle = meta.chalkOnly ? "chalk" : (meta.defaultPenStyle || "pen");
-    KQ.state.tracingFreeColor = meta.defaultColor || (meta.chalkOnly ? "white" : "ink");
+    const fallbackColor = meta.defaultColor && meta.defaultColor !== "rainbow"
+      ? meta.defaultColor
+      : (meta.chalkOnly ? "white" : "ink");
+    KQ.state.tracingFreeColor = fallbackColor;
     KQ.state.tracingFreeWidthScale = typeof meta.defaultWidthScale === "number" ? meta.defaultWidthScale : 0.42;
     KQ.state.tracingFreeEffect = meta.defaultEffect || "none";
 

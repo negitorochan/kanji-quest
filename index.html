@@ -16,12 +16,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&family=Noto+Sans+JP:wght@400..900&family=Yomogi&family=Yuji+Syuku&family=Yusei+Magic&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/base.css?v=2.11.0" />
-  <link rel="stylesheet" href="css/home.css?v=2.11.0" />
-  <link rel="stylesheet" href="css/play.css?v=2.11.0" />
-  <link rel="stylesheet" href="css/modals.css?v=2.11.0" />
-  <link rel="stylesheet" href="css/print.css?v=2.11.0" />
-  <link rel="stylesheet" href="css/tracing.css?v=2.11.0" />
+  <link rel="stylesheet" href="css/base.css?v=2.12.0" />
+  <link rel="stylesheet" href="css/home.css?v=2.12.0" />
+  <link rel="stylesheet" href="css/play.css?v=2.12.0" />
+  <link rel="stylesheet" href="css/modals.css?v=2.12.0" />
+  <link rel="stylesheet" href="css/print.css?v=2.12.0" />
+  <link rel="stylesheet" href="css/tracing.css?v=2.12.0" />
 </head>
 <body>
   <!-- iPadOS 26+ ホーム画面Webアプリ上端のシステムぼかし（Scroll Edge Effect）を抑止する固定サンプリング要素 -->
@@ -360,7 +360,7 @@
               </button>
             </div>
           </div>
-          <p class="tracing-order-note" data-grade-tpl="※かきじゅんヒント（{番号|ばんごう}・アニメ）は {小|しょう}1{全|ぜん}80{字|じ}に たいおう中。お{手本|てほん}は{教科書|きょうかしょ}フォント（Klee One）で{固定|こてい}です。">※かきじゅんヒント（ばんごう・アニメ）は 小1全80字に たいおう中。お手本は教科書フォント（Klee One）で固定です。</p>
+          <p class="tracing-order-note" data-grade-tpl="※かきじゅんヒント（{番号|ばんごう}・アニメ）は {小|しょう}1〜{小|しょう}6の{全|ぜん}1,026{字|じ}に たいおうしています。お{手本|てほん}は{教科書|きょうかしょ}フォント（Klee One）で{固定|こてい}です。">※かきじゅんヒント（ばんごう・アニメ）は 小1〜小6の全1,026字に たいおうしています。お手本は教科書フォント（Klee One）で固定です。</p>
           <div class="start-action-slot tracing-home-actions">
             <p id="tracing-empty-notice" class="empty-notice hidden"></p>
             <button id="tracing-start-btn" class="primary-btn start-btn" type="button">
@@ -407,7 +407,7 @@
           </button>
         </div>
         <div class="pen-dock-foot">
-          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.11.0（2026.12.29）</button>
+          <button id="app-version-top" class="app-version-text" type="button" title="アップデート履歴を見る" aria-label="アプリバージョン・アップデート履歴を見る">v2.12.0（2026.12.29）</button>
         </div>
       </section>
     </main>
@@ -819,7 +819,7 @@
               </div>
 
               <button id="tracing-anim-btn" class="ghost-btn-inline" type="button" style="width:100%;">▶️ かきじゅんを見る</button>
-              <p id="tracing-order-support-note" class="tracing-order-note hidden" data-grade-tpl="※かきじゅんヒントは {小|しょう}1かんじ たいおう中（なぞり・{一致率|いっちりつ}チェックはつかえるよ）">※かきじゅんヒントは 小1かんじ たいおう中（なぞり・いっちりつチェックはつかえるよ）</p>
+              <p id="tracing-order-support-note" class="tracing-order-note hidden" data-grade-tpl="※この{漢字|かんじ}のかきじゅんデータはありません（なぞり・{一致率|いっちりつ}チェックはつかえるよ）">※この漢字のかきじゅんデータはありません（なぞり・いっちりつチェックはつかえるよ）</p>
 
               <p id="tracing-stroke-warn" class="tracing-stroke-warn hidden" role="alert" aria-live="polite"></p>
               <button id="tracing-check-btn" class="primary-btn" type="button" style="width:100%;">✨ できた！</button>
@@ -1816,7 +1816,7 @@
         </div>
       </div>
       <div id="settings-version-foot" class="settings-version-foot">
-        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.11.0（2026.12.29）</button>
+        <button id="app-version-settings" class="settings-version-btn" type="button" title="アップデート履歴を見る">バージョン：v2.12.0（2026.12.29）</button>
       </div>
     </div>
   </div>
@@ -1958,7 +1958,7 @@
       <div id="changelog-list" class="changelog-body"></div>
       <div class="changelog-credit">書き順データ：KanjiVG（Ulrich Apel 氏・CC BY-SA 3.0）</div>
       <div class="changelog-foot">
-        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.11.0（2026.12.29）</span>
+        <span id="changelog-current-version" class="changelog-foot-ver">現在のバージョン：v2.12.0（2026.12.29）</span>
         <button id="changelog-reload-btn" class="version-reload-btn" type="button" title="キャッシュを更新して最新版を再読み込みします">🔄 最新版に更新</button>
       </div>
     </div>
@@ -2152,25 +2152,30 @@
     </div>
   </div>
 
-  <script src="questions_g1.js?v=2.11.0"></script>
-  <script src="questions_g2.js?v=2.11.0"></script>
-  <script src="questions_g3.js?v=2.11.0"></script>
-  <script src="questions_g4.js?v=2.11.0"></script>
-  <script src="questions_g5.js?v=2.11.0"></script>
-  <script src="questions_g6.js?v=2.11.0"></script>
-  <script src="handwriting.js?v=2.11.0"></script>
-  <script src="js/config.js?v=2.11.0"></script>
-  <script src="js/fonts.js?v=2.11.0"></script>
-  <script src="js/sound.js?v=2.11.0"></script>
-  <script src="js/storage.js?v=2.11.0"></script>
-  <script src="js/parent.js?v=2.11.0"></script>
-  <script src="js/play.js?v=2.11.0"></script>
-  <script src="js/reading_quiz.js?v=2.11.0"></script>
-  <script src="js/print.js?v=2.11.0"></script>
-  <script src="js/pokedex.js?v=2.11.0"></script>
-  <script src="js/stroke_order_g1.js?v=2.11.0"></script>
-  <script src="js/tracing.js?v=2.11.0"></script>
-  <script src="js/app.js?v=2.11.0"></script>
-  <script type="module" src="js/cloud_sync.js?v=2.11.0"></script>
+  <script src="questions_g1.js?v=2.12.0"></script>
+  <script src="questions_g2.js?v=2.12.0"></script>
+  <script src="questions_g3.js?v=2.12.0"></script>
+  <script src="questions_g4.js?v=2.12.0"></script>
+  <script src="questions_g5.js?v=2.12.0"></script>
+  <script src="questions_g6.js?v=2.12.0"></script>
+  <script src="handwriting.js?v=2.12.0"></script>
+  <script src="js/config.js?v=2.12.0"></script>
+  <script src="js/fonts.js?v=2.12.0"></script>
+  <script src="js/sound.js?v=2.12.0"></script>
+  <script src="js/storage.js?v=2.12.0"></script>
+  <script src="js/parent.js?v=2.12.0"></script>
+  <script src="js/play.js?v=2.12.0"></script>
+  <script src="js/reading_quiz.js?v=2.12.0"></script>
+  <script src="js/print.js?v=2.12.0"></script>
+  <script src="js/pokedex.js?v=2.12.0"></script>
+  <script src="js/stroke_order_g1.js?v=2.12.0"></script>
+  <script src="js/stroke_order_g2.js?v=2.12.0"></script>
+  <script src="js/stroke_order_g3.js?v=2.12.0"></script>
+  <script src="js/stroke_order_g4.js?v=2.12.0"></script>
+  <script src="js/stroke_order_g5.js?v=2.12.0"></script>
+  <script src="js/stroke_order_g6.js?v=2.12.0"></script>
+  <script src="js/tracing.js?v=2.12.0"></script>
+  <script src="js/app.js?v=2.12.0"></script>
+  <script type="module" src="js/cloud_sync.js?v=2.12.0"></script>
 </body>
 </html>

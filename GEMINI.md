@@ -41,7 +41,7 @@
   - 自由練習は「背景選択 → 全画面キャンバス」の2ステップ構成。ハンコ機能は廃止済み。背景ごとのアスペクト比とデフォルト筆設定を維持し、黒板はチョーク専用（粉落下エフェクト）、画用紙はクレヨン対応。離脱時・全部けす時は確認モーダルを表示し、作品名は50音パネルで入力、作品ギャラリーは端末ローカル保存を維持します（最大30件）。
 - **フォント・筆・エフェクト・音声**：
   - UI 通常書体は `Noto Sans JP`、見本は5書体（Klee One / Yuji Syuku / Yomogi / Yusei Magic / BIZ UDPGothic）。
-  - 手書きはペン・毛筆（筆）・チョーク／クレヨン、筆の色8種（明るい虹色含む）、リアルタイムエフェクト（なし・火花・キラキラ・燃える・氷・蝶・マシンガン・煙・チョーク）に対応します。
+  - 手書きはペン・毛筆（筆）・チョーク／クレヨン、本編の筆の色8種（明るい虹色含む。**自由練習モードではスマホ軽量化のため虹色は廃止し単色のみ**）、リアルタイムエフェクト（なし・火花・キラキラ・燃える・氷・蝶・マシンガン・煙・チョーク）に対応します。
   - **エフェクト選択時は手書き中の効果音はエフェクト音を優先**します。
 - **クラウド同期＆保護者向け機能**：
   - ヘッダーの同期ラベルは**表示専用**（`<span>`・`is-readonly`・クリック不可）とします。
@@ -55,7 +55,7 @@
 - **対象漢字**：回答漢字は当該学年までの教育漢字のみで構成します。
 - **1学年下ルール**：例文（`before` / `after`）とヒント（`hint`）は「1学年下までの漢字」のみ使用します（小1は漢字ゼロ＝ひらがな・カタカナのみ、小2は小1漢字のみ、小3は小1〜小2漢字のみ）。UI表記も `formatForGrade` / `data-grade-tpl` で学年別に調整します。
 - **ネタバレ禁止・現代的な語彙**：例文・ヒントに答えの漢字を含めません。現代で日常的に使われない難読熟語は避け、身近な生活シーンを優先します。
-- **画数辞書・書き順データ**：ヒント内の画数表記は `handwriting.js` の標準画数辞書と全問一致させます。小1全80字の書き順データは **KanjiVG（CC BY-SA 3.0・文部科学省『筆順指導の手びき』準拠）** を採用しており、クレジット表記（アップデート履歴モーダル内・`README.md`）を必ず維持します。
+- **画数辞書・書き順データ**：ヒント内の画数表記は `handwriting.js` の標準画数辞書と全問一致させます。小1〜小6全1,026字の書き順データは **KanjiVG（CC BY-SA 3.0・文部科学省『筆順指導の手びき』準拠）** を採用しており、クレジット表記（アップデート履歴モーダル内・`README.md`）を必ず維持します。
 - **読みクイズ4択**：音訓シャッフルや類義語を使う際、**正答として成り立つ別読み（例：「山」に対する「さん」等）が誤答選択肢に混ざらないよう**注意し、低学年の難易度が過剰にならないようにします。
 
 ---
@@ -66,7 +66,7 @@
 - `css/`：`base.css`, `home.css`, `play.css`, `modals.css`, `print.css`, `tracing.css`
 - `questions_g1.js` 〜 `questions_g6.js`（全6学年問題データ）
 - `handwriting.js`（手書き認識・全1,026字画数辞書・筆／エフェクト描画）
-- `js/`：`config.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `reading_quiz.js`, `print.js`, `pokedex.js`, `stroke_order_g1.js`, `tracing.js`, `app.js`, `cloud_sync.js`
+- `js/`：`config.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `reading_quiz.js`, `print.js`, `pokedex.js`, `stroke_order_g1.js` 〜 `stroke_order_g6.js`, `tracing.js`, `app.js`, `cloud_sync.js`
 - Cloud Run / Firebase：`server.mjs`, `firebase-applet-config.json`, `firestore.rules`, `firebase-blueprint.json`, `.firebaserc`, `.gcloudignore`
 - 配信・ビルド設定：`cloudflare.config.ts`, `.assetsignore`, `package.json`, `scripts/build-preview.mjs`
 - **ローカル環境限定**：`scripts/publish.mjs`, `publish.bat`（Windows の GitHub Desktop 同梱 `git.exe` 自動検出等を含む）
