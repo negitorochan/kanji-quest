@@ -80,24 +80,88 @@
     rawSpeeds[0] = rawSpeeds[1] * 0.65;
     const totalLen = cumLen[n - 1];
 
-    // 速度の3点移動平均（微細なタッチノイズを抑える）
-    const vSmooth = new Array(n).fill(0);
+    // 時間・距離窓つきの速度算出（高頻度スタイラスのフレーム内 dt 偏りを除去）
+    const speedWindowDist = Math.max(8, size * 0.04);
+    const speedWindowMs = 24;
+    const winSpeeds = new Array(n).fill(0);
     for (let i = 0; i < n; i++) {
-      const s0 = rawSpeeds[Math.max(0, i - 1)];
-      const s1 = rawSpeeds[i];
-      const s2 = rawSpeeds[Math.min(n - 1, i + 1)];
-      vSmooth[i] = (s0 + s1 * 2 + s2) / 4;
+      let a = i;
+      let b = i;
+      while (a > 0 && (cumLen[i] - cumLen[a] < speedWindowDist * 0.5 || (Number(pts[i].t) || 0) - (Number(pts[a].t) || 0) < speedWindowMs * 0.5)) {
+        a--;
+      }
+      while (b < n - 1 && (cumLen[b] - cumLen[i] < speedWindowDist * 0.5 || (Number(pts[b].t) || 0) - (Number(pts[i].t) || 0) < speedWindowMs * 0.5)) {
+        b++;
+      }
+      const wDist = cumLen[b] - cumLen[a];
+      const wDt = Math.max(8, (Number(pts[b].t) || 0) - (Number(pts[a].t) || 0));
+      winSpeeds[i] = (wDist / size) / (wDt / 1000);
     }
 
-    // 速度・実筆圧から基本半径を算出（遅いほど太く、速いほど細い）
+    // 速度の弧長加重移動平均（2パスで波打ちを抑える）
+    const smoothByArc = (arr, halfSpan) => {
+      const out = new Array(n).fill(0);
+      for (let i = 0; i < n; i++) {
+        let sumW = 0;
+        let sumV = 0;
+        for (let j = i; j >= 0; j--) {
+          const d = cumLen[i] - cumLen[j];
+          if (d > halfSpan && j !== i) break;
+          const w = Math.max(0.05, 1 - d / (halfSpan + 0.001));
+          sumW += w;
+          sumV += arr[j] * w;
+        }
+        for (let j = i + 1; j < n; j++) {
+          const d = cumLen[j] - cumLen[i];
+          if (d > halfSpan) break;
+          const w = Math.max(0.05, 1 - d / (halfSpan + 0.001));
+          sumW += w;
+          sumV += arr[j] * w;
+        }
+        out[i] = sumW > 0 ? sumV / sumW : arr[i];
+      }
+      return out;
+    };
+    const vSmooth = smoothByArc(winSpeeds, Math.max(8, size * 0.035));
+
+    // スタイラス筆圧の欠落フレーム（pressure === 0）を線形補間し、弧長三角窓で平滑化
+    const hasAnyPressure = pts.some((pt) => pt.hasPressure && typeof pt.p === "number");
+    let pSmooth = null;
+    if (hasAnyPressure) {
+      const pInterp = new Array(n).fill(0.5);
+      const validIdxs = [];
+      for (let i = 0; i < n; i++) {
+        if (pts[i].hasPressure && typeof pts[i].p === "number") {
+          const cp = Math.max(0.05, Math.min(1, pts[i].p));
+          pInterp[i] = cp;
+          validIdxs.push(i);
+        }
+      }
+      if (validIdxs.length > 0) {
+        for (let i = 0; i < validIdxs[0]; i++) pInterp[i] = pInterp[validIdxs[0]];
+        for (let k = 0; k < validIdxs.length - 1; k++) {
+          const i0 = validIdxs[k];
+          const i1 = validIdxs[k + 1];
+          const spanLen = cumLen[i1] - cumLen[i0];
+          for (let i = i0 + 1; i < i1; i++) {
+            const u = spanLen > 0 ? (cumLen[i] - cumLen[i0]) / spanLen : (i - i0) / (i1 - i0);
+            pInterp[i] = pInterp[i0] + (pInterp[i1] - pInterp[i0]) * u;
+          }
+        }
+        const lastV = validIdxs[validIdxs.length - 1];
+        for (let i = lastV + 1; i < n; i++) pInterp[i] = pInterp[lastV];
+      }
+      pSmooth = smoothByArc(pInterp, Math.max(10, size * 0.045));
+    }
+
+    // 速度・平滑化済み筆圧から基本半径を算出（遅い・強いほど太く、速い・弱いほど細い）
     const radii = new Array(n).fill(baseR);
     for (let i = 0; i < n; i++) {
       const speedFactor = 1 / (1 + Math.pow(Math.max(0, vSmooth[i]) / 1.45, 1.22));
       let combined = speedFactor;
-      if (pts[i].hasPressure && typeof pts[i].p === "number") {
-        const clampedP = Math.max(0.05, Math.min(1, pts[i].p));
-        const pFactor = 0.42 + 1.0 * Math.pow(clampedP, 0.85);
-        combined = speedFactor * 0.5 + Math.min(1.28, pFactor) * 0.5;
+      if (pSmooth) {
+        const pFactor = 0.52 + 0.76 * Math.pow(Math.max(0.05, Math.min(1, pSmooth[i])), 0.85);
+        combined = speedFactor * 0.65 + Math.min(1.22, pFactor) * 0.35;
       }
       radii[i] = baseR * (0.30 + 1.05 * combined);
     }
@@ -113,15 +177,14 @@
       }
     }
 
-    // 折れ（転折）の角度計算ヘルパー（前後 minArm 以上離れた点を参照してノイズ除去）
-    const minArm = Math.max(2.5, size * 0.015);
-    const getCosAt = (idx) => {
+    // 折れ（転折）・ハネの角度計算ヘルパー（弧長 cumLen 基準で前後 armLen 以上離れた点を参照）
+    const getCosAt = (idx, armLen) => {
       let pIdx = idx - 1;
-      while (pIdx > 0 && Math.hypot(pts[idx].x - pts[pIdx].x, pts[idx].y - pts[pIdx].y) < minArm) {
+      while (pIdx > 0 && cumLen[idx] - cumLen[pIdx] < armLen) {
         pIdx--;
       }
       let nIdx = idx + 1;
-      while (nIdx < n - 1 && Math.hypot(pts[nIdx].x - pts[idx].x, pts[nIdx].y - pts[idx].y) < minArm) {
+      while (nIdx < n - 1 && cumLen[nIdx] - cumLen[idx] < armLen) {
         nIdx++;
       }
       const v1x = pts[idx].x - pts[pIdx].x;
@@ -134,30 +197,53 @@
       return (v1x * v2x + v1y * v2y) / (m1 * m2);
     };
 
-    const corners = [];
+    // 折れ検出：ペン揺れ・微細逆戻りを誤検出しないよう長めアーム＋マクロ確認＋クラスタ代表1点採用
+    const cornerArm = Math.max(10, baseR * 2.2, size * 0.045);
+    const macroArm = cornerArm * 1.6;
+    const cornerEdgeGuard = cornerArm * 0.7;
+    const minCornerGap = Math.max(baseR * 3.0, size * 0.08);
+    const cornerCandidates = [];
     for (let i = 1; i < n - 1; i++) {
-      const cosA = getCosAt(i);
-      if (cosA < 0.42) {
-        radii[i] = Math.min(baseR * 1.42, Math.max(radii[i] * 1.16, baseR * 1.18));
-        // 近接点の二重登録を抑制
-        if (corners.length === 0 || cumLen[i] - cumLen[corners[corners.length - 1]] > baseR * 1.6) {
-          corners.push(i);
-        }
+      if (cumLen[i] < cornerEdgeGuard || totalLen - cumLen[i] < cornerEdgeGuard) continue;
+      const cosMid = getCosAt(i, cornerArm);
+      if (cosMid >= 0.35) continue;
+      const cosMacro = getCosAt(i, macroArm);
+      if (cosMacro < 0.45) {
+        cornerCandidates.push({ i, cosMid });
       }
     }
-
-    // 末尾3区間の平均・最大正規化速度を算出
-    const tailStart = Math.max(1, n - 3);
-    let sumTail = 0;
-    let cntTail = 0;
-    let maxTail = 0;
-    for (let i = tailStart; i < n; i++) {
-      sumTail += rawSpeeds[i];
-      if (rawSpeeds[i] > maxTail) maxTail = rawSpeeds[i];
-      cntTail++;
+    const corners = [];
+    if (cornerCandidates.length > 0) {
+      let best = cornerCandidates[0];
+      for (let k = 1; k < cornerCandidates.length; k++) {
+        const cand = cornerCandidates[k];
+        if (cumLen[cand.i] - cumLen[best.i] < minCornerGap) {
+          if (cand.cosMid < best.cosMid) best = cand;
+        } else {
+          corners.push(best.i);
+          best = cand;
+        }
+      }
+      corners.push(best.i);
     }
-    const avgTail = cntTail > 0 ? sumTail / cntTail : 0;
-    const endSpeed = Math.max(avgTail, maxTail * 0.85);
+    for (let k = 0; k < corners.length; k++) {
+      const ci = corners[k];
+      const cr = Math.min(baseR * 1.42, Math.max(radii[ci] * 1.16, baseR * 1.18));
+      radii[ci] = cr;
+      if (ci - 1 >= 1) radii[ci - 1] = Math.max(radii[ci - 1], cr * 0.90);
+      if (ci + 1 < n - 1) radii[ci + 1] = Math.max(radii[ci + 1], cr * 0.90);
+    }
+
+    // 末尾窓速度（~25ms の正味移動距離で算出）により微細横揺れ・単一フレーム揺らぎによる誤払い・誤止めを防ぐ
+    const lastT = Number(pts[n - 1].t) || 0;
+    let tailWinStart = n - 1;
+    while (tailWinStart > 0 && lastT - (Number(pts[tailWinStart].t) || 0) < 25) {
+      tailWinStart--;
+    }
+    const tailWinDt = Math.max(8, lastT - (Number(pts[tailWinStart].t) || 0));
+    const tailNetDist = Math.hypot(pts[n - 1].x - pts[tailWinStart].x, pts[n - 1].y - pts[tailWinStart].y);
+    const tailWinSpeed = (tailNetDist / size) / (tailWinDt / 1000);
+    const endSpeed = tailWinSpeed;
 
     // 終筆判定（ハネ / 払い / 止め）
     let endType = "tome";
@@ -165,6 +251,7 @@
     let tailTip = null;
     let hasDryBrush = false;
 
+    const hookArm = Math.max(6, size * 0.025);
     const maxHookDistFromEnd = size * 0.24;
     const maxHookLenRatio = totalLen * 0.38;
     const minHookLen = size * 0.025;
@@ -176,7 +263,7 @@
         break;
       }
       if (fromEnd < minHookLen) continue;
-      const cosA = getCosAt(i);
+      const cosA = getCosAt(i, hookArm);
       if (cosA < bestHookCos) {
         bestHookCos = cosA;
         hookIdx = i;
@@ -242,12 +329,17 @@
       }
     }
 
-    // 半径の急激な段差を軽く平滑化（ハネ頂点・先端および止め終端の特徴は維持）
-    const smoothed = radii.slice();
+    // 半径の急激な段差を多段平滑化（始点・折れ頂点・ハネ頂点・終端の特徴は維持）
+    let smoothed = radii.slice();
     const smoothEnd = endType === "hane" && hookIdx >= 1 ? hookIdx : n - 1;
-    for (let i = 1; i < smoothEnd; i++) {
-      if (corners.includes(i) || i === hookIdx) continue;
-      smoothed[i] = (radii[i - 1] + radii[i] * 2 + radii[i + 1]) / 4;
+    const cornerSet = new Set(corners);
+    for (let pass = 0; pass < 3; pass++) {
+      const next = smoothed.slice();
+      for (let i = 1; i < smoothEnd; i++) {
+        if (cornerSet.has(i) || i === hookIdx) continue;
+        next[i] = (smoothed[i - 1] + smoothed[i] * 2 + smoothed[i + 1]) / 4;
+      }
+      smoothed = next;
     }
 
     return {
@@ -970,7 +1062,8 @@
       fxEngine.spawn(penEffect, x, y, dx, dy, isDown, { color });
     }
 
-    function getPoint(e) {
+    // 副作用なしで座標・筆圧・生タイムスタンプを抽出（破棄点では lastPointTime を汚さない）
+    function extractRawPoint(e) {
       const rect = canvas.getBoundingClientRect();
       const scaleX = rect.width > 0 ? logicalWidth / rect.width : 1;
       const scaleY = rect.height > 0 ? logicalHeight / rect.height : 1;
@@ -983,6 +1076,12 @@
         typeof e.timeStamp === "number" && e.timeStamp > 0 && Math.abs(e.timeStamp - perfNow) < 60000
           ? e.timeStamp
           : perfNow;
+      const hasPressure = e.pointerType === "pen" && typeof e.pressure === "number" && e.pressure > 0;
+      const p = hasPressure ? Math.max(0.05, Math.min(1, e.pressure)) : 0.5;
+      return { x, y, rawNow, p, hasPressure };
+    }
+
+    function commitPointTime(rawNow) {
       if (strokes.length === 0 && !currentStroke) {
         strokeStartOrigin = rawNow;
         lastPointTime = -1;
@@ -993,9 +1092,13 @@
         t = lastPointTime + 1;
       }
       lastPointTime = t;
-      const hasPressure = e.pointerType === "pen" && typeof e.pressure === "number" && e.pressure > 0;
-      const p = hasPressure ? Math.max(0.05, Math.min(1, e.pressure)) : 0.5;
-      return { x, y, t, p, hasPressure };
+      return t;
+    }
+
+    function getPoint(e) {
+      const raw = extractRawPoint(e);
+      const t = commitPointTime(raw.rawNow);
+      return { x: raw.x, y: raw.y, t, p: raw.p, hasPressure: raw.hasPressure };
     }
 
     function isLikelyPalmTouch(e) {
@@ -1654,19 +1757,65 @@
       const minStepSq = minStep * minStep;
       const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [e];
       const list = events && events.length > 0 ? events : [e];
+
+      // まず距離条件（＋ペンの微細逆戻りノイズ除去）を満たす点だけを採用候補として抽出
+      const rawCandidates = [];
+      const frameRawNow =
+        typeof e.timeStamp === "number" && e.timeStamp > 0 && Math.abs(e.timeStamp - nowPerf) < 60000
+          ? e.timeStamp
+          : nowPerf;
+      let virtualPrev = currentStroke[currentStroke.length - 1];
+      let virtualPrev2 = currentStroke.length >= 2 ? currentStroke[currentStroke.length - 2] : null;
+      for (let i = 0; i < list.length; i++) {
+        const raw = extractRawPoint(list[i]);
+        const dx = raw.x - virtualPrev.x;
+        const dy = raw.y - virtualPrev.y;
+        const distSq = dx * dx + dy * dy;
+        if (distSq < minStepSq) continue;
+        // タブレットペン特有の微細な逆戻りジッター1点を除外（折れ・ハネは minStep*1.6 以上動くため影響なし）
+        if (activePointerType === "pen" && virtualPrev2) {
+          const dist = Math.sqrt(distSq);
+          const pdx = virtualPrev.x - virtualPrev2.x;
+          const pdy = virtualPrev.y - virtualPrev2.y;
+          const pDist = Math.hypot(pdx, pdy);
+          if (pDist > 0.5 && dist < minStep * 1.6) {
+            const dot = (dx * pdx + dy * pdy) / (dist * pDist);
+            if (dot < -0.5) continue;
+          }
+        }
+        rawCandidates.push(raw);
+        virtualPrev2 = virtualPrev;
+        virtualPrev = raw;
+      }
+
       let added = false;
       let totalDist = 0;
       let lastDx = 0;
       let lastDy = 0;
-      for (let i = 0; i < list.length; i++) {
-        const pt = getPoint(list[i]);
-        const prev = currentStroke[currentStroke.length - 1];
-        const dx = pt.x - prev.x;
-        const dy = pt.y - prev.y;
-        const distSq = dx * dx + dy * dy;
-        if (distSq >= minStepSq) {
-          currentStroke.push(pt);
-          totalDist += Math.sqrt(distSq);
+      if (rawCandidates.length > 0) {
+        // 複数 coalesced イベントで時刻が単調増加していない（同一 timeStamp 連発等）場合は均等補間
+        let strictlyIncreasing = true;
+        for (let i = 1; i < rawCandidates.length; i++) {
+          if (rawCandidates[i].rawNow <= rawCandidates[i - 1].rawNow) {
+            strictlyIncreasing = false;
+            break;
+          }
+        }
+        const prevAdoptedRaw = strokeStartOrigin + Math.max(0, lastPointTime);
+        const spanEnd = Math.max(frameRawNow, prevAdoptedRaw + rawCandidates.length);
+        const spanStart = Math.max(prevAdoptedRaw, spanEnd - 16);
+
+        for (let i = 0; i < rawCandidates.length; i++) {
+          const raw = rawCandidates[i];
+          const interpRawNow = strictlyIncreasing
+            ? raw.rawNow
+            : spanStart + ((spanEnd - spanStart) * (i + 1)) / rawCandidates.length;
+          const t = commitPointTime(interpRawNow);
+          const prev = currentStroke[currentStroke.length - 1];
+          const dx = raw.x - prev.x;
+          const dy = raw.y - prev.y;
+          currentStroke.push({ x: raw.x, y: raw.y, t, p: raw.p, hasPressure: raw.hasPressure });
+          totalDist += Math.hypot(dx, dy);
           lastDx = dx;
           lastDy = dy;
           added = true;
