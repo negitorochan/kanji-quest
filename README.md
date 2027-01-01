@@ -18,7 +18,7 @@
 - `css/`（機能別6ファイル：`base.css`, `home.css`, `play.css`, `modals.css`, `print.css`, `tracing.css`）
 - `questions_g1.js` 〜 `questions_g6.js`（全6学年統一フォーマット問題データ・全1,026字・2,120問）
 - `handwriting.js`（ハイブリッド手書き認識＆全1,026字画数辞書＆ペン/毛筆/チョーク/エフェクト）
-- `js/`（機能別18モジュール：`config.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `reading_quiz.js`, `print.js`, `pokedex.js`, `stroke_order_g1.js` 〜 `stroke_order_g6.js`, `tracing.js`, `app.js`, `cloud_sync.js`）
+- `js/`（機能別19モジュール：`config.js`, `analytics.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `reading_quiz.js`, `print.js`, `pokedex.js`, `stroke_order_g1.js` 〜 `stroke_order_g6.js`, `tracing.js`, `app.js`, `cloud_sync.js`）
 - Cloud Run / Firebase 構成ファイル：`server.mjs`, `firebase-applet-config.json`, `firestore.rules`, `firebase-blueprint.json`, `.firebaserc`, `.gcloudignore`
 - `scripts/`（`build-preview.mjs`：単一HTMLプレビュー自動ビルド、`publish.mjs`：Git Commit & Push＋Cloud Run 自動デプロイ統合）
 

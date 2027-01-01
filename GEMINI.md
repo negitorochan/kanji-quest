@@ -66,7 +66,7 @@
 - `css/`：`base.css`, `home.css`, `play.css`, `modals.css`, `print.css`, `tracing.css`
 - `questions_g1.js` 〜 `questions_g6.js`（全6学年問題データ）
 - `handwriting.js`（手書き認識・全1,026字画数辞書・筆／エフェクト描画）
-- `js/`：`config.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `reading_quiz.js`, `print.js`, `pokedex.js`, `stroke_order_g1.js` 〜 `stroke_order_g6.js`, `tracing.js`, `app.js`, `cloud_sync.js`
+- `js/`：`config.js`, `analytics.js`, `fonts.js`, `sound.js`, `storage.js`, `parent.js`, `play.js`, `reading_quiz.js`, `print.js`, `pokedex.js`, `stroke_order_g1.js` 〜 `stroke_order_g6.js`, `tracing.js`, `app.js`, `cloud_sync.js`
 - Cloud Run / Firebase：`server.mjs`, `firebase-applet-config.json`, `firestore.rules`, `firebase-blueprint.json`, `.firebaserc`, `.gcloudignore`
 - 配信・ビルド設定：`cloudflare.config.ts`, `.assetsignore`, `package.json`, `scripts/build-preview.mjs`
 - **ローカル環境限定**：`scripts/publish.mjs`, `publish.bat`（Windows の GitHub Desktop 同梱 `git.exe` 自動検出等を含む）

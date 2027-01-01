@@ -40,6 +40,16 @@
       ]
     },
     {
+      version: "v2.12.2",
+      date: "2027.01.01",
+      title: "📊 Google Analytics（GA4 / gtag.js）アクセス解析に対応",
+      items: [
+        "Google Analytics 4（G-9PB8WVMGWL / gtag.js）および学習イベント計測モジュール（js/analytics.js）を追加し、画面遷移・学年切替・各学習モード（書く／読み／なぞり／自由練習）の開始・完了・なぞり採点・作品保存・印刷・図鑑表示を計測できるようにしました。",
+        "個人情報・メールアドレス・UID・自由練習の作品名・手書き画像データ等は一切送信せず、Google シグナルおよび広告パーソナライズも無効化しています。",
+        "localhost・単一HTMLプレビュー版では自動無効化し、Service Worker でも Google タグ / Analytics 通信をキャッシュ対象外としました（Cloud Run 版・Cloudflare 版の両方で計測可能）。"
+      ]
+    },
+    {
       version: "v2.12.1",
       date: "2027.01.01",
       title: "🖌️ タブレットのペンで毛筆の直線を引いた時の凸凹・墨だまり誤発生を修正",

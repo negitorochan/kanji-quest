@@ -53,6 +53,12 @@ function main() {
     () => "  <!-- manifest.webmanifest は単一HTMLプレビュー版では省略 -->\n"
   );
 
+  // 2.5. Google タグ（GA4 / gtag.js）は単一HTMLプレビュー版では省略
+  html = html.replace(
+    /[ \t]*<!-- Google tag[\s\S]*?<!-- \/Google tag -->\r?\n?/,
+    () => "  <!-- Google tag は単一HTMLプレビュー版では省略 -->\n"
+  );
+
   // 3. アイコン画像（3点）を実ファイルから Base64 Data URI へ埋め込み
   const iconReplacements = [
     {
@@ -162,7 +168,8 @@ function main() {
     /src="questions_/,
     /src="js\//,
     /src="handwriting\.js/,
-    /icons\/icon/
+    /icons\/icon/,
+    /googletagmanager\.com/
   ];
   for (const re of leftoverChecks) {
     if (re.test(html)) {

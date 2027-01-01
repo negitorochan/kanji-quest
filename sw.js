@@ -17,6 +17,7 @@ const CORE_ASSETS = [
   "./questions_g6.js",
   "./handwriting.js",
   "./js/config.js",
+  "./js/analytics.js",
   "./js/fonts.js",
   "./js/sound.js",
   "./js/storage.js",
@@ -69,7 +70,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
 
-  // Firebase Auth リダイレクトや SDK 設定ファイルは Service Worker でキャッシュせず常にネットワーク直結
+  // Firebase Auth リダイレクトや SDK 設定ファイル・Google Analytics / Tag Manager は Service Worker でキャッシュせず常にネットワーク直結
   if (
     url.pathname.startsWith("/__/auth/") ||
     url.pathname.startsWith("/__/firebase/") ||
@@ -78,7 +79,12 @@ self.addEventListener("fetch", (event) => {
     url.hostname.endsWith(".googleapis.com") && url.hostname !== "fonts.googleapis.com" ||
     url.hostname === "accounts.google.com" ||
     url.hostname === "apis.google.com" ||
-    url.hostname === "www.gstatic.com"
+    url.hostname === "www.gstatic.com" ||
+    url.hostname === "www.googletagmanager.com" ||
+    url.hostname === "www.google-analytics.com" ||
+    url.hostname === "analytics.google.com" ||
+    url.hostname.endsWith(".google-analytics.com") ||
+    url.hostname.endsWith(".analytics.google.com")
   ) {
     return;
   }

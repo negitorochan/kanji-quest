@@ -2,6 +2,47 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
+  <!-- Google tag (gtag.js / GA4: 本番環境のみ有効・localhost/単一HTMLプレビュー版は自動除外) -->
+  <script>
+    (function () {
+      var tagId = "G-9PB8WVMGWL";
+      window.__KANJI_QUEST_GA_TAG_ID__ = tagId;
+      var proto = window.location && window.location.protocol;
+      var host = ((window.location && window.location.hostname) || "").toLowerCase();
+      var isLocal =
+        !host ||
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host === "[::1]" ||
+        host === "::1" ||
+        host === "0.0.0.0" ||
+        host.endsWith(".local");
+      if (!tagId || (proto !== "https:" && proto !== "http:") || isLocal || window.__KANJI_QUEST_SINGLE_HTML__) {
+        window.__KANJI_QUEST_GA_ENABLED__ = false;
+        return;
+      }
+      window.__KANJI_QUEST_GA_ENABLED__ = true;
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () {
+        window.dataLayer.push(arguments);
+      };
+      window.gtag("js", new Date());
+      window.gtag("config", tagId, {
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false
+      });
+      var s = document.createElement("script");
+      s.async = true;
+      s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(tagId);
+      var first = document.getElementsByTagName("script")[0];
+      if (first && first.parentNode) {
+        first.parentNode.insertBefore(s, first);
+      } else if (document.head) {
+        document.head.appendChild(s);
+      }
+    })();
+  </script>
+  <!-- /Google tag -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#f6f3e8" />
@@ -2160,6 +2201,7 @@
   <script src="questions_g6.js?v=2.12.3"></script>
   <script src="handwriting.js?v=2.12.3"></script>
   <script src="js/config.js?v=2.12.3"></script>
+  <script src="js/analytics.js?v=2.12.3"></script>
   <script src="js/fonts.js?v=2.12.3"></script>
   <script src="js/sound.js?v=2.12.3"></script>
   <script src="js/storage.js?v=2.12.3"></script>

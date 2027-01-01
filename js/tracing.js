@@ -1041,6 +1041,12 @@
     saveTracingGallery();
     freeDirty = false;
     updateTracingStartUI();
+    if (typeof KQ.trackEvent === "function") {
+      KQ.trackEvent("free_artwork_save", {
+        theme_id: themeId,
+        is_overwrite: existingIdx >= 0
+      });
+    }
     return { ok: true, item };
   }
 
@@ -1465,6 +1471,15 @@
     if (typeof document !== "undefined" && document.body && document.body.classList) {
       document.body.classList.toggle("is-free-fullscreen", activeView === "fullscreen");
     }
+    if (typeof KQ.trackScreen === "function") {
+      if (activeView === "picker") {
+        KQ.trackScreen("tracing_free_picker");
+      } else if (activeView === "fullscreen") {
+        KQ.trackScreen("tracing_free_canvas", { theme_id: KQ.state.tracingBgTheme || "default" });
+      } else if (activeView === "practice") {
+        KQ.trackScreen("tracing_practice", { sub_mode: KQ.state.tracingSubMode || "pick" });
+      }
+    }
   }
 
   function syncTracingStageUI() {
@@ -1712,6 +1727,15 @@
       KQ.recordStudySolved(1, "tracing", new Date(), true);
     }
     renderTracingResult(res);
+    if (typeof KQ.trackEvent === "function") {
+      KQ.trackEvent("tracing_check", {
+        sub_mode: KQ.state.tracingSubMode || "pick",
+        score: res.score,
+        rank: res.rank,
+        cleared: res.score >= TRACING_CLEAR_SCORE,
+        pen_style: KQ.state.penStyle || "pen"
+      });
+    }
     syncTracingStageUI();
     renderTracingGuideOverlay(drawn);
     if (res.score >= 75) {
@@ -1819,6 +1843,13 @@
     setupTracingPad();
     bindFreeResizeListener();
     ensureTracingStudySession();
+    if (typeof KQ.trackEvent === "function") {
+      KQ.trackEvent("study_start", {
+        mode: "free_canvas",
+        theme_id: meta.id,
+        is_resume: Boolean(editingArt)
+      });
+    }
   }
 
   // 続きから書く前の未保存描画チェック（未保存あり時は確認モーダルを出して true を返す）
@@ -1916,6 +1947,13 @@
     syncTracingStageUI();
     renderTracingGuideOverlay(0);
     ensureTracingStudySession();
+    if (typeof KQ.trackEvent === "function") {
+      KQ.trackEvent("study_start", {
+        mode: "tracing",
+        sub_mode: mode,
+        is_retry: Boolean(opts && opts.silent)
+      });
+    }
   }
 
   function cleanupTracingScreen() {

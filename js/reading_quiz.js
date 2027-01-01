@@ -961,6 +961,15 @@
     KQ.destroyHandwritingPads();
     KQ.switchScreen("play");
     KQ.startStudySession("reading");
+    if (typeof KQ.trackEvent === "function") {
+      KQ.trackEvent("study_start", {
+        mode: "reading",
+        course: (options && options.courseKey) || KQ.state.readingCourse || "all",
+        input_mode: KQ.state.readingInputMode || "choice",
+        question_count: KQ.state.targetCount,
+        is_practice: Boolean(KQ.state.isPracticeMode)
+      });
+    }
     KQ.sfx.start();
     renderReadingQuestion();
   }
