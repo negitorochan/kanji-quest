@@ -5,9 +5,9 @@
 
   const HW = window.KANJI_HANDWRITING;
 
-  const APP_VERSION = "v2.12.1";
+  const APP_VERSION = "v2.12.2";
 
-  const APP_UPDATED_AT = "2026.12.29";
+  const APP_UPDATED_AT = "2027.01.01";
 
   const HW_INLINE_HISTORY_LIMIT = 4; // クリアずみ・にがてタブで展開表示する手書き履歴の最大件数
   const DAILY_STAMP_GOAL = 5; // 1日のスタンプ目標問題数
@@ -30,13 +30,22 @@
   // 過去のバージョンアップ履歴（新しい順・保護者向け一般漢字表記）
   const APP_CHANGELOG = [
     {
-      version: "v2.12.1",
-      date: "2026.12.29",
-      title: "📊 Google Analytics（Google タグ / GA4）アクセス解析に対応",
+      version: "v2.12.2",
+      date: "2027.01.01",
+      title: "📊 Google Analytics（GA4 / gtag.js）アクセス解析に対応",
       items: [
         "Google Analytics 4（G-9PB8WVMGWL / gtag.js）および学習イベント計測モジュール（js/analytics.js）を追加し、画面遷移・学年切替・各学習モード（書く／読み／なぞり／自由練習）の開始・完了・なぞり採点・作品保存・印刷・図鑑表示を計測できるようにしました。",
         "個人情報・メールアドレス・UID・自由練習の作品名・手書き画像データ等は一切送信せず、Google シグナルおよび広告パーソナライズも無効化しています。",
         "localhost・単一HTMLプレビュー版では自動無効化し、Service Worker でも Google タグ / Analytics 通信をキャッシュ対象外としました（Cloud Run 版・Cloudflare 版の両方で計測可能）。"
+      ]
+    },
+    {
+      version: "v2.12.1",
+      date: "2027.01.01",
+      title: "🖌️ タブレットのペンで毛筆の直線を引いた時の凸凹・墨だまり誤発生を修正",
+      items: [
+        "タブレットのペン（Apple Pencil・スタイラス等）の高頻度入力時に、同一タイムスタンプ連発や微細な横揺れ・逆戻りが原因で直線の途中に墨だまりや凸凹ができる不具合を修正しました。",
+        "時間・距離窓つきの速度算出、筆圧の欠落補間＆弧長平滑化、折れ（転折）検出アームの最適化（クラスタ代表1点採用）により、意図的な筆圧の強弱や止め・ハネ・払いは残しつつ滑らかな毛筆の直線が描けるようにしました。"
       ]
     },
     {
